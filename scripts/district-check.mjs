@@ -4,7 +4,12 @@ import {withBrowser} from './browser.mjs'
 import assert from 'node:assert/strict'
 
 const tours={
-  academic:{shvernika:'place=schoolLane',rink:'place=rinkCourt',home:'address=Новочерёмушкинская 23 к4'},
+  academic:{
+    shvernika:'place=schoolLane',rink:'place=rinkCourt',home:'address=Новочерёмушкинская 23 к4',
+    vavilova:'place=vavilovaCourt',hunter:'address=Профсоюзная 39',
+    garibaldi:'metro=cheryomushki&entrance=20736',
+    shabolovskaya:'metro=shabolovskaya',oktyabrskaya:'metro=oktyabrskaya'
+  },
   petro:{doors:'address=Локомотивный проезд 5',campus:'address=Лиственничная аллея 16',shop:'address=Дмитровское шоссе 47'}
 }
 const [selection,site]=process.argv.slice(2)
@@ -26,6 +31,7 @@ try{
         console.log(name,road,toast)
         assert.ok(road.length>0)
         if(query.startsWith('address='))assert.doesNotMatch(toast,/не удалось/i)
+        if(query.startsWith('metro='))assert.match(await page.locator('#walking').innerText(),/В метро/i)
         await page.screenshot({path:'.cache/screen-tour-'+name+'.jpg',quality:90})
         if(query.startsWith('place=')){
           await page.keyboard.press('KeyM')

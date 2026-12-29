@@ -1,3 +1,5 @@
+import {schoolLaneHome,schoolLaneYard} from './school-lane-yards.ts'
+import {gagarinGarden,gagarinLanding,gagarinPlay} from './gagarin-yard.ts'
 import {palaceDrive} from './sevastopolets.ts'
 import {rinkGarden,rinkPlay} from './rink-gardens.ts'
 import {frontGarden,houseCourt,playhouse,playPlan,sandShade,type PlayPlan} from './cheremushki-courts.ts'
@@ -96,7 +98,7 @@ export function playground(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
     return new Elevation(b,cx,cz,turn)
   }
   const iron=0x30737d,yellow=0xf5bd3c,red=0xc25137,slate=0x4c4946
-  const local=rinkPlay(f)??playPlan(f),plan=local??commonPlay
+  const local=rinkPlay(f)??gagarinPlay(f)??playPlan(f),plan=local??commonPlay
   const slide=plan.slide&&usable(...plan.slide,2.4)
   if(slide){
     for(const side of [-.56,.56]){
@@ -242,18 +244,21 @@ function landing(a:Elevation,u:number,id:number,d:Decor,g:Roads,world:CityData,m
 /** Зелень, асфальтовые полосы вдоль дома и крашеная низкая ограда.
  * Привязка дорожек и подъездов имеет приоритет перед процедурными деталями. */
 export function garden(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
+  schoolLaneYard(b,d,world,f)
   const h=f.house
   if(!h||h.flags&STUDY||!(h.flags&RESIDENTIAL)||f.height<8.5||f.x*f.x+f.z*f.z<2450**2)return
   b.level=null
   const forward=area(f.p)>0,rnd=randomSequence(f.seed*71+371)
-  const entries=f.entrances??f.estimatedDoors,plot=rinkGarden(f),court=plot??houseCourt(f)
+  const entries=f.entrances??f.estimatedDoors,plot=rinkGarden(f)??schoolLaneHome(f)
+  const vavilova=gagarinGarden(f),court=plot??vavilova??houseCourt(f)
   eachWall(b,f.p,(a,w,i)=>{
     const doors:number[]=[]
     if(entries)for(let k=0;k<entries.length;k+=2){
       if(entries[k]!==i/2)continue
       const x=(forward?1:-1)*(w/2-entries[k+1]*.1)
       doors.push(x)
-      landing(a,x,k/2,d,g,world,!!(h.flags&CURRENT),court?.benchDepth?.[k/2])
+      const mapped=!!(h.flags&CURRENT)||!!vavilova&&gagarinLanding(a,x,world)
+      landing(a,x,k/2,d,g,world,mapped,court?.benchDepth?.[k/2])
     }
     const wide=doors.length>0
     const apron=wide?2.45:.73

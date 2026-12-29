@@ -38,3 +38,9 @@ node --import tsx --test --test-concurrency=1 tests/metro*.test.ts tests/commute
 ```
 
 Пройди с улицы через каждый вход до края платформы и обратно. Добавь проверку порогов по высоте. Для обоих направлений проверь стороны посадки, совпадение рельсов, дверь после прибытия и поездку через соседнюю станцию. Приложи ссылку вида `?metro=shabolovskaya&to=oktyabrskaya` и вид с улицы.
+
+### Наземные вестибюли
+
+У [«Шаболовской»](https://moscow2007.dendenlarin.online/?metro=shabolovskaya) навес продолжается вдоль витрин. У [радиальной «Октябрьской»](https://moscow2007.dendenlarin.online/?metro=oktyabrskaya) ищи бетонную решётку и перелом козырька. Красная буква «М» стоит над дверями, у соседнего выхода Кольцевой остаётся отдельный знак. Переключение между улицей и вестибюлем по **E** у входа.
+
+Для пропорций и общего силуэта использованы [описание 1980 года](https://www.metro.ru/f/1/library/metrostroy/ms-1980-08.pdf#page=9), [виды «Шаболовской»](https://www.metro.ru/stations/kaluzhsko-rizhskaya/shabolovskaya/) и [радиальной «Октябрьской»](https://www.metro.ru/stations/kaluzhsko-rizhskaya/oktyabrskaya/). Привязка контуров к входам, рисунок переплётов, мощение, витрины и высоты приблизительны.
