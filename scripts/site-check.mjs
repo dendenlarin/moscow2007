@@ -22,6 +22,32 @@ const firstVisit=page=>page.addInitScript(()=>{
   }))
 })
 const capture=(page,name)=>page.screenshot({path:'.cache/screen-'+name+'.jpg',quality:88})
+// Измеряем задержки отрисовки и поступления данных раздельно.
+const monitor=async(page,who)=>{
+  await page.evaluate(()=>{
+    let last=performance.now()
+    window.maxFrame=0
+    function frame(t){
+      window.maxFrame=Math.max(window.maxFrame,t-last)
+      last=t
+      requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  })
+  let opened=0,closed=0,last=0,delay=0
+  page.on('websocket',ws=>{
+    opened++
+    last=performance.now()
+    ws.on('framereceived',()=>{
+      const now=performance.now()
+      delay=Math.max(delay,now-last)
+      last=now
+    })
+    ws.on('close',()=>{closed++})
+  })
+  return async()=>console.log(who,'сокетов',opened,'разрывов',closed,'пауза пакетов, мс',Math.round(delay),
+    'пауза кадра, мс',await page.evaluate(()=>Math.round(window.maxFrame)))
+}
 const ready=page=>page.waitForFunction(()=>document.querySelector('#loading')?.hidden===true)
 const go=page=>page.waitForFunction(()=>Number(document.querySelector('#speed')?.textContent)>7)
 await withBrowser(async open=>{
@@ -80,6 +106,7 @@ await withBrowser(async open=>{
   await a.waitForFunction(()=>document.querySelector('#speed')?.textContent==='0')
   await a.keyboard.press('l')
   await a.locator('#room-name').fill('Лена')
+  const host=await monitor(a,'Водитель')
   await button(a,'create').click()
   const invitation=await a.locator('#room-address').inputValue()
   const code=new URL(invitation).hash.slice(6)
@@ -90,12 +117,17 @@ await withBrowser(async open=>{
   assert.equal(await b.locator('#room-code').inputValue(),code)
   assert.equal((await files(b)).address,false,'Приглашение должно иметь приоритет')
   await b.locator('#room-name').fill('Саша')
+  const guest=await monitor(b,'Пассажир')
   await button(b,'join').click()
   await a.waitForFunction(()=>document.querySelectorAll('.room-driver').length===2)
   await b.waitForSelector('.driver-tag:visible')
   await button(a,'resume').click()
   await a.keyboard.press('t')
   await b.waitForFunction(()=>document.querySelector('#clock')?.textContent?.startsWith('22:'))
+  // Пока друг подходит, водитель ждёт в меню комнаты. Два одновременных
+  // рендера SwiftShader на одном раннере могут растягивать кадр на секунды.
+  await a.keyboard.press('l')
+  await a.waitForSelector('#room-address')
   await capture(b,'friend')
   const gas=b.locator('[data-key=KeyW]')
   await gas.waitFor({state:'visible'})
@@ -116,6 +148,7 @@ await withBrowser(async open=>{
   try{
     await b.waitForFunction(()=>document.querySelector('#walking')?.textContent?.includes('Пассажиром'),undefined,{timeout:100000})
   }catch(error){
+    await Promise.all([host(),guest()])
     await capture(b,'approach-error')
     console.log('Не дошли до двери',await b.locator('#walking').textContent(),await b.locator('.driver-tag').allTextContents())
     throw error
@@ -136,6 +169,7 @@ await withBrowser(async open=>{
   await b.waitForFunction(()=>document.querySelector('#walking')?.textContent?.includes('Лена'))
   assert.equal(await b.locator('#speed').textContent(),'0')
   await b.keyboard.up('w')
+  await button(a,'resume').click()
   await a.keyboard.down('w')
   try{
     await go(b)
@@ -155,6 +189,7 @@ await withBrowser(async open=>{
   await b.keyboard.press('e')
   await b.waitForSelector('body.on-foot')
   console.log('Пеший игрок сел по E, ехал со скоростью водителя, вышел и повторил посадку с телефона')
+  await Promise.all([host(),guest()])
   for(const p of [b,a]){
     await p.keyboard.press('l')
     await button(p,'leave').click()
