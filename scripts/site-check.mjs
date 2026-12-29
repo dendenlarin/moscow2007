@@ -125,7 +125,9 @@ await withBrowser(async open=>{
   }finally{await a.keyboard.up('Space')}
   await b.locator('#walking').tap()
   await b.waitForSelector('body.on-foot')
-  await b.waitForSelector('.driver-tag:visible')
+  // После выхода автомобиль может оказаться за спиной или сбоку от узкой камеры.
+  // Доступность повторной посадки зависит от двери, а не от метки в кадре.
+  await b.waitForFunction(()=>document.querySelector('#walking')?.textContent?.includes('Пассажиром'))
   await b.locator('#walking').tap()
   await b.waitForSelector('body.passenger')
   await b.keyboard.press('e')
