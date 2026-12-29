@@ -27,6 +27,15 @@ const monitor=async(page,who)=>{
   await page.evaluate(()=>{
     let last=performance.now()
     window.maxFrame=0
+    window.seatClicks=0
+    window.closeCodes=[]
+    document.addEventListener('click',e=>{if(e.target.closest?.('#walking'))window.seatClicks++},true)
+    window.WebSocket=class extends WebSocket{
+      constructor(...args){
+        super(...args)
+        this.addEventListener('close',e=>window.closeCodes.push(e.code))
+      }
+    }
     function frame(t){
       window.maxFrame=Math.max(window.maxFrame,t-last)
       last=t
@@ -35,10 +44,18 @@ const monitor=async(page,who)=>{
     requestAnimationFrame(frame)
   })
   let opened=0,closed=0,last=0,delay=0
+  const requests=[],responses=[]
   page.on('websocket',ws=>{
     opened++
     last=performance.now()
-    ws.on('framereceived',()=>{
+    ws.on('framesent',({payload})=>{
+      if(typeof payload==='string'&&payload.startsWith('{"type":"seat"'))
+        requests.push(JSON.parse(payload).driver?'посадка':'выход')
+    })
+    ws.on('framereceived',({payload})=>{
+      if(typeof payload==='string'&&payload.startsWith('{"type":"roster"'))
+        responses.push(JSON.parse(payload).members.some(m=>m.driver)?'вдвоём':'раздельно')
+      if(typeof payload==='string'&&payload.startsWith('{"type":"error"'))responses.push('отказ')
       const now=performance.now()
       delay=Math.max(delay,now-last)
       last=now
@@ -46,7 +63,11 @@ const monitor=async(page,who)=>{
     ws.on('close',()=>{closed++})
   })
   return async()=>console.log(who,'сокетов',opened,'разрывов',closed,'пауза пакетов, мс',Math.round(delay),
-    'пауза кадра, мс',await page.evaluate(()=>Math.round(window.maxFrame)))
+    'запросы',requests,'места',responses,await page.evaluate(()=>({
+      maxFrame:Math.round(window.maxFrame),codes:window.closeCodes,taps:window.seatClicks,
+      walking:document.body.classList.contains('on-foot'),passenger:document.body.classList.contains('passenger'),
+      stopped:document.querySelector('#speed')?.textContent==='0'
+    })))
 }
 const ready=page=>page.waitForFunction(()=>document.querySelector('#loading')?.hidden===true)
 const go=page=>page.waitForFunction(()=>Number(document.querySelector('#speed')?.textContent)>7)
@@ -118,80 +139,92 @@ await withBrowser(async open=>{
   assert.equal((await files(b)).address,false,'Приглашение должно иметь приоритет')
   await b.locator('#room-name').fill('Саша')
   const guest=await monitor(b,'Пассажир')
-  await button(b,'join').click()
-  await a.waitForFunction(()=>document.querySelectorAll('.room-driver').length===2)
-  await b.waitForSelector('.driver-tag:visible')
-  await button(a,'resume').click()
-  await a.keyboard.press('t')
-  await b.waitForFunction(()=>document.querySelector('#clock')?.textContent?.startsWith('22:'))
-  // Пока друг подходит, водитель ждёт в меню комнаты. Два одновременных
-  // рендера SwiftShader на одном раннере могут растягивать кадр на секунды.
-  await a.keyboard.press('l')
-  await a.waitForSelector('#room-address')
-  await capture(b,'friend')
-  const gas=b.locator('[data-key=KeyW]')
-  await gas.waitFor({state:'visible'})
-  const {x,y,width,height}=await gas.boundingBox()
-  const c=await b.context().newCDPSession(b)
-  await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+width/2,y:y+height/2}]})
-  await go(b)
-  await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-  // Заходим с телефона. Автомобиль хозяина стоит впереди в той же полосе.
-  await b.keyboard.down('Space')
   try{
-    await b.waitForFunction(()=>document.querySelector('#speed')?.textContent==='0')
-  }finally{await b.keyboard.up('Space')}
-  console.log('До выхода',await b.locator('.driver-tag').allTextContents())
-  await b.keyboard.press('e')
-  await b.waitForSelector('body.on-foot')
-  await b.keyboard.down('w')
-  try{
-    await b.waitForFunction(()=>document.querySelector('#walking')?.textContent?.includes('Пассажиром'),undefined,{timeout:100000})
-  }catch(error){
-    await Promise.all([host(),guest()])
-    await capture(b,'approach-error')
-    console.log('Не дошли до двери',await b.locator('#walking').textContent(),await b.locator('.driver-tag').allTextContents())
-    throw error
-  }finally{await b.keyboard.up('w')}
-  await capture(b,'door')
-  await b.keyboard.press('e')
-  try{
-    await b.waitForSelector('body.passenger')
-  }catch(error){
-    await capture(b,'seat-error')
-    console.log('После E',await b.locator('#walking').textContent(),await b.locator('#toast').textContent())
-    throw error
-  }
-  console.log('Посадка по E',await b.locator('#walking').textContent())
-  assert.equal(await gas.isVisible(),false)
-  assert.equal(await b.locator('.driver-tag:visible').count(),0)
-  await b.keyboard.down('w')
-  await b.waitForFunction(()=>document.querySelector('#walking')?.textContent?.includes('Лена'))
-  assert.equal(await b.locator('#speed').textContent(),'0')
-  await b.keyboard.up('w')
-  await button(a,'resume').click()
-  await a.keyboard.down('w')
-  try{
+    await button(b,'join').click()
+    await a.waitForFunction(()=>document.querySelectorAll('.room-driver').length===2)
+    await b.waitForSelector('.driver-tag:visible')
+    await button(a,'resume').click()
+    await a.keyboard.press('t')
+    await b.waitForFunction(()=>document.querySelector('#clock')?.textContent?.startsWith('22:'))
+    // Пока друг подходит, водитель ждёт в меню комнаты. Два одновременных
+    // рендера SwiftShader на одном раннере могут растягивать кадр на секунды.
+    await a.keyboard.press('l')
+    await a.waitForSelector('#room-address')
+    await capture(b,'friend')
+    const gas=b.locator('[data-key=KeyW]')
+    await gas.waitFor({state:'visible'})
+    const {x,y,width,height}=await gas.boundingBox()
+    const c=await b.context().newCDPSession(b)
+    await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+width/2,y:y+height/2}]})
     await go(b)
-    await capture(b,'ride')
-  }finally{await a.keyboard.up('w')}
-  await a.keyboard.down('Space')
-  try{
-    await b.waitForFunction(()=>document.querySelector('#speed')?.textContent==='0')
-  }finally{await a.keyboard.up('Space')}
-  await b.locator('#walking').tap()
-  await b.waitForSelector('body.on-foot')
-  // После выхода автомобиль может оказаться за спиной или сбоку от узкой камеры.
-  // Доступность повторной посадки зависит от двери, а не от метки в кадре.
-  await b.waitForFunction(()=>document.querySelector('#walking')?.textContent?.includes('Пассажиром'))
-  await b.locator('#walking').tap()
-  await b.waitForSelector('body.passenger')
-  await b.keyboard.press('e')
-  await b.waitForSelector('body.on-foot')
-  console.log('Пеший игрок сел по E, ехал со скоростью водителя, вышел и повторил посадку с телефона')
-  await Promise.all([host(),guest()])
+    await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    // Заходим с телефона. Автомобиль хозяина стоит впереди в той же полосе.
+    await b.keyboard.down('Space')
+    try{
+      await b.waitForFunction(()=>document.querySelector('#speed')?.textContent==='0')
+    }finally{await b.keyboard.up('Space')}
+    console.log('До выхода',await b.locator('.driver-tag').allTextContents())
+    await b.keyboard.press('e')
+    await b.waitForSelector('body.on-foot')
+    await b.keyboard.down('w')
+    try{
+      await b.waitForFunction(()=>document.querySelector('#walking')?.textContent?.includes('Пассажиром'),undefined,{timeout:100000})
+    }catch(error){
+      await capture(b,'approach-error')
+      console.log('Не дошли до двери',await b.locator('#walking').textContent(),await b.locator('.driver-tag').allTextContents())
+      throw error
+    }finally{await b.keyboard.up('w')}
+    await capture(b,'door')
+    await b.keyboard.press('e')
+    try{
+      await b.waitForSelector('body.passenger')
+    }catch(error){
+      await capture(b,'seat-error')
+      console.log('После E',await b.locator('#walking').textContent(),await b.locator('#toast').textContent())
+      throw error
+    }
+    console.log('Посадка по E',await b.locator('#walking').textContent())
+    assert.equal(await gas.isVisible(),false)
+    assert.equal(await b.locator('.driver-tag:visible').count(),0)
+    await b.keyboard.down('w')
+    await b.waitForFunction(()=>document.querySelector('#walking')?.textContent?.includes('Лена'))
+    assert.equal(await b.locator('#speed').textContent(),'0')
+    await b.keyboard.up('w')
+    await button(a,'resume').click()
+    await a.keyboard.down('w')
+    try{
+      await go(b)
+      await capture(b,'ride')
+    }finally{await a.keyboard.up('w')}
+    // На медленном кадре снимок пассажира отстаёт от состояния водителя.
+    // Дожидаемся торможения с обеих сторон. Водитель ждёт в меню комнаты.
+    await a.keyboard.down('Space')
+    try{
+      await a.waitForFunction(()=>document.querySelector('#speed')?.textContent==='0')
+      await a.keyboard.press('l')
+      await a.waitForSelector('#room-address')
+      await b.waitForFunction(()=>document.querySelector('#speed')?.textContent==='0'&&
+        document.querySelector('#walking')?.textContent?.includes('Выйти'))
+    }finally{await a.keyboard.up('Space')}
+    await b.locator('#walking').tap()
+    await b.waitForSelector('body.on-foot')
+    await capture(b,'outside')
+    // После выхода автомобиль может оказаться за спиной или сбоку от узкой камеры.
+    // Доступность повторной посадки зависит от двери, а не от метки в кадре.
+    await b.waitForFunction(()=>document.querySelector('#walking')?.textContent?.includes('Пассажиром'))
+    await b.locator('#walking').tap()
+    await b.waitForSelector('body.passenger')
+    await b.keyboard.press('e')
+    await b.waitForSelector('body.on-foot')
+    console.log('Пеший игрок сел по E, ехал со скоростью водителя, вышел и повторил посадку с телефона')
+  }catch(error){
+    await capture(b,'passenger-error').catch(()=>{})
+    throw error
+  }finally{
+    await Promise.all([host(),guest()])
+  }
   for(const p of [b,a]){
-    await p.keyboard.press('l')
+    if(p===b)await p.keyboard.press('l')
     await button(p,'leave').click()
     await p.waitForSelector('#room-address',{state:'detached'})
   }
