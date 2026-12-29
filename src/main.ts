@@ -1,6 +1,7 @@
 import './ui/style.css'
 import './ui/menu.css'
 import { readData,unpack } from './assets.ts'
+import { approach,openAddresses } from './world/addresses.ts'
 import { Relief,setRelief,type Shore } from './world/relief.ts'
 import type {AccessData} from './world/access.ts'
 import { Roads,type RoadPoint } from './world/roads.ts'
@@ -71,10 +72,19 @@ async function start(){
   const p=hero.motion
   const j=new Journey(hero)
   save.restore(hero,j)
-  const startAt=new URLSearchParams(location.search).get('place')
-  const arrival=startAt&&Object.hasOwn(j.places,startAt)&&!new URLSearchParams(location.hash.slice(1)).has('room')
-    ?j.places[startAt as keyof typeof j.places]:undefined
-  if(arrival)hero.teleport(arrival.target)
+  const query=new URLSearchParams(location.search),invited=new URLSearchParams(location.hash.slice(1)).has('room')
+  const startAt=query.get('place')
+  const arrival=!invited&&startAt&&Object.hasOwn(j.places,startAt)?j.places[startAt as keyof typeof j.places]:undefined
+  const address=!invited&&!arrival?query.get('address')?.trim():''
+  let home:ReturnType<typeof approach>
+  if(address&&address.length<=128){
+    try{
+      const info=(await openAddresses()).exact(address,center)
+      if(info)home=approach(roads,info)
+    }catch{ /* Сбой адресного указателя не мешает обычной поездке. */ }
+  }
+  const spawn=arrival??home
+  if(spawn)hero.teleport(spawn.target)
   const traffic=new Traffic(roads)
   traffic.density=s.traffic
   const fleet=new Fleet(stage)
@@ -337,6 +347,10 @@ async function start(){
   traffic.reset(p)
   progress('Выезжаем на улицу…',95)
   draw(0,true)
+  if(home){
+    if(stage.mode==='chase')stage.chase.inspect(p,home.house,undefined,stage.city.viewTrees(home.house))
+    hud.message(home.title,3)
+  }else if(address)hud.message('Не удалось открыть этот адрес. Проверь улицу и корпус на карте.',4)
   if(arrival?.view&&(arrival.target.court!==undefined||arrival.key==='tram')&&stage.mode==='chase'){
     const hidden=arrival.key==='tram'&&!traffic.density
     if(!hidden)stage.chase.inspect(p,arrival.view,arrival.view.height)

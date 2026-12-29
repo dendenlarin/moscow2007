@@ -163,3 +163,22 @@ test('Архивные тоннели на Тверской у домов 4 и 6
     assert.equal(matches.filter(o=>o.street==='Тверская улица'&&o.no===no).length,1)
   }
 })
+
+test('Прямая ссылка выбирает точный корпус и не подменяет его похожим номером',async()=>{
+  const book=new AddressBook(json('map/addresses.bin'))
+  const from=places.tverskaya.target
+  const h=book.exact('Москва, Большая Черемушкинская, д. 2 корп. 4',from)
+  assert.ok(h)
+  assert.equal(h.no,'2 к4')
+  assert.equal(h.street,'Большая Черёмушкинская улица')
+  const road=approach(g,h)
+  assert.ok(road)
+  assert.equal(road.house,h)
+  const w=city()
+  await w.load(h,80)
+  assert.ok(w.at(h.x,h.z).some(o=>o.seed===42735&&o.house?.street===h.street&&o.house.no===h.no))
+  assert.equal(book.exact('Тверская 6',from),undefined)
+  assert.equal(book.exact('Большая Черёмушкинская 2 к498',from),undefined)
+  assert.equal(book.exact('Тверская',from),undefined)
+  assert.equal(book.exact('Тверская улица, 13',from)?.no,'13')
+})

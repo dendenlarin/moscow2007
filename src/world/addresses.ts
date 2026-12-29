@@ -29,6 +29,12 @@ export class AddressBook {
   constructor(data:Source){
     this.entries=data.map(([street,rows])=>({street,rows,raw:cleanName(street),short:shortName(street)}))
   }
+  // Ссылка на корпус не должна незаметно открывать соседний дом.
+  exact(query:string,near:Vec){
+    const {street,no}=splitAddress(query)
+    if(!no||!shortName(street))return
+    return this.search(query,near).find(a=>shortName(a.street)===shortName(street)&&houseNo(a.no)===no)
+  }
   search(query:string,near:Vec,limit=20) {
     const {street,no}=splitAddress(query)
     const raw=cleanName(street),q=shortName(street)

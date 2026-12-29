@@ -2,20 +2,21 @@ name: Участки карты
 on:
   issue_comment:
     types: [created]
-  pull_request_target:
-    types: [opened, edited, reopened, ready_for_review, closed]
+  workflow_run:
+    workflows: ["Проверка и публикация"]
+    types: [completed]
 
 # Только метаданные GitHub. Не добавлять сюда checkout, npm и команды из PR.
 permissions:
   issues: write
   pull-requests: read
-concurrency: place-${{ github.event.issue.number || github.event.pull_request.number }}
+concurrency: place-${{ github.event.issue.number || github.event.workflow_run.head_sha }}
 
 jobs:
   map:
     if: >-
       github.repository == 'dendenlarin/moscow2007' &&
-      (github.event_name == 'pull_request_target' ||
+      ((github.event_name == 'workflow_run' && (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'push')) ||
       (!github.event.issue.pull_request && contains(github.event.issue.labels.*.name, 'карта') &&
       (startsWith(github.event.comment.body, 'Беру') || startsWith(github.event.comment.body, 'Освобождаю'))))
     runs-on: ubuntu-24.04
@@ -25,7 +26,7 @@ jobs:
         with:
           script: |
             const {owner, repo} = context.repo
-            const {pull_request: pr, issue, comment} = context.payload
+            const {workflow_run: run, issue, comment} = context.payload
             const api = github.rest.issues
             const busy = 'в работе'
             if (issue) {
@@ -44,6 +45,14 @@ jobs:
               }
               return
             }
+            // Используем только сведения о коммите из REST API. Рабочее дерево,
+            // кэш и файлы проверки участника этой задаче недоступны.
+            const {data: prs} = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+              owner, repo, commit_sha: run.head_sha
+            })
+            const pr = prs.find(p => p.base.repo.full_name === owner+'/'+repo && p.base.ref === 'main' &&
+              (run.event === 'push' ? p.merge_commit_sha === run.head_sha : p.head.sha === run.head_sha))
+            if (!pr) return
             const id = {owner, repo, issue_number: pr.number}
             const marker = '<!-- moscow-map -->'
             const numbers = new Set([...(pr.body || '').matchAll(/^\s*(?:Closes|Fixes|Resolves|Refs)\s+#(\d+)\b/gim)].map(m => Number(m[1])))
@@ -54,10 +63,11 @@ jobs:
             const shown = [...relevant, ...other.filter(i => i.state==='open'), ...other.filter(i => i.state==='closed')].slice(0,60)
             const lines = shown.map(i => {
               const here = numbers.has(i.number)
-              const status = here ? (pr.merged ? 'вошло в main' : pr.state==='closed' ? 'PR закрыт' : '**в этом PR**') :
+              const status = here ? (pr.merged_at ? 'вошло в main' : pr.state==='closed' ? 'PR закрыт' : '**в этом PR**') :
                 i.state==='closed' ? 'закрыто' : i.assignees.length ? 'занято' : 'свободно'
               const who = i.assignees.map(a=>a.login).join(', ')
-              return '- ' + status + ' · #' + i.number + (who ? ' · ' + who : '')
+              const title = i.title.replace(/[^\p{L}\p{N}., ·–—«»()№-]/gu,' ').slice(0,100)
+              return '- ' + status + ' · #' + i.number + ' ' + title + (who ? ' · ' + who : '')
             })
             const url = 'https://github.com/'+owner+'/'+repo+'/issues?q=is%3Aissue+label%3Aкарта'
             const body = [marker,'### Карта работ', 'Состояние на момент обновления PR. [Все участки сейчас]('+url+')', '', ...lines].join('\n')
