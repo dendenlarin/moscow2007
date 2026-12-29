@@ -8,8 +8,8 @@ import type { Stage } from '../render/stage.ts'
 import { Atlas, Mini } from './cartography.ts'
 import { $,button,icon,key,label,show,type Icon } from './icon.ts'
 
-export const stations=['Радио выкл.','Контур FM','Импульс']
-export const frequencies=['АМ · FM','103.2 FM','97.4 FM']
+import {stations,frequencies} from '../game/radio.ts'
+export {stations,frequencies}
 export const cameras={chase:'От третьего лица',follow:'Сверху',wide:'С высоты',north:'Север сверху'}
 
 function pedals(){

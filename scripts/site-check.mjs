@@ -5,6 +5,12 @@ const url=address(process.argv[2])
 const button=(page,action)=>page.locator('[data-do="'+action+'"]:visible').first()
 const options={viewport:{width:896,height:546}}
 const firstVisit=page=>page.addInitScript(()=>{
+  // Фиксируем фактическое воспроизведение HTMLAudioElement, не меняя источник и звук.
+  const play=HTMLMediaElement.prototype.play
+  HTMLMediaElement.prototype.play=function(){
+    if(this instanceof HTMLAudioElement)window.testRadio=this
+    return play.call(this)
+  }
   if(!localStorage.getItem('moskva-09.v1'))localStorage.setItem('moskva-09.v1',JSON.stringify({
     settings:{quality:'low',station:0,volume:0,hints:false}
   }))
@@ -30,6 +36,21 @@ await withBrowser(async open=>{
   console.log('Карта и текстуры, первый адрес и соседнее метро',cold,warm)
   assert.ok(!warm.address&&warm.count>12)
   await capture(a,'academy')
+  const radioRequests=()=>a.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.includes('radio2007')).length)
+  assert.equal(await radioRequests(),0,'Эфир не должен загружаться вместе с картой')
+  for(let i=0;i<3;i++)await a.keyboard.press('n')
+  await a.waitForFunction(()=>document.querySelector('#station')?.textContent==='Радио 2007')
+  await a.keyboard.press('q')
+  await a.waitForFunction(()=>window.testRadio?.currentTime>.15&&!window.testRadio.paused)
+  const radio=await a.evaluate(()=>({duration:window.testRadio.duration,loop:window.testRadio.loop,
+    path:new URL(window.testRadio.currentSrc).pathname}))
+  assert.ok(radio.loop&&Math.abs(radio.duration-1357.1)<1)
+  assert.match(radio.path,/radio2007/)
+  console.log('Эфир играет, длительность и повтор проверены',radio)
+  await capture(a,'radio')
+  await a.keyboard.press('n')
+  await a.waitForFunction(()=>window.testRadio.paused&&!window.testRadio.hasAttribute('src'))
+  await a.keyboard.press('q')
   await a.keyboard.down('w')
   await go(a)
   await a.keyboard.up('w')

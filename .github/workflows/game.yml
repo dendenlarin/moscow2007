@@ -31,6 +31,8 @@ jobs:
       - run: npm test
       - run: npm run house -- "Большая Черёмушкинская 2 к4"
       - run: npm run build
+        env:
+          MSK_RADIO_PATH: /music/radio2007-6e27292fd7e7.mp3
       - name: Проверить чистую установку с 12 локальными комнатами
         run: |
           printf '{"version":"%s"}' "$GITHUB_SHA" > dist/version.json

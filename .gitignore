@@ -21,3 +21,6 @@ Moscow-modern.html
 /coverage/
 .idea/
 .vscode/
+
+# Личная запись для радио, в публичную историю не входит
+/music/

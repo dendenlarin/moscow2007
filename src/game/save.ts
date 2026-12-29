@@ -1,3 +1,4 @@
+import {stations} from './radio.ts'
 import { clamp } from '../math.ts'
 import type { CarKind } from '../models/cars.ts'
 import type { Quality, CameraMode } from '../render/stage.ts'
@@ -53,7 +54,7 @@ export class Save {
         if(!['chase','follow','wide','north'].includes(t.camera))t.camera='chase'
         t.volume=clamp(t.volume,0,1)
         t.zoom=clamp(t.zoom,.62,1.8)
-        t.station=clamp(t.station|0,0,2)
+        t.station=t.station>=stations.length?defaults.station:Math.max(0,t.station|0)
         t.traffic=clamp(t.traffic,0,1.3)
       }
     }catch{this.data={}}
