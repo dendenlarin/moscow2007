@@ -25,6 +25,8 @@ export class StreetTransit {
     if(Math.abs(y-nearY)>.8||!clearOfRoads(hero.roads,x,z,r)||world.onTrack(x,z,.6)||
       !world.readyAround({x,z},1)||world.blocked(x,z,r)||world.has(x,z,WATER)||parapet(x,z,r))return
     for(const b of street.obstacles)if(collideBox(probe,x,z,r,b))return
+    for(const list of [traffic.trams.cars,traffic.buses.cars])for(const v of list)
+      if(Math.abs(y-v.y)<2.4&&dist2(v,{x,z})<105&&collideBox(probe,x,z,r,v))return
     for(const list of [traffic.cars,street.parked,hero.emptyCars])for(const v of list){
       if((x-v.x)**2+(z-v.z)**2>65||('active' in v?!v.active:hero.taken.has(v.key)))continue
       const {width:w,length:d}=CAR_SIZE[v.kind]
@@ -39,6 +41,10 @@ export class StreetTransit {
     p.curbBoarding=true
     p.sidewalk=this.sidewalk
     return p
+  }
+
+  stopName(id:number){
+    return this.traffic.buses.stopName(id)
   }
 
   get hint(){

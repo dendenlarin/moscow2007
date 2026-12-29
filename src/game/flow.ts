@@ -62,7 +62,7 @@ function consider(a:Body,b:Box){
   const reach=a.l+b.l*ac+b.w*as
   const across=a.w+b.w*ac+b.l*as
   if(!(b instanceof Body)){
-    if(forward>0&&Math.abs(side)<across+.32)
+    if(forward>=reach&&Math.abs(side)<across+.32)
       a.follow(forward-reach,Math.max(0,b.speed*cos),3.6)
     return
   }

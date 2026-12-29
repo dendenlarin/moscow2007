@@ -16,14 +16,15 @@ export type StopVehicle=ReturnType<BusLine['at']>&{
 type Run={
   line:BusLine;v:StopVehicle;body:Focus
   s:number;next:number;wait:number;dwell:number
+  base:number;path:ReturnType<BusLine['at']>[]
 }
 const perLine=3,range=280
 const plans=new WeakMap<Roads,BusLine[]>()
 const distanceTo=(s:number,target:number,length:number)=>target>=s?target-s:length-s+target
 const wrap=(s:number,length:number)=>s>=0&&s<length?s:(s%length+length)%length
 
-function position(t:Run,s:number,speed:number,doors:number){
-  const v=t.v,p=t.line.at(s)
+function position(t:Run,s:number,speed:number,doors:number,p=t.line.at(s)){
+  const v=t.v
   t.s=s
   Object.assign(v,p)
   v.speed=speed;v.doors=doors
@@ -41,17 +42,33 @@ function start(line:BusLine,id:number){
   const v:StopVehicle={...line.at(s),id,kind,route,doors:0,speed:0,w:size.width,d:size.length,ux:0,uz:0}
   const dwell=kind==='bus'?12:9
   const stop=id%perLine===0
-  const run:Run={line,s,next:next<0?0:next,wait:stop?dwell-1.6:0,dwell,v,body:{x:0,z:0,y:0,speed:0,heading:0,kind}}
+  const run:Run={line,s,base:-1,path:[],next:next<0?0:next,wait:stop?dwell-1.6:0,dwell,v,body:{x:0,z:0,y:0,speed:0,heading:0,kind}}
   position(run,s,stop?0:Math.min(5,line.limit(s)),stop?1:0)
   return run
 }
 
 /** Зазор до кузова на своей полосе. Поворот второй машины учитывается
  * по её осям. Поперечный поток, уже выехавший на перекрёсток, выпускаем. */
-function gap(v:StopVehicle,p:Vec,h:number,w:number,d:number){
+function gap(v:StopVehicle,p:Vec,h:number,w:number,d:number,buffer=.04){
   const x=p.x-v.x,z=p.z-v.z
   if(x*v.ux+z*v.uz<=0||x*x+z*z>48**2)return Infinity
-  return clearance(x,z,v.ux,v.uz,v.d/2,v.w/2+.065,Math.sin(h),-Math.cos(h),d/2,w/2)
+  // Запас меньше 6 см в Flow.move, иначе два параллельных ряда
+  // при сужении улицы останавливаются бок о бок и ждут друг друга.
+  return clearance(x,z,v.ux,v.uz,v.d/2,v.w/2+buffer,Math.sin(h),-Math.cos(h),d/2,w/2)
+}
+
+// Длинный задний свес выходит за касательную при развороте. Для тесного
+// проезда проверяем обе оси кузова и обе оси соседа в новой позе.
+function separation(p:Vec & {heading:number},v:StopVehicle,c:Driver){
+  const x=c.x-p.x,z=c.z-p.z
+  const u=Math.sin(p.heading),w=-Math.cos(p.heading)
+  const a=Math.sin(c.heading),b=-Math.cos(c.heading)
+  const co=Math.abs(u*a+w*b),si=Math.abs(u*b-w*a)
+  const size=CAR_SIZE[c.kind],l=size.length*.5,h=size.width*.5
+  return Math.max(Math.abs(x*u+z*w)-v.d*.5-l*co-h*si,
+    Math.abs(x*w-z*u)-v.w*.5-h*co-l*si,
+    Math.abs(x*a+z*b)-l-(v.d*co+v.w*si)*.5,
+    Math.abs(x*b-z*a)-h-(v.w*co+v.d*si)*.5)
 }
 
 export class BusService {
@@ -79,8 +96,43 @@ export class BusService {
     this.init()
     return this.runs.find(t=>t.v.kind===kind)?.v
   }
+  stopName(id:number){
+    const t=this.runs[id]
+    if(!t)return
+    const {stops}=t.line
+    // Хватает и округлённой координаты из снимка комнаты. Передавать
+    // в каждом пакете ещё и текст остановки не требуется.
+    const next=stops.find(stop=>stop.s>=t.s+(t.v.doors>0?-.25:.01))??stops[0]
+    return (t.v.doors>0?'':'→ ')+next.name
+  }
   entering(p:Vec){
     return this.cars.some(v=>dist2(p,v)<16**2)
+  }
+
+  // На въезде из поперечной улицы водитель видит и будущую траекторию
+  // заднего свеса. Образцы обновляются через 2 м только рядом с игроками.
+  limit(c:Driver,u:number,v:number,target:number){
+    for(const bus of this.cars){
+      const t=this.runs[bus.id]
+      if(t.wait>0||dist2(bus,c)>48**2||Math.abs(c.y+ground(c.x,c.z)-bus.y)>2.35)continue
+      const x=bus.x-c.x,z=bus.z-c.z,cos=u*bus.ux+v*bus.uz
+      if(cos>.72&&x*bus.ux+z*bus.uz<0)continue
+      const size=CAR_SIZE[c.kind]
+      let space=Infinity
+      for(const p of t.path){
+        const dx=p.x-c.x,dz=p.z-c.z
+        if(dx*u+dz*v<0)continue
+        const d=clearance(dx,dz,u,v,size.length/2,size.width/2+.1,Math.sin(p.heading),-Math.cos(p.heading),bus.d/2,bus.w/2)
+        // Машина уже на пути автобуса должна освободить перекрёсток.
+        if(d<-.05){space=Infinity;break}
+        space=Math.min(space,d)
+      }
+      if(space<33){
+        target=Math.min(target,Math.max(0,space-2.1))
+        c.speed=Math.min(c.speed,Math.sqrt(16*Math.max(0,space-1)))
+      }
+    }
+    return target
   }
 
   private advance(t:Run,dt:number,time:number,near:boolean,heroes:Focus[],cars:Driver[],trams:Coach[]){
@@ -111,10 +163,26 @@ export class BusService {
         const size=h.kind&&CAR_SIZE[h.kind]
         space=Math.min(space,gap(v,h,h.heading,size?.width??.65,size?.length??.65)-1.9)
       }
+      // На смене полосы заглядываем вдоль фактической дуги, пока
+      // сосед впереди ещё может выехать. На прямой хватает касательной.
+      const base=Math.floor(s/2)*2
+      if(t.base!==base){
+        t.base=base
+        for(let i=0;i<9;i++)t.path[i]=line.at(base+(i+1)*2)
+      }
       for(const c of cars){
         if(!c.active||dist2(v,c)>48**2||Math.abs(c.y+ground(c.x,c.z)-v.y)>2.35)continue
         const size=CAR_SIZE[c.kind]
-        space=Math.min(space,gap(v,c,c.heading,size.width,size.length)-1.6)
+        const margin=gap(v,c,c.heading,size.width,size.length,v.speed<.8?0:.04)
+        if(margin>=0)space=Math.min(space,margin-1.6)
+        const lead=(c.x-v.x)*v.ux+(c.z-v.z)*v.uz
+        if(lead<=0||lead>23||dist2(v,c)>25**2||space<=0)continue
+        for(let i=0;i<6&&2*i<space;i++){
+          if(separation(t.path[i],v,c)<(v.speed<.8?0:.08)){
+            space=Math.min(space,base+2*i-s+(v.speed<.8?1.95:0))
+            break
+          }
+        }
       }
       for(const c of trams)if(Math.abs(v.y-c.y)<2.35)space=Math.min(space,gap(v,c,c.heading,c.w,c.d)-2)
     }
@@ -123,11 +191,23 @@ export class BusService {
     let speed=v.speed+clamp(target-v.speed,-5.7*dt,(v.kind==='bus'?1.61:2.26)*dt)
     const ds=Math.min(space,dt*speed)
     if(ds>=space)speed=0
+    const next=ds>0?line.at(s+ds):undefined
+    if(near&&next)for(const c of cars){
+      if(!c.active||dist2(v,c)>15**2||Math.abs(c.y+ground(c.x,c.z)-v.y)>2.35)continue
+      const clear=separation(next,v,c)
+      if(clear<.012&&clear<separation(v,v,c)){
+        // Если свес заперт стоящей сзади машиной, тот водитель немного
+        // сдаёт назад. Свободу проезда в обе стороны проверяет Flow.
+        if(c.speed<.2&&(c.x-v.x)*v.ux+(c.z-v.z)*v.uz<0&&Math.cos(c.heading-v.heading)>.7)c.backing=1.2
+        v.speed=t.body.speed=0
+        return
+      }
+    }
     if(ds>=toStop){
       position(t,line.stops[t.next].s,0,0)
       t.wait=t.dwell
       t.next=(t.next+1)%line.stops.length
-    }else if(ds>0)position(t,wrap(s+ds,line.length),speed,0)
+    }else if(next)position(t,wrap(s+ds,line.length),speed,0,next)
     else v.speed=t.body.speed=0
   }
 
@@ -141,7 +221,9 @@ export class BusService {
     for(const t of this.runs){
       const near=heroes.some(p=>dist2(p,t.v)<range**2)
       if(dt>0)this.advance(t,dt,time,near,heroes,cars,trams)
-      if(near){this.cars.push(t.v);this.bodies.push(t.body)}
+      if(near){
+        this.cars.push(t.v);this.bodies.push(t.body)
+      }
     }
   }
 

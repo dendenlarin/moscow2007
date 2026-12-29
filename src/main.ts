@@ -508,9 +508,10 @@ async function start(){
         if(!net.active&&!hero.inMetro)traffic.update(p,dt,stage.clock,hero.wanted,hero.walking?undefined:hero.vehicle.kind,hero.riding)
         if(net.driver||hero.riding)acc=0
         else if(net.frozen){p.stop();acc=0}
+        const obstacles=traffic.obstacles
         while(acc>=step){
           if(hero.inMetro)trip.walk(controls,stage.yaw,step)
-          else hero.update(step,controls,stage.yaw,stage.rain,stage.city,traffic.cars,traffic.obstacles)
+          else hero.update(step,controls,stage.yaw,stage.rain,stage.city,traffic.cars,obstacles)
           acc-=step
         }
         trip.update(dt)

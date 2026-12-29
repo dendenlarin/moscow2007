@@ -14,6 +14,7 @@ export interface Driver extends Vehicle {
   edge:number;from:number;done:number;lane:number;speed:number;cruise:number
   steer:number;stop:number;phase:number;brake:boolean;active:boolean;patrol:boolean
   coasting?:boolean
+  backing?:number
   exit?:{edge:number;node:number;lane:number;turn:number}
 }
 const models:CarKind[]=['classic','hatch','sedan','classic','hatch','taxi','van','sedan','suv',
@@ -117,14 +118,18 @@ export class Traffic {
     const size=CAR_SIZE[kind]
     if(size.length>8&&roadClass(g.attr[edge])>4)return
     const cruise=(.69+this.random()*.43)*(kind==='bus'?.77:1)
-    let queued=0
+    let queued=0,ahead=0
     for(const o of this.cars){
       const dx=o.x-pt.x,dz=o.z-pt.z,d=dx*dx+dz*dz
       if(Math.abs(pt.y+.089-o.y)>=2.5)continue
       // Затор перед одним светофором не перекрывает приток в соседний
       // квартал. Не подпираем неподвижную очередь в своём ряду.
-      if(!initial&&o.speed<1&&d<outer**2&&dx*u+dz*v>0&&Math.abs(dz*u-dx*v)<2.6&&
-        Math.cos(heading-o.heading)>.8&&++queued>=2)return
+      if(!initial&&d<outer**2&&dx*u+dz*v>0&&Math.abs(dz*u-dx*v)<3&&Math.cos(heading-o.heading)>.8){
+        if(o.speed<1&&++queued>=2)return
+        // Вместо непрерывного пополнения хвоста одной колонны оставляем
+        // разрывы для манёвра. Соседние и встречные полосы независимы.
+        if(++ahead>=Math.max(2,Math.round(this.density*3.2)))return
+      }
       if(d>56**2)continue
       const other=CAR_SIZE[o.kind]
       // При рождении оставляем место и для разворота кузова. На одной
@@ -235,7 +240,7 @@ export class Traffic {
 
   private next(car:Driver) {
     const g=this.g,node=g.other(car.edge,car.from)
-    const direction=g.heading(car.edge,g.b[car.edge]===car.from)
+    const direction=g.heading(car.edge,g.b[car.edge]===car.from),rows=lanes(g.attr[car.edge])
     let edge=-1,score=-Infinity,turn=0
     for(let j=g.offsets[node];j<g.offsets[node+1];j++) {
       const i=g.edges[j]
@@ -243,11 +248,17 @@ export class Traffic {
       const h=g.heading(i,g.b[i]===node)
       const angle=angleDiff(direction,h),bend=Math.abs(angle)
       if(bend>2.65)continue
-      const weight=(g.title[i]===g.title[car.edge]?1.7:0)-bend*1.25
+      // Если есть прямой ход, не пересекаем все полосы ради съезда
+      // или разворота из противоположного ряда.
+      const wrongLane=angle<-.2?car.lane!==rows-1:angle>.2&&car.lane!==0
+      const weight=(g.title[i]===g.title[car.edge]?1.7:0)-bend*1.25-(wrongLane?10:0)
         -roadClass(g.attr[i])*.21+this.random()*2.9-(this.through(i,g.other(i,node))?0:8)
       if(weight>score){score=weight;edge=i;turn=angle}
     }
-    const lane=edge<0?car.lane:Math.min(car.lane,lanes(g.attr[edge])-1)
+    const nextRows=edge<0?rows:lanes(g.attr[edge])
+    // Оси на площади проходят по центру полотна. При сужении 5 → 3
+    // средние ряды продолжаются прямо, крайние сливаются с ними.
+    const lane=clamp(car.lane+Math.trunc((nextRows-rows)/2),0,nextRows-1)
     return {edge,node,lane,turn}
   }
 
@@ -294,6 +305,7 @@ export class Traffic {
       }
       const before=c.speed
       if(this.trams.cars.length)target=this.trams.limit(c,body.u,body.v,target)
+      if(this.buses.cars.length)target=this.buses.limit(c,body.u,body.v,target)
       c.speed+=clamp(target-c.speed,-9.6*dt,3.8*dt)
       if(c.speed*c.speed>body.safe)c.speed=Math.sqrt(body.safe)
       c.brake=target<1||c.speed<before-.8*dt
@@ -302,7 +314,15 @@ export class Traffic {
       const c=cars[i]
       if(!c.active||c.coasting)continue
       if(c.stop>0){c.stop-=dt;c.brake=true;continue}
-      if(c.speed>0)this.advance(i,c,dt)
+      if(c.backing&&c.backing>0){
+        c.backing-=dt
+        const d=Math.min(c.done,.85*dt),u=Math.sin(c.heading),v=-Math.cos(c.heading)
+        const x=c.x-u*d,z=c.z-v*d,y=g.levelAt(c.edge,x,z)+.089
+        c.speed=0;c.brake=true
+        if(d>0&&this.flow.move(i,x,z,y,u,v,0)){
+          c.done-=d;c.x=x;c.z=z;c.y=y
+        }
+      }else if(c.speed>0)this.advance(i,c,dt)
     }
   }
 
@@ -344,14 +364,24 @@ export class Traffic {
       dx*=k;dz*=k
     }
     // На съезде высота над землёй меняется и поперёк настила.
-    const x=c.x+dx,z=c.z+dz,y=g.levelAt(edge,x,z)+.089
+    let x=c.x+dx,z=c.z+dz,y=g.levelAt(edge,x,z)+.089
+    let facing=heading
     if(!this.flow.move(index,x,z,y,u,v,turn)){
-      c.speed=0;c.brake=true
-      return
+      // На стыке полос центр ряда может сдвинуться в соседа. Если прямо
+      // свободно, закончим проезд и отложим только боковое смещение.
+      const a=Math.sin(c.heading),b=-Math.cos(c.heading)
+      x=c.x+a*travel;z=c.z+b*travel;y=g.levelAt(edge,x,z)+.089
+      const side=(z-g.z[from])*ux-(x-g.x[from])*uz
+      if(Math.abs(delta)>.13||Math.abs(side)+CAR_SIZE[c.kind].width/2>g.width[edge]*.5||
+        Math.abs(side-offset)>3.6||!this.flow.move(index,x,z,y,a,b,0)){
+        c.speed=0;c.brake=true
+        return
+      }
+      facing=c.heading
     }
     if(edge!==c.edge)c.exit=undefined
     c.edge=edge;c.from=from;c.lane=lane;c.done=done
-    c.x=x;c.z=z;c.y=y;c.heading=heading;c.steer=delta
+    c.x=x;c.z=z;c.y=y;c.heading=facing;c.steer=delta
   }
 
   update(p:Motion,dt:number,time:number,wanted:number,kind?:CarKind,riding=false) {

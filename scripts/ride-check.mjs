@@ -12,7 +12,7 @@ const init=page=>page.addInitScript(()=>localStorage.setItem('moskva-09.v1',JSON
 
 try{
   await withBrowser(async open=>{
-    for(const [kind,line] of [['tram','Трамвай № 26']]){
+    for(const [kind,line] of [['tram','Трамвай № 26'],['bus','Автобус № 196'],['van','Маршрутка № 329м']]){
       const page=await open(url+'?transit='+kind,{viewport:{width:896,height:512}},init)
       try{
         const button=page.locator('#walking')
