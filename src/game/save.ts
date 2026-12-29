@@ -84,7 +84,7 @@ export class Save {
     for(const k of kinds)if(Number.isInteger(d.paints?.[k]))this.paints[k]=d.paints?.[k]
     if(isCar(d.car?.kind)&&Number.isInteger(d.car?.color))hero.car={...d.car!}
     if(Number.isFinite(d.cash))hero.cash=Math.max(0,d.cash!)
-    if(Number.isFinite(d.damage))hero.damage=clamp(d.damage!,0,99)
+    if(Number.isFinite(d.damage))hero.damage=clamp(d.damage!,0,100)
     if(Number.isFinite(d.distance))hero.distance=Math.max(0,d.distance!)
     if(Number.isFinite(d.record))hero.speedRecord=Math.max(0,d.record!)
     if(Number.isFinite(d.finished))j.finishCount=d.finished!
