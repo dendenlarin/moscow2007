@@ -1,10 +1,12 @@
 import {clamp,dist2,mix,type Vec} from '../math.ts'
 import {portals} from './academic.ts'
+import {tretyakovStation,tretyakovTunnel,tretyakovDeparture,transverseLevel} from './metro-tretyakov.ts'
+import {belyaevoStations,belyaevoTunnels} from './metro-belyaevo.ts'
 import {northRail,northStations,northTunnels} from './metro-north.ts'
 import {southStations,southTunnels} from './metro-south.ts'
 import {ground} from './relief.ts'
 
-export type MetroId='oktyabrskaya'|'shabolovskaya'|'leninsky'|'akademicheskaya'|'profsoyuznaya'|'cheryomushki'|'kaluzhskaya'
+export type MetroId='tretyakovskaya'|'oktyabrskaya'|'shabolovskaya'|'leninsky'|'akademicheskaya'|'profsoyuznaya'|'cheryomushki'|'kaluzhskaya'|'belyaevo'|'konkovo'
 export type MetroPoint=Vec & {y:number}
 export type MetroPose=MetroPoint & {heading:number}
 type Height=(x:number,z:number)=>number
@@ -163,7 +165,7 @@ function stationsFor(height:Height){
   concourse(len,121,[door(6969,-2200.2,4812.1)],height,14.45)
   const stations=[len,ak,prof]
   for(const s of stations)walls(s)
-  return [...northStations(height),...stations,...southStations(height)]
+  return [tretyakovStation(height),...northStations(height),...stations,...southStations(height),...belyaevoStations(height)]
 }
 
 // У павильонов Ленинского проспекта и лестниц Профсоюзной перенос
@@ -180,7 +182,7 @@ function surface(s:MetroStation,x:number,z:number,nearY:number|undefined):MetroF
   for(const r of s.rooms){
     const {a,b}=r,t=(z-a.z)/(b.z-a.z)
     if(t< -1e-7||t>1+1e-7||Math.abs(x-mix(a.x,b.x,t))>r.half-(r.zone==='platform'?.43:margin))continue
-    const y=mix(a.y,b.y,clamp(t,0,1)),delta=nearY===undefined?0:Math.abs(nearY-y)
+    const y=transverseLevel(r,x)??mix(a.y,b.y,clamp(t,0,1)),delta=nearY===undefined?0:Math.abs(nearY-y)
     if(delta>=best)continue
     room=r;level=y;best=delta
   }
@@ -292,7 +294,7 @@ function boardingPoints(t:MetroTrain):MetroRide[] {
     const z=-side*(car+door)
     return {
       id:from.id+'-'+to.id+'-'+i+'-'+j,from:from.id,to:to.id,name:to.name,duration,train:t,car,
-      departure:pose(from,pt(side*(from.halfWidth-.87),from.y,z),side,0),
+      departure:tretyakovDeparture(from,side,z)??pose(from,pt(side*(from.halfWidth-.87),from.y,z),side,0),
       arrival:pose(to,pt(side*(to.halfWidth-.87),to.y,z),-side,0),
       pose(elapsed:number){
         const p=t.at(t.state(elapsed).distance+car),dz=door*Math.cos(p.pitch)
@@ -303,16 +305,21 @@ function boardingPoints(t:MetroTrain):MetroRide[] {
   }))
 }
 
+/** Проходы за Обручева и Островитянова уходят за обычную границу вестибюля. */
+export const metroExtent=(s:MetroStation)=>s.id==='kaluzhskaya'||s.id==='konkovo'?225:160
+
 /** Нужен уже загруженный рельеф. Высоты вычисляются один раз при создании плана. */
 export function createMetro(height:Height=ground){
-  const stations=stationsFor(height),[ok,sh,len,ak,prof,ch,ka]=stations
+  const stations=stationsFor(height),[tr,ok,sh,len,ak,prof,ch,ka,be,ko]=stations
   const entrances=stations.flatMap(s=>s.entrances)
   const tunnels=[
+    tretyakovTunnel(tr,ok),
     ...northTunnels(ok,sh,len),
     tunnel(len,ak,[[-2211,4817],[-2519,5194],[-2571,5268],[-2617,5357],[-2638,5425],
       [-2732,5929],[-2750,6023],[-2809,6674],[-2821,6721],[-2838,6765],[-2856,6802]]),
     tunnel(ak,prof,[[-3011,7067],[-3112,7244],[-3346,7629],[-3537.5,7932.1]]),
-    ...southTunnels(prof,ch,ka)
+    ...southTunnels(prof,ch,ka),
+    ...belyaevoTunnels(ka,be,ko)
   ]
   const trains=tunnels.flatMap(link=>sides.map(side=>train(link,side)))
   const rides=trains.flatMap(boardingPoints)
@@ -328,7 +335,7 @@ export function createMetro(height:Height=ground){
   function floor(x:number,z:number,nearY?:number){
     if(!Number.isFinite(x)||!Number.isFinite(z))return
     for(const s of stations){
-      const extent=s.id==='kaluzhskaya'?225:160
+      const extent=metroExtent(s)
       if(Math.abs(x-s.x)>extent||Math.abs(z-s.z)>extent)continue
       const p=local(s,{x,z})
       return surface(s,p.x,p.z,nearY)

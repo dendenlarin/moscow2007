@@ -1,4 +1,5 @@
 import {createMetro,type MetroId,type MetroEntrance,type MetroFloor,type MetroPose} from '../world/metro.ts'
+import {tretyakovHint} from '../world/metro-tretyakov.ts'
 import {northBelt} from '../world/metro-north.ts'
 import {ground} from '../world/relief.ts'
 import type {StreetTransit} from './street-transit.ts'
@@ -69,7 +70,10 @@ export class Commute {
     }
     if(ride.hint)return (ride.action?'E · '+ride.action+'  /  ':'')+ride.hint
     if(hero.inMetro&&this.floor){
-      const deep=(this.station?.depth??0)>40
+      const station=this.station
+      const hint=tretyakovHint(station,hero.motion,this.floor.zone)
+      if(hint)return hint
+      const deep=(station?.depth??0)>40
       if(deep&&this.floor.zone==='stairs')return 'Эскалатор  ·  Середина для прохода пешком'
       if(deep&&this.floor.zone==='platform')return 'К открытым дверям  ·  Выход через эскалатор'
       if(this.floor.zone==='platform')return 'К открытым дверям  ·  Выходы в торцах'

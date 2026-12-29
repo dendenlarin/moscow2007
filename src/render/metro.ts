@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {mix} from '../math.ts'
-import {metroCars,metroDoors,trackOffset,type Metro,type MetroRide,type MetroRoom,
+import {metroDoorPair,tretyakovRoom} from './metro-tretyakov.ts'
+import {belyaevoFinish,belyaevoDecor,konkovoPlatform} from './metro-belyaevo.ts'
+import {metroCars,metroDoors,metroExtent,trackOffset,type Metro,type MetroRide,type MetroRoom,
   type MetroSection,type MetroStation,type MetroTrain,type MetroWall} from '../world/metro.ts'
 import {Batch,LIT,PLAIN,tint,type P3,type Paint} from './batch.ts'
 import {northFinish,northPlatform} from './metro-north.ts'
@@ -10,7 +12,7 @@ import {Elevation} from './architecture.ts'
 const sides=[-1,1] as const
 const steel=0x9ca5a6,iron=0x364043,ivory=0xe7e2ce,light=0xfffce4,orange=0xe58126
 const finish={
-  ...northFinish,...southFinish,
+  ...northFinish,...southFinish,...belyaevoFinish,
   akademicheskaya:{marble:0xe6e1d6,floor:0x929597,inlay:0x646c74,wall:0xe8edeb,band:0x72a0be,base:0x242728},
   profsoyuznaya:{marble:0xa6a7a5,floor:0x999997,inlay:0x9d5140,wall:0xf2eee3,band:0xbab5a8,base:0x464745},
   leninsky:{marble:0xe5d6aa,floor:0x96897e,inlay:0x685346,wall:0xe8e6db,band:0xb5a98b,base:0x504840}
@@ -41,7 +43,7 @@ function flat(b:Batch,l:number,r:number,y:number,a:number,d:number,c:Paint,tile=
 // Белая плитка, диагональная раскладка и стыки гладких панелей.
 // Одна повторяемая текстура вместо тысяч мелких квадратов на путевых стенах.
 function cladding(s:MetroStation){
-  const style=southStyle(s)
+  const style=s.id==='belyaevo'?finish.belyaevo:southStyle(s)
   const n=128,bytes=new Uint8Array(n*n*4)
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
     const k=(i+j*n)*4
@@ -172,8 +174,9 @@ function tracks(b:Batch,a:MetroSection,d:MetroSection,covered:boolean){
 }
 
 function platform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,metro:Metro){
+  if(konkovoPlatform(b,tiles,signs,s,metro,tracks))return
   if(northPlatform(b,tiles,signs,s,metro,tracks))return
-  const style=southStyle(s)
+  const style=s.id==='belyaevo'?finish.belyaevo:southStyle(s)
   const {y,halfLength:l,halfWidth:w}=s,f=finish[s.id],offset=trackOffset(s)
   const wall=offset+2.55,top=y+s.rooms[0].height
   const section=(z:number):MetroSection=>({x:0,y,z,offset,tx:0,tz:1,distance:z})
@@ -365,9 +368,10 @@ function stationModel(s:MetroStation,metro:Metro,material:T.MeshBasicMaterial,lo
   group.rotation.y=Math.atan2(s.tx,s.tz)
   platform(b,tiles,signs,s,metro)
   for(const w of s.walls)wall(b,signs,w,finish[s.id].band)
-  for(const r of s.rooms)if(r.zone!=='platform')room(b,signs,r)
+  for(const r of s.rooms)if(r.zone!=='platform'&&!(s.id==='tretyakovskaya'&&tretyakovRoom(b,r)))room(b,signs,r)
   furniture(b,signs,s)
   southDecor(b,signs,s,metro)
+  belyaevoDecor(b,signs,s)
   group.add(new T.Mesh(geometry(b),material),new T.Mesh(geometry(tiles,true),paint(cladding(s))))
   signs.addTo(group)
   return group
@@ -389,7 +393,7 @@ function ornaments(s:MetroStation){
     if(o.kind==='bench')for(const dz of [-.92,-.6,-.3,0,.3,.6,.92])
       flat(b,x-.29,x+.29,y+.547,z+dz+.012,z+dz-.012,0x583421)
   }
-  if(!(s.id in northFinish))for(let z=-76;z<=76;z+=2){
+  if(s.id!=='konkovo'&&!(s.id in northFinish))for(let z=-76;z<=76;z+=2){
     flat(b,-w+.66,w-.66,y+.004,z+.012,z-.012,tint(f.floor,.73))
     if(z%4===0)b.box(0,y+4.18,z,2*w,.13,.23,0xbcb9ae)
   }
@@ -459,7 +463,6 @@ function carriage(){
       start=end+1.3
     }
     for(const z of metroDoors){
-      carDoor(b,-1.36,z,side)
       flat(b,side*1.22,side*1.35,.03,z-.64,z+.64,0xdcb968)
       const k=side*.765
       for(const q of [-1,1]){
@@ -514,10 +517,9 @@ class RollingStock{
   private trim?:T.InstancedMesh
   private incoming?:MetroTrain
   private car=new T.Object3D()
-  private slide=new T.Matrix4()
   private matrix=new T.Matrix4()
-  private instances(g:T.BufferGeometry,name:string){
-    const m=new T.InstancedMesh(g,this.material,metroCars.length*2)
+  private instances(g:T.BufferGeometry,name:string,copies=2){
+    const m=new T.InstancedMesh(g,this.material,metroCars.length*copies)
     m.name=name;m.count=0;m.frustumCulled=false
     m.instanceMatrix.setUsage(T.DynamicDrawUsage)
     this.parent.add(m)
@@ -525,8 +527,8 @@ class RollingStock{
   }
   constructor(private parent:T.Group,private material:T.MeshBasicMaterial){
     this.body=this.instances(carriage(),'Вагоны')
-    this.left=this.instances(slidingDoors(-1),'Левые створки')
-    this.right=this.instances(slidingDoors(1),'Правые створки')
+    this.left=this.instances(slidingDoors(-1),'Левые створки',4)
+    this.right=this.instances(slidingDoors(1),'Правые створки',4)
   }
   update(metro:Metro,s:MetroStation|undefined,x:number,z:number,low:boolean,ride?:MetroRide,elapsed=0){
     if(!low&&!this.trim)this.trim=this.instances(carriageTrim(),'Отделка салона')
@@ -541,8 +543,7 @@ class RollingStock{
         this.car.updateMatrix()
         const m=this.car.matrix
         this.body.setMatrixAt(count,m)
-        this.left.setMatrixAt(count,this.matrix.multiplyMatrices(m,this.slide.makeTranslation(0,0,-.68*doors)))
-        this.right.setMatrixAt(count,this.matrix.multiplyMatrices(m,this.slide.makeTranslation(0,0,.68*doors)))
+        metroDoorPair(this.left,this.right,this.matrix,m,count,train,distance,doors)
         if(!low&&this.trim&&dx*dx+dz*dz<44**2)this.trim.setMatrixAt(close++,m)
         count++
       }
@@ -561,7 +562,7 @@ class RollingStock{
     if(!ride&&this.incoming&&!parked)add(this.incoming,this.incoming.duration)
     for(const mesh of [this.body,this.left,this.right,this.trim]){
       if(!mesh)continue
-      mesh.count=mesh===this.trim?close:count
+      mesh.count=mesh===this.trim?close:mesh===this.body?count:count*2
       mesh.visible=mesh.count>0
       if(mesh.visible)mesh.instanceMatrix.needsUpdate=true
     }
@@ -621,7 +622,7 @@ export class MetroView{
   update(x:number,z:number,lowDetail=false,ride?:MetroRide,elapsed=0){
     const range=lowDetail?105:164
     this.fog.near=range*.42;this.fog.far=range
-    const station=this.metro.stations.find(s=>(x-s.x)**2+(z-s.z)**2<(range+(s.id==='kaluzhskaya'?225:160))**2)
+    const station=this.metro.stations.find(s=>(x-s.x)**2+(z-s.z)**2<(range+metroExtent(s))**2)
     if(this.place?.s!==station){
       if(this.place)this.release(this.place.root)
       this.place=undefined

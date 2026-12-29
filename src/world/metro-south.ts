@@ -1,5 +1,5 @@
-// Контракт подключения в NOTES.md. Общие фабрики вызываются только после
-// загрузки рельефа. Профсоюзная передаётся по ссылке и не изменяется.
+import {belyaevoNodes} from './metro-belyaevo.ts'
+import {tretyakovStreet,tretyakovPortals} from './metro-tretyakov.ts'
 import type {Relief} from './relief.ts'
 import {mix,type Vec} from '../math.ts'
 import {concourse,door,metroPoint,station,tunnel,walls,
@@ -7,7 +7,7 @@ import {concourse,door,metroPoint,station,tunnel,walls,
 
 type Height=(x:number,z:number)=>number
 type Flight=[ref:number,x:number,z:number]
-type Node=[seed:number,x:number,z:number,...flights:Flight[]]
+export type Node=[seed:number,x:number,z:number,...flights:Flight[]]
 
 // Сначала узел archive на 30.12.2009, затем верхние ступени в игре.
 // Номера выходов нужны для сверки с современной схемой, на табло их нет.
@@ -34,13 +34,16 @@ const kaSouth:Node[]=[
 ]
 const archive=[...chNorth,...chSouth,...kaNorth,...kaSouth]
 const key=(seed:number,i:number)=>seed+i*65536
-const doors=(nodes:Node[])=>nodes.flatMap(([seed,,,...steps])=>
+export const doors=(nodes:Node[])=>nodes.flatMap(([seed,,,...steps])=>
   steps.map(([,x,z],i)=>door(key(seed,i),x,z)))
 
 /** У одного условного значка карты может быть два самостоятельных входа.
  * undefined оставляет остальные узлы стандартной уличной привязке. */
 export function southStreet(x:number,z:number,seed:number){
-  const node=archive.find(([k,u,v])=>k===seed&&Math.abs(u-x)<.15&&Math.abs(v-z)<.15)
+  const tr=tretyakovStreet(x,z,seed)
+  if(tr)return tr
+  const match=([k,u,v]:Node)=>k===seed&&Math.abs(u-x)<.15&&Math.abs(v-z)<.15
+  const node=archive.find(match)??belyaevoNodes.find(match)
   if(!node)return
   const [,,,...steps]=node
   return steps.map(([ref,x,z],i)=>({ref,x,z,seed:key(seed,i)}))
@@ -87,7 +90,7 @@ const stairHalf=1.44
 export function southEscalator(s:MetroStation,r:MetroRoom){
   return s.id==='kaluzhskaya'&&r.zone==='stairs'&&r.a.y===s.y&&r.a.x!==0
 }
-function finishStation(s:MetroStation){
+export function finishStation(s:MetroStation){
   const kal=s.id==='kaluzhskaya',glass=new Set<number>()
   let index=0
   for(const r of s.rooms.filter(r=>r.zone==='stairs')){
@@ -147,7 +150,8 @@ export function southStations(height:Height):[MetroStation,MetroStation]{
 /** Вырезы по фактическим осям маршей с уже установленным рельефом.
  * Первые 15 см верхней ступени остаются на улице перед вырезом. */
 export function southPortals(s:MetroStation){
-  if(s.id!=='cheryomushki'&&s.id!=='kaluzhskaya')return []
+  if(s.id==='tretyakovskaya')return tretyakovPortals(s)
+  if(!['cheryomushki','kaluzhskaya','belyaevo','konkovo'].includes(s.id))return []
   const runs=s.rooms.filter(r=>r.zone==='stairs'&&r.a.y>s.y)
   return s.entrances.map((e,i)=>{
     const {a,b,half}=runs[i],dir=Math.sign(b.z-a.z)
