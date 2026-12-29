@@ -1,5 +1,6 @@
 import {createMetro,type MetroEntrance,type MetroFloor,type MetroPose} from '../world/metro.ts'
 import {ground} from '../world/relief.ts'
+import type {StreetTransit} from './street-transit.ts'
 import type {Player} from './player.ts'
 import type {Control} from './physics.ts'
 import {TransitRide,type TransitFrame} from './transit.ts'
@@ -8,6 +9,7 @@ import {TransitRide,type TransitFrame} from './transit.ts'
 export class Commute {
   readonly metro=createMetro()
   readonly ride=new TransitRide()
+  street?:StreetTransit
   floor?:MetroFloor
   cab=false
   look?:number
@@ -48,7 +50,7 @@ export class Commute {
       if(this.floor.zone==='lobby')return 'Вниз к поездам  ·  Наверх в город'
       return 'Лестница  ·  Shift для бега'
     }
-    return ''
+    return this.street?.hint??''
   }
 
   private place(p:MetroPose){
@@ -99,8 +101,10 @@ export class Commute {
 
   private frame():TransitFrame {
     const {hero}=this,m=hero.motion
-    return {x:m.x,y:this.y,z:m.z,heading:m.heading,walking:hero.walking,
-      metro:hero.inMetro?this.metro:undefined}
+    const p:TransitFrame={x:m.x,y:this.y,z:m.z,heading:m.heading,walking:hero.walking}
+    if(hero.inMetro)p.metro=this.metro
+    else this.street?.frame(p)
+    return p
   }
   interact(){
     const entrance=this.entrance
@@ -120,7 +124,7 @@ export class Commute {
     if(!ride.active){
       hero.riding=this.cab=false
       this.place(p)
-      if(this.floor)hero.road=hero.roads.stop(m,200,0)??hero.road
+      hero.road=hero.roads.stop(m,200,0)??hero.road
       hero.events.message(ride.hint)
       return
     }

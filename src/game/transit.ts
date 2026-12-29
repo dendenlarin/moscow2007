@@ -10,6 +10,8 @@ export type TransitVehicle=Body & {
 export type TransitFrame=TransitPose & {
   walking:boolean
   trams?:readonly TransitCoach[]
+  /** На остановках посреди улицы к вагону можно пройти с правого тротуара. */
+  curbBoarding?:boolean
   vehicles?:readonly TransitVehicle[]
   metro?:{board(x:number,z:number):MetroRide|undefined}
   /** Вернуть абсолютный Y только для свободной пешеходной поверхности этого уровня. */
@@ -36,6 +38,7 @@ const open=(v:Car)=>Math.abs(v.speed)<=.2&&v.doors>=.85
 const label=(v:Car)=>'trainId' in v?'Трамвай № 26':
   v.kind==='bus'?'Автобус № '+(v.route??144):'Маршрутка № '+(v.route??475)
 const levelTolerance=.8
+const tramCurb=13.5
 const valid=(p:TransitPose)=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&
   Number.isFinite(p.z)&&Number.isFinite(p.heading)
 const present=(v:Car)=>!('active' in v&&v.active===false)&&valid(v)&&
@@ -61,16 +64,26 @@ function nearDoor(p:TransitFrame){
     if(!list)continue
     for(const v of list){
       const dx=p.x-v.x,dz=p.z-v.z
-      if(dx*dx+dz*dz>81||!present(v))continue
+      const fromCurb=p.curbBoarding&&'trainId' in v&&v.doors>0&&Math.abs(v.speed)<=.2
+      if(dx*dx+dz*dz>(fromCurb?17*17:81)||!present(v))continue
       const c=cabins[kindOf(v)],sn=Math.sin(v.heading),cs=Math.cos(v.heading)
       const sill=offset(v,0,c.side)
       const gap=(p.x-sill.x)*cs+(p.z-sill.z)*sn
-      if(gap<-.05||gap>1.65)continue
+      if(gap<-.05||gap>(fromCurb?tramCurb+1.25:1.65))continue
       const along=(p.x-sill.x)*sn-(p.z-sill.z)*cs,run=Math.cos(v.pitch??0),rise=Math.sin(v.pitch??0)
       for(const door of c.doors){
         const delta=Math.abs(along-door.at*run)
         const dy=p.y-(sill.y+door.at*rise)
-        if(delta>door.half*run+.35||Math.abs(dy)>levelTolerance)continue
+        if(delta>door.half*run+(fromCurb?1.32:.35)||Math.abs(dy)>levelTolerance)continue
+        // Удалённая посадка только с ближайшего тротуара напротив открывшейся двери.
+        if(gap>1.65){
+          if(p.sidewalk?.(p.x,p.z,p.y)===undefined)continue
+          let across=false
+          for(let d=1;d<gap-2;d+=.75){
+            if(p.sidewalk(p.x-(gap-d)*cs,p.z-(gap-d)*sn,p.y)!==undefined){across=true;break}
+          }
+          if(across)continue
+        }
         const distance=gap*gap+delta*delta+dy*dy
         // Открытая дверь имеет приоритет над закрытой даже у двух соседних машин.
         if(!best||(open(v)!==open(best.car)?open(v):distance<best.distance))
@@ -87,11 +100,20 @@ function landing(v:Car,door:Door,sidewalk:TransitFrame['sidewalk']){
   const doors=[door,...c.doors.filter(d=>d!==door)].map(d=>offset(v,d.at,c.side))
   // Запас под открытую створку, зеркало и радиус пешехода. Сначала ближний
   // тротуар у любой из дверей этого кузова, затем более дальний у путей.
-  for(let gap=1;gap<=9;gap+=.5)for(const d of doors){
+  const maxGap='trainId' in v?tramCurb:9
+  for(let gap=1;gap<=maxGap;gap+=.5)for(const d of doors){
     const x=d.x+cs*gap,z=d.z+sn*gap,y=sidewalk(x,z,d.y)
     if(y!==undefined&&Number.isFinite(y)&&Math.abs(y-d.y)<=levelTolerance)
       return {x,y,z,heading:v.heading+Math.PI/2}
   }
+}
+
+/** Точка ожидания на том же участке тротуара, где разрешена высадка. */
+export function waitingPoint(v:Car,sidewalk:TransitFrame['sidewalk']){
+  const doors=cabins[kindOf(v)].doors
+  const p=landing(v,doors[Math.floor(doors.length/2)],sidewalk)
+  if(p)p.heading=v.heading-Math.PI/2-.23
+  return p
 }
 
 type StreetRide={

@@ -151,8 +151,9 @@ export class Flow {
 
   begin(heroes:Focus[]){
     this.cells.clear()
-    this.observers.length=heroes.length
-    for(let i=0;i<heroes.length;i++)(this.observers[i]??=new Box()).read(heroes[i])
+    let count=0
+    for(const h of heroes)if(!h.riding)(this.observers[count++]??=new Box()).read(h)
+    this.observers.length=count
   }
 
   add(i:number,car:Driver,remaining:number){

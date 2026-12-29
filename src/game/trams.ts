@@ -5,17 +5,13 @@ import {CAR_SIZE} from '../models/cars/spec.ts'
 import type {Driver,Focus} from './traffic.ts'
 import type {TramFrame} from '../net/protocol.ts'
 
-export type Coach=Carriage&{speed:number,tail:boolean,w:number,d:number,doors:number}
-type Train={id:number,s:number,speed:number,next:number,dwell:number}
+import {startTram,trainCount,tramSchedule,tramInterval,tramWait,type RunTime as Train} from './tram-time.ts'
+export type Coach=Carriage&{trainId:number,speed:number,tail:boolean,w:number,d:number,doors:number}
 const range=400
 const from=(s:number,at:number)=>s>=at?s-at:s+loopLength-at
-const count=18
-
-const wait=(seed:number)=>seed===41804||seed===6808?24:11
 function opening(t:Train){
   if(t.dwell<=0)return 0
-  const stop=platforms[(t.next+platforms.length-1)%platforms.length]
-  const x=clamp(Math.min(wait(stop.seed)-t.dwell-.32,t.dwell-.62)/.91,0,1)
+  const x=clamp(Math.min(t.hold-t.dwell-.32,t.dwell-.62)/.91,0,1)
   return x*x*(3-2*x)
 }
 
@@ -37,21 +33,27 @@ function clearance(dx:number,dz:number,u:number,v:number,len:number,half:number,
 // Оба вагона опираются на те же рельсы у обоих игроков.
 export class TramService{
   private trains:Train[]=[]
+  private clock=0
+  private departures=new Float64Array(platforms.length).fill(-Infinity)
   private remote:TramFrame[]=[]
   private received=new Map<number,{s:number,doors:number}>()
   private approach:Carriage[]=[]
   readonly cars:Coach[]=[]
   readonly visible:Train[]=[]
-  reset(){
-    this.approach.length=this.cars.length=this.trains.length=this.visible.length=0
+  reset(keepRuns=false){
+    if(!keepRuns){
+      this.clock=this.trains.length=0
+      this.departures.fill(-Infinity)
+    }
+    this.approach.length=this.cars.length=this.visible.length=0
     this.remote=[]
     this.received.clear()
   }
 
-  private show(s:number,speed:number,doors=0){
+  private show(trainId:number,s:number,speed:number,doors=0){
     const first=carriage(s)
     const rear=carriage(s-16.4)
-    this.cars.push({...first,speed,doors,tail:false,w:2.46,d:15.32},{...rear,speed,doors,tail:true,w:2.46,d:15.32})
+    this.cars.push({...first,trainId,speed,doors,tail:false,w:2.46,d:15.32},{...rear,trainId,speed,doors,tail:true,w:2.46,d:15.32})
   }
 
   // Не ставим новые машины прямо на переезде перед поездом.
@@ -88,15 +90,15 @@ export class TramService{
     return target
   }
 
+  // Только для прямой ссылки при создании одиночной игры.
+  // Все 18 составов получают одну фазу расписания, включая вторую сцепку.
+  start(boarding=false){
+    if(!this.trains.length)for(let id=0;id<trainCount;id++)this.trains.push(startTram(id,boarding))
+  }
   simulate(heroes:Focus[],cars:Driver[],dt:number){
     this.approach.length=this.cars.length=this.visible.length=0
-    if(!this.trains.length){
-      const start=platforms.find(p=>p.seed===35920)!.s-29
-      for(let id=0;id<count;id++){
-        const s=wrapTrack(start+id*loopLength/count)
-        this.trains.push({id,s,speed:Math.min(7,tramLimit(s)),next:Math.max(0,platforms.findIndex(p=>p.s>s)),dwell:0})
-      }
-    }
+    if(!this.trains.length)this.start()
+    this.clock+=dt
     for(const t of this.trains){
       const at=onRails(t.s)
       const near=heroes.some(p=>dist2(p,at)<range*range)
@@ -104,7 +106,7 @@ export class TramService{
       else{
         const station=platforms[t.next]
         const stop=from(station.s,t.s)
-        let gap=from(this.trains[(t.id+1)%count].s,t.s)-37
+        let gap=from(this.trains[(t.id+1)%trainCount].s,t.s)-37
         if(near&&heroes.some(p=>dist2(p,at)<285**2)){
           // Встречные водители и вагон видят одни и те же габариты
           // в повороте. Фиксированный шаг вдоль рельсов не сдвигает
@@ -128,7 +130,7 @@ export class TramService{
               break
             }
           }
-          for(const hero of heroes)block(hero,1.02,2.52,3)
+          for(const hero of heroes)if(!hero.riding)block(hero,hero.kind?1.02:.32,hero.kind?2.52:.32,hero.kind?3:5.3)
           for(const c of cars)if(c.active)block(c,CAR_SIZE[c.kind].width*.5,CAR_SIZE[c.kind].length*.5,9)
           // Если переезд уже занят, сначала выпускаем скопившиеся машины.
           if(gap<.15&&t.speed<.18)this.approach.length=start
@@ -138,14 +140,20 @@ export class TramService{
         const travel=Math.max(0,Math.min(t.speed*dt,stop,gap))
         if(gap<=travel)t.speed=0
         if(stop<=travel){
-          t.s=station.s;t.dwell=wait(station.seed)
-          t.speed=0
+          // Не уезжаем раньше слота. После пробки оставляем время на
+          // посадку и восстанавливаем интервал, не перескакивая остановки.
+          const hold=tramWait(station.seed),interval=tramSchedule().headway
+          const leave=Math.max(t.due,this.clock+hold*.78,this.departures[t.next]+interval*.48)
+          this.departures[t.next]=leave
+          t.s=station.s;t.speed=0
+          t.hold=t.dwell=leave-this.clock
+          t.due=Math.max(t.due,leave-interval*.35)+tramInterval(t.next)
           t.next=(t.next+1)%platforms.length
         }else t.s=wrapTrack(t.s+travel)
       }
       if(near){
         this.visible.push(t)
-        this.show(t.s,t.speed,opening(t))
+        this.show(t.id,t.s,t.speed,opening(t))
       }
     }
   }
@@ -170,7 +178,7 @@ export class TramService{
       const at=prev&&Math.abs(goal-prev.s)<6?mix(prev.s+speed*dt,goal,ease(24,dt)):goal
       const doors=prev&&!speed?mix(prev.doors,open*.01,ease(21,dt)):open*.01
       this.received.set(id,{s:at,doors})
-      this.show(at,speed,doors)
+      this.show(id,at,speed,doors)
     }
   }
 }
