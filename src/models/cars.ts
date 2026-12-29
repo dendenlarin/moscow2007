@@ -25,6 +25,23 @@ for (const kind of Object.keys(shapes) as CarKind[]) {
 }
 
 const traffic = new THREE.MeshLambertMaterial({vertexColors: true})
+// Цвет краски уже в вершинах. У экземпляра в красном канале храним
+// долю видимых пикселей. Один непрозрачный проход, без сортировки машин.
+traffic.onBeforeCompile=shader=>{
+  shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',`
+    #include <color_vertex>
+    #ifdef USE_INSTANCING_COLOR
+      vColor = vec4(color.rgb, instanceColor.r);
+    #endif
+  `)
+  shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`
+    #include <alphatest_fragment>
+    if (vColor.a < 1.0) {
+      float pattern = fract(52.982 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711, 0.00584))));
+      if (pattern >= vColor.a) discard;
+    }
+  `)
+}
 const finishes = [
   [0.26, 0.27], // лак
   [0.81, 0.03], // пластик и резина
