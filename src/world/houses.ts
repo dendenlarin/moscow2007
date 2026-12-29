@@ -1,4 +1,5 @@
 import type {Feature} from './tiles.ts'
+import {cheryomushkiYards} from './cheremushkinskaya.ts'
 import {inside} from '../math.ts'
 
 /** Два младших бита задают год контура, остальные — происхождение сведений.
@@ -77,6 +78,7 @@ export function patchHouses(data:Housing,layers:Feature[][],x:number,z:number){
     if(!f?.house||f.kind!==0||f.seed!==seed||f.entrances)throw Error('Разные версии подъездов двора')
     f.estimatedDoors=doors
   }
+  if(x===-2048&&z===6144&&layers[2])cheryomushkiYards(layers[2],layers[3])
   if(data[4])for(const [layer,index,seed,bases,axes] of data[4]){
     const f=layers[layer]?.[index]
     if(!f||f.kind!==0||f.seed!==seed)throw Error('Разные версии проездов')

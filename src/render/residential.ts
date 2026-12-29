@@ -3,6 +3,7 @@ import {oldBalcony,porch,services} from './housing-details.ts'
 import {avenueFloor,archedWindows} from './profsoyuznaya.ts'
 import {area,clamp} from '../math.ts'
 import {ground} from '../world/relief.ts'
+import {cheryomushkiStairs} from '../world/cheremushkinskaya.ts'
 import {CURRENT,RESIDENTIAL,STUDY,INDUSTRIAL,inFeature} from '../world/houses.ts'
 import type {Feature} from '../world/tiles.ts'
 import type {Address} from './plates.ts'
@@ -218,6 +219,7 @@ export function apartments(b:Batch,f:Feature,plates?:Address[]) {
   const hasDoors=!!(f.entrances??f.estimatedDoors)
   const shops=district&&detail?frontage(f):undefined
   const doorsOn=hasDoors&&district&&detail?doorwayOffsets(b,f):undefined
+  const stairWindows=!!doorsOn&&cheryomushkiStairs(f)
   let first=0
   if(!hasDoors&&detail){
     for(let i=0,j=f.p.length-2;i<f.p.length;j=i,i+=2){
@@ -240,6 +242,7 @@ export function apartments(b:Batch,f:Feature,plates?:Address[]) {
     a.panel(0,floor,0,w,pitch*rows,bottom,plain?bare:window,cols,rows,seed%127,Math.floor(seed/4)%127,face)
     if(small)return
     if(w>=longest){longest=w;angle=a.turn}
+    let stairs:number[]|undefined
     if(detail){
       a.box(0,height-.32,.06,w+.055,.32,.38,style.trim,0x777775)
       if(traditional&&w>2.1){
@@ -264,11 +267,17 @@ export function apartments(b:Batch,f:Feature,plates?:Address[]) {
       }
       const store=shops?.some(s=>Math.cos(s.r-a.turn)>.97&&Math.hypot(s.x-a.x,s.z-a.z)<w*.5+1.)
       if(district&&!retail&&entries.length&&!plain){
+        // У трёх корпусов над козырьком оставляем полосу лестничных
+        // окон. Одна плоскость на всю высоту, без поэтажных рам.
+        if(stairWindows){
+          stairs=entries
+          for(const x of stairs)a.panel(x,base+step,.065,2.4,h-step,edge,WINDOWS,1,n-1,seed%127,1,style.trim)
+        }
         for(let j=0;j<cols;j++){
           const x=(j+.5-cols*.5)*dx
           if(entries.some(u=>Math.abs(u-x)<1.238+.29*dx)){
-            a.panel(x,base,.028,dx,step,bottom,bare,1,1,seed%127+j,Math.floor(seed/4)%127,
-              rgb(bottom).clone().lerp(rgb(face),1/n))
+            a.panel(x,base,.028,dx,stairs?h:step,bottom,bare,1,stairs?n:1,seed%127+j,Math.floor(seed/4)%127,
+              stairs?face:rgb(bottom).clone().lerp(rgb(face),1/n))
           }
         }
       }
@@ -280,6 +289,7 @@ export function apartments(b:Batch,f:Feature,plates?:Address[]) {
         const k=Math.max(1,Math.floor(cols/7))
         for(let j=0;j<k;j++){
           const x=(Math.round(cols*(j+.5)/k)-cols*.5)*dx
+          if(stairs?.some(u=>Math.abs(u-x)<dx*.16+1.2))continue
           const accent=style===rust?style.belts:edge
           a.panel(x,base,.073,dx*.32,h,accent,BARE,1,n,0,0,style.trim)
         }
@@ -307,6 +317,7 @@ export function apartments(b:Batch,f:Feature,plates?:Address[]) {
       const extent=style===wide&&cols>=3?1.79:style===early?.78:.91
       const x=(c+.5-cols/2)*dx
       const span=Math.min(dx*extent,w-Math.abs(x)*2-.24)
+      if(stairs?.some(u=>Math.abs(u-x)<span*.5+1.2))continue
       const key=seed+k*17
       if(style===tile&&k%2&&span>=1.8)bayWindow(a,x,base+step*start,span,step*(n-start),n-start,key%163)
       else balcony(a,x,base+step*start,span,step*(n-start),n-start,key,style,true)
