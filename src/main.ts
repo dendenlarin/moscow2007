@@ -115,7 +115,7 @@ async function start(){
   void atlas.load().then(()=>menu.map?.resize()).catch(()=>hud.message('Обзорная карта загружена без парков и рек'))
   const draw=(dt=0,snap=false)=>{
     const rear=input.keys.has('KeyV')
-    stage.carKind=hero.car.kind
+    stage.carKind=hero.vehicle.kind
     stage.frame(p,dt,hero.walking,snap,rear)
     actors.update(hero,traffic,dt,net)
     fleet.update(p,net.active?net.time*.001:stage.clock)
@@ -185,6 +185,11 @@ async function start(){
   }
   const action=(type:string,i=-1)=>{
     if(lost||loading)return
+    if(net.driver&&['jobs','garage','begin','buy','teleport','nearby','reset','race','race-academy'].includes(type)){
+      if(menu.visible)screen(null)
+      hud.message('Сначала выйди из машины друга · E')
+      return
+    }
     if(net.racing&&['jobs','garage','begin','buy','cancel','teleport','route','pin','nearby','reset','interact'].includes(type)){
       if(menu.visible)screen('online')
       else hud.message('Сейчас идёт спринт · L')
@@ -396,7 +401,8 @@ async function start(){
         acc+=dt
         const controls=input.read()
         if(!net.active)traffic.update(p,dt,stage.clock,hero.wanted)
-        if(net.frozen){p.stop();acc=0}
+        if(net.driver)acc=0
+        else if(net.frozen){p.stop();acc=0}
         while(acc>=step){
           hero.update(step,controls,stage.yaw,stage.rain,stage.city,traffic.cars,traffic.trams.cars)
           acc-=step
@@ -405,8 +411,8 @@ async function start(){
           room.step()
           hero.wanted=0
         }
-        j.update(dt,net.racing)
-        sound.update(hero,traffic,input.keys.has('KeyH'),stage.rain,stage.yaw+(input.keys.has('KeyV')?Math.PI:0))
+        j.update(dt,net.racing||!!net.driver)
+        sound.update(hero,traffic,!net.driver&&input.keys.has('KeyH'),stage.rain,stage.yaw+(input.keys.has('KeyV')?Math.PI:0))
         draw(dt)
         saveIn-=dt
         if(saveIn<=0)persist()

@@ -292,6 +292,7 @@ export class Mini {
     ctx.drawImage(this.bed,(this.center.x-p.x)*scale-160,(this.center.z-p.z)*scale-160,320,320)
     paintRoute(ctx,p,scale,j.route,true)
     for(const f of this.atlas.net.friends.values()){
+      if(f.id===this.atlas.net.driver)continue
       const x=(f.x-p.x)*scale,z=(f.z-p.z)*scale
       const length=Math.hypot(x,z)||1
       const k=clamp(length,10,87)/length

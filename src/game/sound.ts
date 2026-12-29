@@ -221,7 +221,7 @@ export class Sound {
     const v=Math.min(1,Math.abs(m.speed)*.022)
     const on=hero.walking?0:1
     if(this.engine){
-      const size=hero.car.kind==='bus'||hero.car.kind==='suv'||hero.car.kind==='van'?.78:1
+      const size=hero.vehicle.kind==='bus'||hero.vehicle.kind==='suv'||hero.vehicle.kind==='van'?.78:1
       set(this.engine.gain.gain,on*(.165+m.throttle*.245+v*.097+(m.boosting?.09:0)),t)
       set(this.engine.src.playbackRate,size*(.21+m.rpm*.000194+Math.sin(22*t)*.003),t,.038)
     }
@@ -235,7 +235,7 @@ export class Sound {
     for(const h of this.horn)set(h.gain.gain,horn&&on?.105:0,t,.016)
     let nearest=Infinity
     if(hero.wanted)for(const car of traffic.cars)if(car.patrol&&car.active)nearest=Math.min(nearest,distance(m,car))
-    if(hero.car.kind==='police'&&m.boosting)nearest=1
+    if(hero.vehicle.kind==='police'&&m.boosting)nearest=1
     set(this.siren.gain.gain,Math.max(0,1-nearest/130)*.069,t)
     set(this.siren.osc.frequency,820+Math.sin(t*6)*274,t)
   }

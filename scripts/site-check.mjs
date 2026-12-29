@@ -33,6 +33,8 @@ await withBrowser(async open=>{
   await a.keyboard.down('w')
   await go(a)
   await a.keyboard.up('w')
+  await a.keyboard.press('r')
+  await a.waitForFunction(()=>document.querySelector('#speed')?.textContent==='0')
   await a.keyboard.press('l')
   await a.locator('#room-name').fill('Лена')
   await button(a,'create').click()
@@ -59,6 +61,37 @@ await withBrowser(async open=>{
   await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+width/2,y:y+height/2}]})
   await go(b)
   await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  // Заходим с телефона. Автомобиль хозяина стоит впереди в той же полосе.
+  await b.keyboard.press('r')
+  await b.waitForFunction(()=>document.querySelector('#speed')?.textContent==='0')
+  await b.locator('[data-key=KeyF]').tap()
+  await b.waitForSelector('body.on-foot')
+  await b.keyboard.down('w')
+  try{
+    await b.waitForFunction(()=>document.querySelector('#walking')?.textContent?.includes('Пассажиром'))
+  }finally{await b.keyboard.up('w')}
+  await capture(b,'door')
+  await b.locator('#walking').tap()
+  await b.waitForSelector('body.passenger')
+  assert.equal(await gas.isVisible(),false)
+  assert.equal(await b.locator('.driver-tag:visible').count(),0)
+  await b.keyboard.down('w')
+  await b.waitForFunction(()=>document.querySelector('#walking')?.textContent?.includes('Лена'))
+  assert.equal(await b.locator('#speed').textContent(),'0')
+  await b.keyboard.up('w')
+  await a.keyboard.down('w')
+  try{
+    await go(b)
+    await capture(b,'ride')
+  }finally{await a.keyboard.up('w')}
+  await a.keyboard.down('Space')
+  try{
+    await b.waitForFunction(()=>document.querySelector('#speed')?.textContent==='0')
+  }finally{await a.keyboard.up('Space')}
+  await b.locator('#walking').tap()
+  await b.waitForSelector('body.on-foot')
+  await b.waitForSelector('.driver-tag:visible')
+  console.log('Пеший игрок нашёл место, сел с телефона, ехал со скоростью водителя и вышел')
   for(const p of [b,a]){
     await p.keyboard.press('l')
     await button(p,'leave').click()

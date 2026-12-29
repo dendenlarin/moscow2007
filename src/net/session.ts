@@ -128,6 +128,16 @@ export function session(net:Online,hero:Player,traffic:Traffic,j:Journey,hud:Hud
   }
   return {
     interact(street:Parameters<Player['interact']>[0]){
+      if(net.driver){
+        if(net.connected)net.send({type:'seat',driver:0})
+        return
+      }
+      const friend=net.nearSeat()
+      if(friend){
+        net.transmit()
+        net.send({type:'seat',driver:friend.id})
+        return
+      }
       const target=hero.walking?hero.vehicles(street,traffic.cars):undefined
       hero.interact(street,traffic.cars)
       if(!net.connected)return

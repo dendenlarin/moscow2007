@@ -2,7 +2,7 @@ import {angleDiff,clamp,dist2,ease,mix,type Vec} from '../math.ts'
 import type {Player} from '../game/player.ts'
 import type {Settings} from '../game/save.ts'
 import type {Driver,Traffic} from '../game/traffic.ts'
-import {bitAway,bitBoost,bitBrake,bitFoot,bitSiren,cleanName,cleanCode,defaultPath,netKinds,peopleColors,version,
+import {bitAway,bitBoost,bitBrake,bitFoot,bitSiren,cleanName,cleanCode,defaultPath,netKinds,peopleColors,seatDistance,version,
   type Destination,type Member,type Message,type Pose,type Race,type TrafficFrame,type Update,type Weather} from './protocol.ts'
 
 const rounded=(x:number)=>Math.round(x*100)/100
@@ -65,6 +65,30 @@ export class Online {
   host=0
   members:Member[]=[]
   friends=new Map<number,Friend>()
+  driver=0
+  passengerOf(id:number){return this.members.find(m=>m.driver===id)}
+  nearSeat(){
+    if(!this.connected||this.racing||!this.hero.walking)return
+    let best=3.1**2,friend:Friend|undefined
+    for(const f of this.friends.values()){
+      const distance=seatDistance(this.hero.motion,f.pose)
+      if(distance<best&&!this.passengerOf(f.id)){best=distance;friend=f}
+    }
+    return friend
+  }
+  private setDriver(next=0){
+    if(this.driver===next)return
+    this.driver=next
+    const driver=this.friends.get(next)
+    if(driver){
+      this.hero.ride(driver.pose,0)
+      this.onNotice('За рулём · '+driver.name)
+    }else{
+      this.hero.leaveSeat()
+      this.onNotice('Ты вышел из машины')
+      this.prevPos=undefined
+    }
+  }
   nickname=''
   entry=''
   private inviteUrl=''
@@ -170,6 +194,7 @@ export class Online {
         return
       }
       if(this.status!=='reconnecting'){
+        this.setDriver()
         this.clearTraffic()
         this.status='reconnecting';this.attempts=0
         this.disconnectAt=Date.now()
@@ -194,6 +219,7 @@ export class Online {
     this.socket?.close()
     this.socket=undefined
     this.code=this.token=this.error=''
+    this.setDriver()
     this.host=this.id=this.attempts=0
     this.prevPos=undefined
     this.members=[]
@@ -240,8 +266,13 @@ export class Online {
         if(!m.online&&prev?.online)this.onNotice(m.name+' переподключается')
       }
       for(const m of this.members)if(!u.members.some(c=>c.id===m.id))this.onNotice(m.name+' вышел из комнаты')
+      const rider=this.passengerOf(this.id),wasPassenger=!!this.driver
       this.host=u.host;this.members=u.members
-      for(const id of this.friends.keys())if(!this.members.some(m=>m.id===id&&m.online))this.friends.delete(id)
+      this.setDriver(this.members.find(m=>m.id===this.id)?.driver)
+      if(wasPassenger&&!this.driver)this.transmit()
+      const current=this.passengerOf(this.id)
+      if(current?.id!==rider?.id)this.onNotice(current?'Пассажир · '+current.name:rider!.name+' больше не в машине')
+      for(const id of this.friends.keys())if(!this.members.some(m=>m.id===id&&m.online&&!m.driver))this.friends.delete(id)
       this.onChange()
       return
     }
@@ -311,7 +342,7 @@ export class Online {
     }
   }
   transmit(warp=false,idle=false) {
-    if(!this.connected)return
+    if(!this.connected||this.driver)return
     const pose=snapshot(this.hero,idle)
     const jump=!this.prevPos || dist2(this.prevPos,pose)>12**2
     if(warp||this.prevPos&&jump)this.clearTraffic()
@@ -322,6 +353,8 @@ export class Online {
     if(!this.connected)return
     const t=this.time-clamp(94+this.ping*.23,95,210)
     for(const f of this.friends.values())f.sample(t)
+    const car=this.friends.get(this.driver)
+    if(car)this.hero.ride(car.pose,dt)
     if(now-this.lastSend>=(idle?260:46)){
       this.transmit(false,idle)
       this.lastSend=now

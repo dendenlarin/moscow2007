@@ -94,7 +94,7 @@ function content(){
       </button>
       <button class="garage-link" data-do="garage">${icon('garage',16)} Гараж <kbd>G</kbd></button>
     </div>
-    <div id="walking" hidden></div>
+    <button id="walking" data-do="interact" hidden></button>
     <div id="keys" class="glass">
       ${key('W A S D','Ехать')}${key('Пробел','Ручник')}${key('Shift','Ускорение')}${key('F','Выйти')}${key('C','Камера')}
     </div>
@@ -114,7 +114,7 @@ export class Hud {
   private lastAudio=''
   private hitStamp=0
   private wasWalking=false
-  constructor(atlas:Atlas){
+  constructor(private atlas:Atlas){
     $('hud').innerHTML=content()
     this.mini=new Mini($<HTMLCanvasElement>('mini'),atlas)
   }
@@ -165,7 +165,9 @@ export class Hud {
     this.updateIn=.045
     const speed=hero.speedKmh
     const job=j.contract
-    $('keys').classList.toggle('gone',!s.hints || this.hint>4.5 || !!j.target || hero.walking)
+    const net=this.atlas.net,driver=net.friends.get(net.driver)
+    document.body.classList.toggle('passenger',!!driver)
+    $('keys').classList.toggle('gone',!!driver || !s.hints || this.hint>4.5 || !!j.target || hero.walking)
     label('cash',hero.cash.toLocaleString('ru-RU'))
     label('clock',duration(s.minutes))
     const weather=s.rain?'rain':stage.night>.5?'moon':'sun'
@@ -202,7 +204,8 @@ export class Hud {
       const next=near?(g.street||(turn<0?'Налево':'Направо')):!g?'До цели по прямой':j.label
       label('street-to',next)
     }
-    show('walking',hero.walking)
+    show('walking',hero.walking||!!driver)
+    if(driver)label('walking',speed>9?'За рулём · '+driver.name:'E · Выйти  /  За рулём · '+driver.name)
     if(!hero.walking){
       label('speed',String(speed))
       label('gear',p.gear===-1?'R':speed===0?'N':String(p.gear))
@@ -212,7 +215,8 @@ export class Hud {
       $('dash').classList.toggle('boosting',p.boosting)
     }else{
       const near=hero.nearestParked.some(c=>Math.hypot(p.x-c.x,p.z-c.z)<4.8)
-      label('walking',near?'F  ·  Сесть за руль':'Пешком')
+      const friend=net.nearSeat()
+      label('walking',friend?'E · Пассажиром  /  '+friend.name:near?'F  ·  Сесть за руль':'Пешком')
     }
   }
 }

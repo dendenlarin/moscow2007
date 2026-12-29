@@ -131,7 +131,9 @@ kbd {font:800 11.5px/19px var(--font);padding:0 6px;min-width:21px;text-align:ce
 #toast,#walking {border-radius:8px;box-shadow:var(--shadow);padding:12px 19px;font-size:15px;font-weight:800;background:var(--glass);border:var(--thin)}
 #toast {top:calc(var(--top) + 77px);color:var(--gold);opacity:0;transform:translate(-50%,-6px);transition:.25s ease;max-width:60vw;white-space:normal;text-align:center}
 #toast.visible {opacity:1;transform:translate(-50%,0)}
-#walking {bottom:var(--bottom)}
+#walking {bottom:var(--bottom);max-width:90vw;overflow:hidden;text-overflow:ellipsis}
+.passenger #pedals,.passenger #wheel,.passenger #meters,.passenger .garage-link {display:none}
+.passenger #walking {color:var(--gold)}
 .on-foot #dash,#touch {display:none}
 @media (max-width:1250px) {
   #keys {gap:13px;height:42px}
@@ -209,7 +211,8 @@ kbd {font:800 11.5px/19px var(--font);padding:0 6px;min-width:21px;text-align:ce
   #obj-time {font-size:15px;min-width:50px;padding:0 9px}
   #toast {top:auto;bottom:calc(var(--bottom) + var(--pedal) * 2 + 72px);max-width:80vw}
   #wanted {font-size:12px;margin:calc(var(--gauge) / .74 + 18px) 0 0 auto}
-  #walking {bottom:calc(var(--bottom) + var(--pedal) * 2 + 72px)}
+  #walking {bottom:calc(var(--bottom) + var(--pedal) * 2 + 24px)}
+  .passenger #walking {bottom:var(--bottom)}
   #fps {position:absolute;top:0;right:0;transform:translateY(38px)}
   #touch-extra button {min-width:41px;min-height:41px}
 }

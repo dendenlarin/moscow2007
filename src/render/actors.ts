@@ -249,15 +249,16 @@ export class Actors {
       posePerson(this.playerBody,m.steps,m.speed)
       this.shadows.add(m.x,m.y+.01,m.z,m.heading,.79,.98,0x282426)
     } else {
-      this.car({x:m.x,y:m.y,z:m.z,heading:m.heading,...hero.car},true,m.brake,hero.car.kind==='police'&&m.boosting)
-      this.effects.update(hero.car.kind,dt,m.speed,m.steer,stage.night,m.brake,m.roll,m.pitch)
+      const car=hero.vehicle
+      this.car({x:m.x,y:m.y,z:m.z,heading:m.heading,...car},true,m.brake,car.kind==='police'&&m.boosting)
+      this.effects.update(car.kind,dt,m.speed,m.steer,stage.night,m.brake,m.roll,m.pitch)
     }
     for(const o of this.friends)if(o){
       if(o.car)o.car.visible=false
       if(o.body)o.body.visible=false
     }
     for(const f of net.friends.values()){
-      if(dist2(f,m)>185**2)continue
+      if(f.id===net.driver||dist2(f,m)>185**2)continue
       const {x,y,z,h,k,c,f:flags,vx,vz}=f.pose
       const o=this.friends[f.slot]??={step:0}
       if(flags&bitFoot){

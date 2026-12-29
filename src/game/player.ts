@@ -11,6 +11,7 @@ import {driveway} from '../world/access.ts'
 import { drivingOffset } from '../world/route.ts'
 import { CityData, HOUSE, WATER, yardAsphalt } from '../world/tiles.ts'
 import type { Parked, Block } from '../render/streets.ts'
+import {bitBrake,bitBoost,type Pose} from '../net/protocol.ts'
 import type { Driver } from './traffic.ts'
 import type { Coach } from './trams.ts'
 import { collideBox, collidePolygon, type Control, Motion, type Vehicle } from './physics.ts'
@@ -26,6 +27,9 @@ export class Player {
   motion=new Motion()
   walking=false
   car:CarInfo={kind:'sedan',color:0xc9291b}
+  // Собственная машина остаётся в гараже и сохранении.
+  passenger?:CarInfo
+  get vehicle(){return this.passenger??this.car}
   emptyCars:Parked[]=[]
   taken=new Set<string>()
   private parkedId=0
@@ -99,6 +103,50 @@ export class Player {
       if(d<best && Math.abs(c.y-p.y)<2.4){best=d;nearest=c}
     }
     return nearest
+  }
+  ride(p:Pose,dt:number){
+    const m=this.motion
+    if(!this.passenger){
+      this.passenger={kind:p.k,color:p.c}
+      this.walking=false
+      this.lastRoad=0
+      this.invalidateCars()
+      m.stop()
+    }
+    m.x=p.x;m.z=p.z;m.y=p.y;m.heading=p.h
+    m.vx=p.vx;m.vz=p.vz
+    m.speed=p.vx*Math.sin(p.h)-p.vz*Math.cos(p.h)
+    m.brake=!!(p.f&bitBrake)
+    m.boosting=!!(p.f&bitBoost)
+    m.gear=m.speed<-.3?-1:Math.min(5,1+Math.floor(Math.abs(m.speed)/9))
+    m.rpm=850+Math.min(5600,Math.abs(m.speed)*470/Math.max(1,m.gear))
+    this.lastRoad-=dt
+    if(this.lastRoad<=0){
+      const road=this.roads.stop(m,60,m.y-.09)
+      if(road){
+        this.road=road
+        this.screenRoad=road.court===undefined?this.roads.name(road.id)||'Москва':driveway
+      }
+      this.lastRoad=.35
+    }
+  }
+  leaveSeat(){
+    if(!this.passenger)return
+    const m=this.motion,size=CAR_SIZE[this.passenger.kind]
+    this.passenger=undefined
+    const c=Math.cos(m.heading),s=Math.sin(m.heading)
+    // Выходим на правую сторону. Если там стена, проверяем левую и место позади.
+    const side=size.width*.5+.73,back=size.length*.5+.74
+    for(const [a,b] of [[side,0],[-side,0],[side,-1.2],[-side,-1.2],[0,-back]]){
+      const x=m.x+a*c+b*s,z=m.z+a*s-b*c
+      if(this.city.blocked(x,z,.37)||Math.abs(m.y)<.45&&(this.city.has(x,z,WATER)||parapet(x,z,.37)))continue
+      m.x=x;m.z=z
+      break
+    }
+    m.stop()
+    this.walking=true
+    this.invalidateCars()
+    this.lastRoad=0
   }
   interact(street:Street,traffic:Driver[]) {
     const m=this.motion
