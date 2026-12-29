@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {city,places,roads as g} from './fixture'
-import {inside} from '../src/math'
+import {inside,angleDiff} from '../src/math'
 import {ASPHALT,Batch,DRAIN,KERB,MARKING,ROAD} from '../src/render/batch'
 import {ground} from '../src/world/relief'
 import {roadSegment,type Decor} from '../src/render/streets'
@@ -162,7 +162,15 @@ test('Шверника. Стоящий на повороте седан не с�
   for(const hz of [20,60,120]){
     const hero=new Player(g,world,start),p=hero.motion,traffic=new Traffic(g)
     const {x,z}=p
-    traffic.reset(p)
+    // Сохраняем конкретный поворот старой расстановки независимо от
+    // случайной плотности потока на соседних улицах.
+    traffic.density=0
+    const edge=281003,from=266026,node=g.other(edge,from)
+    const heading=g.heading(edge,from===g.b[edge])
+    const turn=angleDiff(heading,g.heading(start.id,node===g.b[start.id]))
+    traffic.cars.push({id:1,x:-1908.617,z:6555.25,y:.089,edge,from,done:12.209,lane:0,
+      heading,kind:'sedan',color:8726325,speed:13.1356,cruise:1.09463,steer:0,stop:0,phase:.218,
+      brake:false,active:true,patrol:false,exit:{node,edge:start.id,lane:0,turn}})
     for(let n=0;n<4*hz;n++){
       traffic.update(p,1/hz,n/hz+1,0)
       for(let k=0;k<120/hz;k++)hero.update(1/120,idle,0,0,street,traffic.cars)

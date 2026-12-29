@@ -6,7 +6,7 @@ import {dirname,join} from 'node:path'
 import {Relief,setRelief} from '../src/world/relief.ts'
 import {WebSocket,WebSocketServer} from 'ws'
 import {clamp,dist2,type Vec} from '../src/math.ts'
-import {Traffic} from '../src/game/traffic.ts'
+import {Traffic,TRAFFIC_SNAPSHOT} from '../src/game/traffic.ts'
 import {colors,vehicles} from '../src/game/save.ts'
 import {paints} from '../src/models/cars/spec.ts'
 import {Roads} from '../src/world/roads.ts'
@@ -301,7 +301,7 @@ class Room {
       this.idleAt=this.syncAt=0
     }
     if(driving&&!idle){
-      const centers=movers.map(({pose:p})=>({x:p.x,z:p.z,y:p.y,speed:Math.hypot(p.vx,p.vz),heading:p.h}))
+      const centers=movers.map(({pose:p})=>({x:p.x,z:p.z,y:p.y,speed:p.vx*Math.sin(p.h)-p.vz*Math.cos(p.h),heading:p.h,kind:p.f&bitFoot?undefined:p.k}))
       this.traffic.simulate(centers,dt,this.seconds)
     }
     const poses=movers.map((peer):[number,Pose]=>{
@@ -318,7 +318,7 @@ class Room {
       if(withCars){
         peer.refresh=false
         if(driving)for(const car of this.traffic.cars) {
-          if(!car.active||dist2(peer.pose,car)>147**2)continue
+          if(!car.active||dist2(peer.pose,car)>TRAFFIC_SNAPSHOT**2)continue
           cars.push([car.id,Math.round(car.x*20),Math.round(car.z*20),Math.round(car.y*100),Math.round(car.heading*1000),
             Math.round(car.speed*20),netKinds.indexOf(car.kind),car.color,Number(car.brake)])
         }
