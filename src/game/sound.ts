@@ -11,7 +11,7 @@ const set=(a:AudioParam,v:number,t:number,d=.055)=>a.setTargetAtTime(v,t,d)
 
 export class Sound {
   private ctx?:AudioContext
-  private master!:GainNode
+  private effects!:GainNode
   private engine?:Layer
   private city?:Layer
   private rail?:{wheels:Layer;motor:Effect;pan:StereoPannerNode;x:number;z:number;doors:number}
@@ -22,15 +22,14 @@ export class Sound {
   private horn!:Effect[]
   private noise!:AudioBuffer
   private music?:HTMLAudioElement
-  private radio?:GainNode
-  private station=-1
+  private radio!:GainNode
   private lastTick=-1
   private settings:Settings
   private _paused=false
   private position=0
   private inCar=true
   private loaded=false
-  get active(){return this.ctx?.state==='running' && !this._paused}
+  get active(){return this.ctx?.state==='running' && !this._paused && this.music?.paused===false}
   get ready(){return this.loaded}
   constructor(settings:Settings){this.settings=settings}
 
@@ -52,9 +51,8 @@ export class Sound {
     limiter.attack.value=.004
     limiter.release.value=.14
     limiter.connect(c.destination)
-    this.master=c.createGain()
-    this.master.gain.value=0
-    this.master.connect(limiter)
+    // Суммируем каналы у общего ограничителя. У мотора и радио разные регуляторы.
+    this.effects=this.silent(limiter)
     const noise=this.noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate)
     const a=noise.getChannelData(0)
     for(let i=0;i<a.length;i++)a[i]=2*Math.random()-1
@@ -68,13 +66,10 @@ export class Sound {
     this.music.preload='none'
     this.music.setAttribute('playsinline','')
     this.music.addEventListener('loadedmetadata',()=>{
-      if(this.station===3&&this.music&&this.position>0&&this.position<this.music.duration)
+      if(this.music&&this.position>0&&this.position<this.music.duration)
         this.music.currentTime=this.position
     })
-    this.music.addEventListener('timeupdate',()=>{
-      if(this.station===2 && this.music && this.music.currentTime>=124.09)this.music.currentTime=0
-    })
-    this.radio=this.silent()
+    this.radio=this.silent(limiter)
     c.createMediaElementSource(this.music).connect(this.radio)
     void Promise.all(['engine','city'].map(async name=>{
       const bytes=await binary('audio/'+name+'.mp3')
@@ -86,7 +81,7 @@ export class Sound {
       }else this.city=layer
     })).then(()=>{this.loaded=true}).catch(()=>console.warn('Недоступны локальные звуки машины'))
   }
-  private silent(out:AudioNode=this.master){
+  private silent(out:AudioNode=this.effects){
     const node=this.ctx!.createGain()
     node.gain.value=0
     node.connect(out)
@@ -134,23 +129,27 @@ export class Sound {
     const c=this.ctx,s=this.settings
     if(!c||!this.music)return
     const t=c.currentTime
-    if(s.muted||this._paused||!s.volume)this.stopRail()
-    set(this.master.gain,s.muted||this._paused?0:s.volume,t,.018)
-    if(s.station!==this.station){
-      if(this.station===3&&this.music.readyState)this.position=this.music.currentTime
-      this.station=s.station
+    const silent=s.muted||this._paused
+    const effects=silent?0:s.volume
+    const radio=silent||!this.inCar||!s.station?0:s.radioVolume
+    if(!effects)this.stopRail()
+    set(this.effects.gain,effects,t,.018)
+    set(this.radio.gain,radio*.37,t,.035)
+    if(!radio){
       this.music.pause()
-      const src=tune(this.station)
-      if(src){
-        this.music.src=src
-        if(t>0)this.pop(.14,2500,.16)
-      }else{
+      if(!s.station&&this.music.hasAttribute('src')){
+        if(this.music.readyState)this.position=this.music.currentTime
         this.music.removeAttribute('src')
         this.music.load()
       }
+      return
     }
-    if(!s.station||this._paused||s.muted||!s.volume||!this.inCar)this.music.pause()
-    else if(this.music.paused)void this.music.play().catch(()=>{})
+    if(!this.music.hasAttribute('src')){
+      const src=tune()
+      if(!src)return
+      this.music.src=src
+    }
+    if(this.music.paused)void this.music.play().catch(()=>{})
   }
   private pop(amount:number,freq:number,decay:number){
     const t=this.ctx!.currentTime
@@ -188,7 +187,7 @@ export class Sound {
     const car=cars[index],head=cars[index-index%2]
     if(!this.rail){
       const pan=c.createStereoPanner()
-      pan.connect(this.master)
+      pan.connect(this.effects)
       this.rail={wheels:this.rumble(258,.76,0,pan),motor:this.tone('triangle',83,0,pan),
         pan,x:head.x,z:head.z,doors:head.doors}
     }
@@ -239,7 +238,6 @@ export class Sound {
       set(this.engine.src.playbackRate,size*(.21+m.rpm*.000194+Math.sin(22*t)*.003),t,.038)
     }
     if(this.city)set(this.city.gain.gain,hero.walking?.69:.36-v*.18,t,.24)
-    if(this.radio)set(this.radio.gain,on*.37,t,.21)
     const slip=m.drift?clamp(Math.abs(m.slip)*.16+.2,.22,1):m.brake && v>.21?.33:0
     set(this.skid.osc.frequency,910+v*420+Math.sin(t*56)*41,t,.015)
     set(this.skid.gain.gain,on*slip*.068,t,.034)

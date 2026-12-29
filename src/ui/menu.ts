@@ -7,7 +7,8 @@ import type { Stage } from '../render/stage.ts'
 import { Showroom } from '../render/showroom.ts'
 import { formatDistance } from '../math.ts'
 import type { Atlas } from './cartography.ts'
-import { cameras,stations } from './hud.ts'
+import { cameras } from './hud.ts'
+import { hasRadio } from '../game/radio.ts'
 import { mapPanel, BigMap } from './map.ts'
 import { drawLobby,lobbyTick } from './online.ts'
 import { $,button,escapeText,icon,show,type Icon } from './icon.ts'
@@ -31,7 +32,7 @@ const controlRows=[
   ['F','Выйти у обочины или сесть в стоящую рядом машину'],['H','Звуковой сигнал'],
   ['R','Вернуть машину на дорогу'],['C','Сменить ракурс'],['V','Посмотреть назад'],
   ['+ / −','Масштаб камеры. Можно крутить колесо мыши'],['M','Карта, поиск, маршрут и переезд'],
-  ['J / G','Заказы и гараж'],['N / Q','Сменить радио или выключить звук'],['T / B','Сменить время суток или дождь'],
+  ['J / G','Заказы и гараж'],['N / Q',hasRadio?'Вкл. или выкл. «Радио 2007» / весь звук':'Q отключает весь звук'],['T / B','Сменить время суток или дождь'],
   ['L','Вместе — играть с другом по коду'],['Esc','Пауза и настройки']
 ]
 
@@ -51,7 +52,7 @@ function helpPanel(){
         <p>Улицы, дома и дворы Академического собраны по карте декабря 2026 года. В районе сохранились отдельные детали Москвы 2000-х. Для остального города основа — план от 30 декабря 2009 года с уточнениями 2016, 2023 и 2026 годов. Часть высот, фасадов и обстановки восстановлена приблизительно.</p>
         <p>Попробуй найти «Тверская 13» или «Тверская 6 стр. 1». В карточке показаны известные параметры. Год контура обозначает дату карты. Часть дат постройки сверена по приложению 2 к постановлению Москвы № 832-ПП от 29.12.2014.</p>
         <p>Карта высот основана на <a href="https://doi.org/10.5069/G9BV7DT1" target="_blank" rel="noopener">GEDTM30 v1.2</a> © Y.-F. Ho и T. Hengl, 2025, OpenTopography, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Форма склонов уточнена по <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Skadi</a> (SRTM и GMTED2010, USGS). Исходная сетка около 30 м. Отметки относительно геоида EGM2008 приближённые. На карте включи «Рельеф» и выбери цель, чтобы посмотреть профиль дороги. Вода и пролёты мостов смоделированы отдельно.</p>
-        <p>Граф дорог, вода, парки и здания 2009 года © участники <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC BY-SA 2.0</a>. Современные слои © участники OpenStreetMap, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>, выгрузка Geofabrik. Даты, этажность и дополнительные контуры © <a href="https://kontikimaps.ru/how-old/cities250/datasets/" target="_blank" rel="noopener">how-old-is-this.house</a>, 2024, ODbL 1.0. Отметка «ок.» означает оценку года. 3D-модели, текстуры и две передачи радио сделаны для игры.</p>
+        <p>Граф дорог, вода, парки и здания 2009 года © участники <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC BY-SA 2.0</a>. Современные слои © участники OpenStreetMap, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>, выгрузка Geofabrik. Даты, этажность и дополнительные контуры © <a href="https://kontikimaps.ru/how-old/cities250/datasets/" target="_blank" rel="noopener">how-old-is-this.house</a>, 2024, ODbL 1.0. Отметка «ок.» означает оценку года. 3D-модели и текстуры сделаны для игры.</p>
       </section>
     </article>
   </div>`
@@ -61,6 +62,11 @@ function row(title:string,type:string,value:string){
 }
 function toggle(title:string,type:string,on:boolean){
   return '<button role="switch" aria-checked="'+on+'" class="setting" data-do="'+type+'"><span>'+title+'</span><i class="switch"></i></button>'
+}
+
+function slider(title:string,id:string,value:number){
+  const n=Math.round(value*100)
+  return `<label class="setting" for="${id}"><span>${title}</span><input id="${id}" type="range" min="0" max="100" step="1" value="${n}"><output id="${id}-label" for="${id}">${n}%</output></label>`
 }
 
 export class Menu {
@@ -135,7 +141,6 @@ export class Menu {
   }
   settings(){
     const s=this.save.settings,hero=this.hero
-    const volume=s.muted?0:Math.round(s.volume*100)
     const scroll=$('settings')?.scrollTop??0
     $('panel').innerHTML=`<div id="settings" class="paper scroll"><div class="preferences">
       <section class="summary">
@@ -165,8 +170,9 @@ export class Menu {
         ${toggle('Подсказки на старте','hints',s.hints)}
         ${toggle('Счётчик кадров','fps',s.fps)}
         <h2>Звук</h2>
-        ${row('Радио','station',stations[s.station])}
-        <label class="setting"><span>Громкость</span><input id="volume" type="range" min="0" max="100" step="1" value="${volume}"><output id="volume-label">${volume}%</output></label>
+        ${toggle('Весь звук','mute',!s.muted)}
+        ${hasRadio?toggle('Радио 2007','station',!!s.station)+slider('Музыка','radio-volume',s.radioVolume):''}
+        ${slider('Звуки игры','volume',s.volume)}
       </section>
     </div></div>`
     $('settings').scrollTop=scroll

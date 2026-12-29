@@ -1,4 +1,4 @@
-import {stations} from './radio.ts'
+import {hasRadio} from './radio.ts'
 import { clamp } from '../math.ts'
 import type { CarKind } from '../models/cars.ts'
 import type { Quality, CameraMode } from '../render/stage.ts'
@@ -22,10 +22,10 @@ export const isCar=(name:unknown):name is CarKind=>kinds.includes(name as CarKin
 
 export type Settings={
   quality:Quality;camera:CameraMode;zoom:number;minutes:number;automatic:boolean;rain:boolean;
-  volume:number;station:number;traffic:number;fps:boolean;hints:boolean;muted:boolean;invertMouseY:boolean
+  volume:number;radioVolume:number;station:number;traffic:number;fps:boolean;hints:boolean;muted:boolean;invertMouseY:boolean
 }
 export const defaults:Settings={quality:'auto',camera:'chase',zoom:1,minutes:17*60+32,
-  automatic:true,rain:false,volume:.6,station:1,traffic:1,fps:false,hints:true,muted:false,invertMouseY:false}
+  automatic:true,rain:false,volume:.45,radioVolume:.75,station:Number(hasRadio),traffic:1,fps:false,hints:true,muted:false,invertMouseY:false}
 // Встроенная копия карты на том же сервере не должна менять позицию в основной игре.
 const key=globalThis.window?.__cityFiles&&location.protocol!=='file:'?'moskva-09.archive.v1':'moskva-09.v1'
 
@@ -52,9 +52,16 @@ export class Save {
         if(!this.data.viewVersion)t.camera='chase'
         if(!['auto','high','low'].includes(t.quality))t.quality='auto'
         if(!['chase','follow','wide','north'].includes(t.camera))t.camera='chase'
+        // Раньше единственный ползунок управлял обеими дорожками.
+        // Старую настройку пользователя, в том числе тишину, сохраняем.
+        if(typeof s.radioVolume!=='number'&&typeof s.volume==='number'){
+          if(s.volume===.6)t.volume=defaults.volume
+          else t.radioVolume=s.volume
+        }
         t.volume=clamp(t.volume,0,1)
+        t.radioVolume=clamp(t.radioVolume,0,1)
         t.zoom=clamp(t.zoom,.62,1.8)
-        t.station=t.station>=stations.length?defaults.station:Math.max(0,t.station|0)
+        t.station=Number(hasRadio&&t.station>0)
         t.traffic=clamp(t.traffic,0,1.3)
       }
     }catch{this.data={}}

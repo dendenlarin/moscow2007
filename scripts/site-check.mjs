@@ -11,8 +11,14 @@ const firstVisit=page=>page.addInitScript(()=>{
     if(this instanceof HTMLAudioElement)window.testRadio=this
     return play.call(this)
   }
+  const connect=AudioNode.prototype.connect
+  window.mix=[]
+  AudioNode.prototype.connect=function(to,...args){
+    if(this instanceof GainNode&&to instanceof DynamicsCompressorNode)window.mix.push(this.gain)
+    return connect.call(this,to,...args)
+  }
   if(!localStorage.getItem('moskva-09.v1'))localStorage.setItem('moskva-09.v1',JSON.stringify({
-    settings:{quality:'low',station:0,volume:0,hints:false}
+    settings:{quality:'low',station:0,volume:.6,hints:false}
   }))
 })
 const capture=(page,name)=>page.screenshot({path:'.cache/screen-'+name+'.jpg',quality:88})
@@ -38,9 +44,8 @@ await withBrowser(async open=>{
   await capture(a,'academy')
   const radioRequests=()=>a.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.includes('radio2007')).length)
   assert.equal(await radioRequests(),0,'Эфир не должен загружаться вместе с картой')
-  for(let i=0;i<3;i++)await a.keyboard.press('n')
+  await a.keyboard.press('n')
   await a.waitForFunction(()=>document.querySelector('#station')?.textContent==='Радио 2007')
-  await a.keyboard.press('q')
   await a.waitForFunction(()=>window.testRadio?.currentTime>.15&&!window.testRadio.paused)
   const radio=await a.evaluate(()=>({duration:window.testRadio.duration,loop:window.testRadio.loop,
     path:new URL(window.testRadio.currentSrc).pathname}))
@@ -48,9 +53,26 @@ await withBrowser(async open=>{
   assert.match(radio.path,/radio2007/)
   console.log('Эфир играет, длительность и повтор проверены',radio)
   await capture(a,'radio')
+  await a.keyboard.press('Escape')
+  const game=a.locator('#volume'),music=a.locator('#radio-volume')
+  assert.equal(await game.inputValue(),'45')
+  assert.equal(await music.inputValue(),'75')
+  await game.press('Home')
+  await music.press('ArrowRight')
+  assert.equal(await music.inputValue(),'76')
+  await capture(a,'audio-settings')
+  await a.keyboard.press('Escape')
+  await a.waitForFunction(()=>window.mix[0].value<.0001&&Math.abs(window.mix[1].value-.76*.37)<.001&&!window.testRadio.paused)
+  const levels=await a.evaluate(()=>JSON.parse(localStorage.getItem('moskva-09.v1')).settings)
+  assert.equal(levels.volume,0)
+  assert.equal(levels.radioVolume,.76)
+  await a.keyboard.press('q')
+  await a.waitForFunction(()=>window.testRadio.paused)
+  await a.keyboard.press('q')
+  await a.waitForFunction(()=>!window.testRadio.paused&&window.mix[0].value<.0001&&window.mix[1].value>.27)
+  console.log('Музыка играет при нулевом звуке игры, раздельные настройки и Q проверены')
   await a.keyboard.press('n')
   await a.waitForFunction(()=>window.testRadio.paused&&!window.testRadio.hasAttribute('src'))
-  await a.keyboard.press('q')
   await a.keyboard.down('w')
   await go(a)
   await a.keyboard.up('w')
