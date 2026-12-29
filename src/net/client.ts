@@ -74,6 +74,24 @@ function target(driver:Driver,frame:TrafficFrame,old?:GuestCar):GuestCar{
   if(frame[9]!==undefined)c.predictedUntil=0
   return c
 }
+/** Вкладка без кадров может вернуться раньше, чем браузер отдаст
+ * накопившиеся пакеты. Сначала даём сокету ответить на контрольный ping. */
+export class RoomPulse {
+  private last=0
+  private check=0
+  private ping=0
+  heard(now:number){this.last=now;this.check=0}
+  tick(now:number,hidden:boolean){
+    if(hidden||now-this.last<5000)this.check=0
+    else if(!this.check){this.check=now;this.ping=0}
+    else if(now-this.check>=3000)return 'close'
+    if(!this.ping||now-this.ping>=3200){
+      this.ping=now
+      return 'ping'
+    }
+  }
+}
+
 export class Online {
   code=''
   id=0
@@ -140,9 +158,8 @@ export class Online {
   private disconnectAt=0
   private attempts=0
   private lastSend=0
-  private lastPing=0
+  private pulse=new RoomPulse()
   private lastCars=0
-  private lastReceive=0
   private offset=0
   private token=''
   private targets=new Map<number,GuestCar>()
@@ -208,7 +225,7 @@ export class Online {
     const url=new URL(defaultPath,location.href)
     url.protocol=location.protocol==='https:'?'wss:':'ws:'
     let s:WebSocket
-    try{s=this.socket=new WebSocket(url)}
+    try{s=this.socket=new WebSocket(url);this.pulse=new RoomPulse()}
     catch{this.fail('Браузер заблокировал подключение');return}
     const ev=()=>this.socket===s
     this.timeout=window.setTimeout(()=>{if(ev())s.close()},8500)
@@ -218,10 +235,11 @@ export class Online {
     }
     s.onmessage=e=>{
       if(!ev()||typeof e.data!=='string')return
-      this.lastReceive=performance.now()
+      const now=performance.now()
+      this.pulse.heard(now)
       let u:Update
       try{u=JSON.parse(e.data)}catch{return}
-      this.receive(u,this.lastReceive)
+      this.receive(u,now)
     }
     s.onclose=e=>{
       if(!ev())return
@@ -289,7 +307,6 @@ export class Online {
       this.hero.taken=new Set(u.parked)
       this.status='online'
       this.error=''
-      this.lastPing=0
       this.sessionReady=false
       this.clearTraffic()
       Object.assign(this.settings,u.weather)
@@ -402,10 +419,9 @@ export class Online {
       this.transmit(false,idle)
       this.lastSend=now
     }
-    if(!this.lastPing||now-this.lastPing>3200){
-      this.send({type:'ping',t:now});this.lastPing=now
-    }
-    if(now-this.lastReceive>8000 && !document.hidden)this.socket?.close()
+    const pulse=this.pulse.tick(now,document.hidden)
+    if(pulse==='ping')this.send({type:'ping',t:now})
+    if(pulse==='close')this.socket?.close(4008,'no response')
     const age=this.time-this.lastCars
     if(this.lastCars&&age>1000)this.clearTraffic()
     const seconds=clamp(age*.001,0,.15)
