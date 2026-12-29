@@ -4,6 +4,10 @@ import {withBrowser} from './browser.mjs'
 import assert from 'node:assert/strict'
 
 const tours={
+  'prof-academic':{
+    inion:'place=inion',library:'metro=profsoyuznaya&entrance=18073',
+    northern:'metro=akademicheskaya&entrance=18820'
+  },
   academic:{
     shvernika:'place=schoolLane',rink:'place=rinkCourt',home:'address=Новочерёмушкинская 23 к4',
     vavilova:'place=vavilovaCourt',hunter:'address=Профсоюзная 39',
