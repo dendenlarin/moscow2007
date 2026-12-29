@@ -79,7 +79,7 @@ export function drawLobby(net:Online,hero:Player){
       ${net.active?`
         <p class="eyebrow">${net.race?.phase==='result'?'Итоги спринта':'В комнате'} &nbsp; / &nbsp; ${net.members.length} из ${roomSize} <span id="latency"></span></p>
         ${driverList(net,hero)}
-        ${net.racing?'':'<p class="room-help">Чтобы ехать вместе, выйди из своей машины, подойди к передней двери друга и нажми E или коснись подсказки. Выйти можно на остановке.</p>'}
+        ${net.racing?'':'<p class="room-help">Чтобы ехать вместе, выйди из своей машины, подойди к машине друга и нажми E или коснись подсказки. Выйти можно на остановке.</p>'}
         ${net.pin?`<button data-do="follow-pin" class="secondary">${icon('pin',16)} ${escapeText(net.pin.name)}</button>
           <button data-do="clear-pin" class="plain">Снять общую метку</button>`:
           !net.racing?`<button data-do="map" class="secondary">${icon('map',17)} Назначить встречу на карте</button>`:''}

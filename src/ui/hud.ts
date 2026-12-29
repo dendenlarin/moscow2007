@@ -215,8 +215,10 @@ export class Hud {
       $('dash').classList.toggle('boosting',p.boosting)
     }else{
       const near=hero.nearestParked.some(c=>Math.hypot(p.x-c.x,p.z-c.z)<4.8)
-      const friend=net.nearSeat()
-      label('walking',friend?'E · Пассажиром  /  '+friend.name:near?'F  ·  Сесть за руль':'Пешком')
+      const offer=net.nearSeat()
+      const hint=offer&&!offer.reason?'E · Пассажиром  /  '+offer.friend.name:
+        near?'E · Сесть за руль':offer?offer.reason+' · '+offer.friend.name:'Пешком'
+      label('walking',hint)
     }
   }
 }

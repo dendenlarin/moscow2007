@@ -2,7 +2,7 @@ import {angleDiff,clamp,dist2,ease,mix,type Vec} from '../math.ts'
 import type {Player} from '../game/player.ts'
 import type {Settings} from '../game/save.ts'
 import type {Driver,Traffic} from '../game/traffic.ts'
-import {bitAway,bitBoost,bitBrake,bitFoot,bitSiren,cleanName,cleanCode,defaultPath,netKinds,peopleColors,seatDistance,version,
+import {bitAway,bitBoost,bitBrake,bitFoot,bitSiren,cleanName,cleanCode,defaultPath,netKinds,peopleColors,seatDistance,seatRange,moving,version,
   type Destination,type Member,type Message,type Pose,type Race,type TrafficFrame,type Update,type Weather} from './protocol.ts'
 
 const rounded=(x:number)=>Math.round(x*100)/100
@@ -69,12 +69,26 @@ export class Online {
   passengerOf(id:number){return this.members.find(m=>m.driver===id)}
   nearSeat(){
     if(!this.connected||this.racing||!this.hero.walking)return
-    let best=3.1**2,friend:Friend|undefined
+    let best=11,friend:Friend|undefined,reason=''
     for(const f of this.friends.values()){
       const distance=seatDistance(this.hero.motion,f.pose)
-      if(distance<best&&!this.passengerOf(f.id)){best=distance;friend=f}
+      if(distance>11)continue
+      const why=distance>seatRange?'Подойди ещё на '+Math.ceil(distance-seatRange)+' м':
+        this.passengerOf(f.id)?'Место занято':moving(f.pose)?'Подожди остановки':''
+      // Из двух соседних машин предпочтение отдаём доступной.
+      if(!friend || (reason&&!why) || (!!reason===!!why&&distance<best)){
+        best=distance;friend=f;reason=why
+      }
     }
-    return friend
+    if(friend)return {friend,reason}
+  }
+  requestSeat(driver:number){
+    if(driver)this.transmit()
+    if(!this.connected||!this.send({type:'seat',driver})){
+      this.onNotice('Нет связи с комнатой · L')
+      return
+    }
+    this.onNotice(driver?'Садимся в машину…':'Выходим…')
   }
   private setDriver(next=0){
     if(this.driver===next)return
@@ -146,7 +160,9 @@ export class Online {
   }
   send(msg:Message){
     const s=this.socket
-    if(s?.readyState===WebSocket.OPEN&&s.bufferedAmount<16384)s.send(JSON.stringify(msg))
+    if(s?.readyState!==WebSocket.OPEN||s.bufferedAmount>=16384)return false
+    s.send(JSON.stringify(msg))
+    return true
   }
   connect(name:string,code:string) {
     if(this.status!=='off')return

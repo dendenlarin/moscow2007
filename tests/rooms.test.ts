@@ -6,7 +6,7 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {WebSocket} from 'ws'
 import {attachRooms,type RoomOptions} from '../server/rooms.ts'
 import {snapshot,Friend} from '../src/net/client.ts'
-import {bitAway,bitFoot,parkingKey,parkingSpot,version,type Update,type Message} from '../src/net/protocol.ts'
+import {bitAway,bitFoot,parkingKey,parkingSpot,seatDistance,seatRange,version,type Update,type Message} from '../src/net/protocol.ts'
 import {distance} from '../src/math.ts'
 import {fixture,places,roads} from './fixture.ts'
 
@@ -332,4 +332,26 @@ test('Пассажир видит скорость и модель друга, �
   assert.equal(hero.speedKmh,0)
   assert.ok(hero.walking&&distance(hero.motion,p)>1)
   assert.equal(hero.emptyCars.length,0,'дубликат автомобиля друга не создаётся')
+})
+
+test('Подойти к машине друга можно со стороны любого борта, багажника или капота',()=>{
+  for(const k of ['sedan','bus'] as const)for(const h of [0,.9,2.4,-2.05]){
+    const body={...start,x:15,z:12,h,k}
+    const at=(side:number,forward:number)=>({x:15+side*Math.cos(h)+forward*Math.sin(h),
+      z:12+side*Math.sin(h)-forward*Math.cos(h),y:body.y})
+    const end=k==='bus'?6.5:3.3
+    for(const p of [at(2.5,0),at(-2.5,0),at(0,end),at(0,-end)])
+      assert.ok(seatDistance(p,body)<seatRange,k+' угол '+h)
+    assert.ok(seatDistance(at(6,0),body)>seatRange)
+    assert.equal(seatDistance({...at(1,0),y:body.y+3},body),Infinity)
+  }
+})
+
+test('Стоящая машина остаётся доступна, когда вкладка водителя в фоне',async t=>{
+  const {join}=await harness(t)
+  const host=await join(),guest=await join(host.code)
+  await delay(2580)
+  guest.send({type:'move',pose:{...start,x:start.x-4*Math.sin(start.h),z:start.z+4*Math.cos(start.h),f:bitFoot}})
+  guest.send({type:'seat',driver:host.id})
+  await guest.read('roster',r=>r.members.some(m=>m.id===guest.id&&m.driver===host.id))
 })

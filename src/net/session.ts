@@ -128,17 +128,11 @@ export function session(net:Online,hero:Player,traffic:Traffic,j:Journey,hud:Hud
   }
   return {
     interact(street:Parameters<Player['interact']>[0]){
-      if(net.driver){
-        if(net.connected)net.send({type:'seat',driver:0})
-        return
-      }
-      const friend=net.nearSeat()
-      if(friend){
-        net.transmit()
-        net.send({type:'seat',driver:friend.id})
-        return
-      }
+      if(net.driver)return net.requestSeat(0)
+      const offer=net.nearSeat()
+      if(offer&&!offer.reason)return net.requestSeat(offer.friend.id)
       const target=hero.walking?hero.vehicles(street,traffic.cars):undefined
+      if(offer&&!target){hud.message(offer.reason+' · '+offer.friend.name);return}
       hero.interact(street,traffic.cars)
       if(!net.connected)return
       if(target&&!hero.walking){

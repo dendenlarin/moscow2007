@@ -12,7 +12,7 @@ import {paints} from '../src/models/cars/spec.ts'
 import {Roads} from '../src/world/roads.ts'
 import {findPlaces} from '../src/world/places.ts'
 import {Router} from '../src/world/route.ts'
-import {bitAway,bitFoot,cleanCode,cleanName,defaultPath,netKinds,parkingSpot,roomSize,seatDistance,version,
+import {bitAway,bitFoot,cleanCode,cleanName,defaultPath,netKinds,parkingSpot,roomSize,seatDistance,seatRange,moving,version,
   courses,type Course,type Destination,type Message,type Pose,type Race,type TrafficFrame,type Update,type Weather} from '../src/net/protocol.ts'
 
 type Peer={
@@ -175,12 +175,14 @@ class Room {
       if(msg.driver===0){
         if(!peer.driver)return
         const car=this.members.get(peer.driver)?.pose
-        if(car&&car.vx*car.vx+car.vz*car.vz>2.7**2)return fail('Подожди остановки')
+        if(car&&moving(car))return fail('Подожди остановки')
         this.disembark(peer)
       }else{
         const car=this.members.get(msg.driver)
-        if(!car?.socket||car===peer||car.driver||peer.driver||!(peer.pose.f&bitFoot)||
-          now-car.last>2500||seatDistance(peer.pose,car.pose)>3.6**2)return fail('Подойди к двери остановившейся машины друга')
+        if(!car?.socket||car===peer||car.driver||car.pose.f&bitFoot)return fail('Друга нет за рулём')
+        if(peer.driver||!(peer.pose.f&bitFoot))return fail('Сначала выйди из машины')
+        if(moving(car.pose))return fail('Попроси водителя остановиться')
+        if(seatDistance(peer.pose,car.pose)>seatRange+.7)return fail('Подойди ближе к машине друга')
         for(const rider of this.members.values())if(rider.driver===car.id)return fail('Место уже занято')
         peer.driver=car.id
         peer.pose=car.pose
