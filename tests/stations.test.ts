@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type {Mesh} from 'three'
+import {type Mesh,Raycaster,Vector3} from 'three'
 import {city,roads,places} from './fixture'
 import {atrium,atriumPlan} from '../src/models/sights/atrium'
 import {stations} from '../src/models/sights/stations'
@@ -35,6 +35,31 @@ test('Силуэты вокзалов и вестибюля, координат�
     assert.ok(Math.abs(geometry.boundingBox!.max.y-plan.height)<3,s.name+' '+geometry.boundingBox!.max.y)
     geometry.dispose()
   }
+})
+
+test('Курский вокзал, вход № 1. Витраж не закрывает три пары дверей, над ними светится указатель',()=>{
+  const station=stations.find(s=>s.id==='kurskRail')!
+  const mesh=station.build().children[0] as Mesh
+  const optics=mesh.geometry.getAttribute('optics')
+  // В локальных координатах вокзала смотрим с площади на середину каждой створки.
+  const front=(dx:number,y:number)=>{
+    const ray=new Raycaster(new Vector3(-26.92+dx,y,35),new Vector3(0,0,-1),0,3)
+    const hit=ray.intersectObject(mesh,false)[0]
+    assert.ok(hit?.face,`Пустой проём в ${dx}, ${y}`)
+    return {z:hit.point.z,kind:optics.getX(hit.face.a)}
+  }
+  const wall=front(-4.3,1.9)
+  assert.ok(front(.025,1.9).z<wall.z,'Стойка витража перекрыла середину входа')
+  for(const pair of [-1.69,0,1.69])for(const side of [-.4,.4]){
+    const x=pair+side
+    const pane=front(x,1.9),rail=front(x,1.35),handle=front(x,1.26)
+    assert.equal(pane.kind,2,`Нет стекла на створке в ${x}`)
+    assert.ok(pane.z<rail.z&&rail.z<handle.z,`Ручка в ${x} должна выступать над рамой`)
+    assert.ok(handle.z<wall.z,'Створки и ручки должны находиться в нише')
+  }
+  const sign=front(0,2.95)
+  assert.ok(sign.z>wall.z&&sign.kind===1)
+  mesh.geometry.dispose()
 })
 
 test('Стоянки поездов и перроны не пересекаются со стенами, автомобильными дорогами и друг с другом',async()=>{
