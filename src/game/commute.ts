@@ -67,13 +67,24 @@ export class Commute {
     this.hero.events.message(plan.facts)
     return true
   }
+  get alight(){
+    const id=this.destination
+    return id&&this.metro.stations.find(s=>s.id===id)
+  }
+  /** У мини-карты и подсказки у двери всегда одна и та же сторона. */
+  get toward(){
+    const end=this.alight
+    if(!end)return
+    const here=this.station
+    if(!here||end===here)return
+    const {stations}=this.metro,from=stations.indexOf(here)
+    return stations[from+Math.sign(stations.indexOf(end)-from)]
+  }
   private get otherPlatform(){
     const train=this.ride.boarding?.train
-    if(!this.destination||!train)return
-    const {stations}=this.metro,from=stations.indexOf(train.from)
-    const end=stations.findIndex(s=>s.id===this.destination)
-    const via=stations[from+Math.sign(end-from)]
-    if(via!==train.to)return 'Другой путь · в сторону «'+via.name+'»'
+    if(!train)return
+    const via=this.toward
+    if(via&&via!==train.to)return 'Другой путь · в сторону «'+via.name+'»'
   }
   private get through(){
     return !!this.destination&&this.destination!==this.ride.metroRide?.to
@@ -104,7 +115,7 @@ export class Commute {
     if(hero.inMetro&&ride.action){
       const other=this.otherPlatform
       if(other)return other
-      const target=this.metro.stations.find(s=>s.id===this.destination)
+      const target=this.alight
       return 'E · Сесть до станции «'+(target?.name??ride.boarding?.name)+'»'
     }
     if(ride.hint)return (ride.action?'E · '+ride.action+'  /  ':'')+ride.hint
@@ -139,7 +150,7 @@ export class Commute {
     const e=station.entrances.find(e=>e.seed===door)??station.entrances[0]
     const index=this.metro.stations.indexOf(station),end=this.metro.stations.findIndex(s=>s.id===to)
     const next=end>=0&&end!==index?this.metro.stations[index+Math.sign(end-index)]:undefined
-    const r=next&&this.metro.rides.filter(r=>r.from===from&&r.to===next.id)[12]
+    const r=next&&this.metro.platformDoors(station.id).filter(r=>r.to===next.id)[12]
     const hero=this.hero
     const road=hero.roads.byStop(e.outside,true)
     if(!road)return false

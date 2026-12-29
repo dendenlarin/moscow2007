@@ -329,6 +329,7 @@ export function createMetro(height:Height=ground){
   const rides=trains.flatMap(boardingPoints)
   const doors=new Map(stations.map(s=>[s.id,[] as MetroRide[]]))
   for(const ride of rides)doors.get(ride.from)!.push(ride)
+  const platformDoors=(station:MetroId):readonly MetroRide[]=>doors.get(station)!
   function nearest(x:number,z:number,radius:number,inside:boolean){
     let best:MetroEntrance|undefined,limit=radius*radius
     const p={x,z}
@@ -352,13 +353,13 @@ export function createMetro(height:Height=ground){
     if(platform?.zone!=='platform')return
     let best:MetroRide|undefined,limit=radius*radius
     const p={x,z}
-    for(const ride of doors.get(platform.station)!){
+    for(const ride of platformDoors(platform.station)){
       const d=dist2(ride.departure,p)
       if(d<=limit){limit=d;best=ride}
     }
     return best
   }
-  return {stations,entrances,tunnels,trains,rides,floor,board,
+  return {stations,entrances,tunnels,trains,rides,floor,board,platformDoors,
     entrance:(x:number,z:number,radius=4)=>nearest(x,z,radius,false),
     exit:(x:number,z:number,radius=2.4)=>nearest(x,z,radius,true)}
 }
