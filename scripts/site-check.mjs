@@ -193,7 +193,9 @@ await withBrowser(async open=>{
     await button(a,'resume').click()
     await a.keyboard.down('w')
     try{
+      await go(a)
       await go(b)
+      console.log('Оба видят движение',await a.locator('#speed').innerText(),await b.locator('#speed').innerText())
       await capture(b,'ride')
     }finally{await a.keyboard.up('w')}
     // На медленном кадре снимок пассажира отстаёт от состояния водителя.
