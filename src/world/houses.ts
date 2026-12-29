@@ -42,7 +42,7 @@ function loop(row:number[],left:number,top:number){
 
 /** Применять строго до регистрации объектов в ячейках физики и рендера.
  * Проверяем тип и seed, чтобы старый кэш не сдвинул номера домов. */
-export function patchHouses(data:Housing,layers:Feature[][],x:number,z:number){
+export function patchHouses(data:Housing,layers:(Feature|undefined)[][],x:number,z:number){
   for(const entry of data[1]){
     const f=layers[entry[0]]?.[entry[1]]
     if(!f || f.kind!==0 || f.seed!==entry[2])throw Error('Разные версии блоков застройки')

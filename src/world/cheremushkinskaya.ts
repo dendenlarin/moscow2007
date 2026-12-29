@@ -28,7 +28,7 @@ export function cheryomushkiStairs(f:Feature){
 
 /** Уточняем только прежнюю оценку. Новые метки карты всегда приоритетны.
  * У адресной утилиты нет слоя двора, но те же расчётные входы. */
-export function cheryomushkiYards(houses:Feature[],grounds?:Feature[]){
+export function cheryomushkiYards(houses:(Feature|undefined)[],grounds?:(Feature|undefined)[]){
   for(const block of blocks){
     const f=houses[block.index]
     if(!f||!matches(f,block)||f.entrances||f.estimatedDoors?.join()!==block.old.join())continue
@@ -36,7 +36,7 @@ export function cheryomushkiYards(houses:Feature[],grounds?:Feature[]){
     if(!grounds)continue
     // У к4 прежняя расчётная дорожка вела к внешней стене.
     if(block.no==='2 к4'){
-      const old=grounds.find(o=>o.kind===PATH&&o.style===4&&o.seed===f.seed&&
+      const old=grounds.find(o=>o?.kind===PATH&&o.style===4&&o.seed===f.seed&&
         Math.abs(o.p[0]+1351.2)<.1&&Math.abs(o.p[1]-6551.8)<.1)
       if(old)old.kind=-1
     }
