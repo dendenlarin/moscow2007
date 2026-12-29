@@ -3,6 +3,7 @@ import { angleDiff, clamp, dist2, ease, mix, randomSequence, type Vec } from '..
 import { laneCount, ONE, LINK, roadClass, Roads, drivable, QUIET, type RoadPoint } from '../world/roads.ts'
 import { drivingOffset } from '../world/route.ts'
 import {TramService} from './trams.ts'
+import {laneBlend,stepDriverContact} from './car-contact.ts'
 import type { Motion, Vehicle } from './physics.ts'
 
 export type Focus=Vec & {speed:number;heading:number;y:number}
@@ -206,6 +207,7 @@ export class Traffic {
     }
     for(const car of this.cars) {
       if(!car.active) continue
+      if(stepDriverContact(car,dt,g))continue
       if(car.stop>0){car.stop-=dt;car.brake=true;continue}
       const i=car.edge,next=g.other(i,car.from)
       const remaining=g.len[i]-car.done
@@ -239,7 +241,7 @@ export class Traffic {
       const delta=angleDiff(car.heading,direction)
       const moving=dt*Math.min(1,car.speed/4)
       car.heading+=delta*ease(8.7,moving)
-      const alpha=ease(19,moving)
+      const alpha=laneBlend(car,newPos,ease(19,moving),dt)
       car.x=mix(car.x+Math.sin(car.heading)*car.speed*dt,newPos.x,alpha)
       car.z=mix(car.z-Math.cos(car.heading)*car.speed*dt,newPos.z,alpha)
       car.y=newPos.y+.089
