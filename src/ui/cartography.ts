@@ -113,7 +113,7 @@ export class Atlas {
       const survey=mini?this.world:this.districts
       const visited=new Set<Feature>()
       const mark:Feature[]=[]
-      const yards=new Path2D(),walks=new Path2D()
+      const yards=new Map<number,Path2D>(),walks=new Path2D()
       function trace(f:Feature){
         for(let k=-1;k<(f.holes?.length??0);k++){
           const p=k<0?f.p:f.holes![k]
@@ -131,7 +131,15 @@ export class Atlas {
           visited.add(f)
           if(f.kind===PATH){
             if(f.style!==2&&(mini||scale<1.3))continue
-            const path=f.style===2?yards:walks
+            // Один штрих на каждую ширину. На узких участках обычный
+            // условный знак 3,8 м выходит за края проезда.
+            let path=walks
+            if(f.style===2){
+              const width=f.height||3.8
+              let stroke=yards.get(width)
+              if(!stroke){stroke=new Path2D();yards.set(width,stroke)}
+              path=stroke
+            }
             path.moveTo(f.p[0],f.p[1])
             for(let k=2;k<f.p.length;k+=2)path.lineTo(f.p[k],f.p[k+1])
             continue
@@ -143,9 +151,11 @@ export class Atlas {
       ctx.lineWidth=Math.max(.78/scale,1.18)
       ctx.strokeStyle=topo?'#4b565486':'#343e42'
       ctx.stroke(walks)
-      ctx.lineWidth=Math.max(1/scale,3.8)
       ctx.strokeStyle=mini?'#4d5458':topo?'#7580828c':'#4c575c'
-      ctx.stroke(yards)
+      for(const [width,path] of yards){
+        ctx.lineWidth=Math.max(1/scale,width)
+        ctx.stroke(path)
+      }
       ctx.fill('evenodd')
       if(mark.length){
         ctx.beginPath()

@@ -58,6 +58,13 @@ OFFSET={
 }
 
 
+def road_position(node,p):
+    """Одна и та же пара координат в графе улиц и при отборе дворов."""
+    if node not in OFFSET:return p
+    dx,dz=OFFSET[node]
+    return [round(p[0]+dx,1),round(p[1]+dz,1)]
+
+
 def links(data,attributes):
     area=envelope()
     shp.prepare(area)
@@ -76,9 +83,7 @@ def links(data,attributes):
         refs=data['refs'][str(oid)]
         for node,p in zip(refs,pts):
             if node in coords:continue
-            if node in OFFSET:
-                dx,dz=OFFSET[node]
-                p=[round(p[0]+dx,1),round(p[1]+dz,1)]
+            p=road_position(node,p)
             coords[node]=p
             if not shp.contains_xy(area,*p):outside.add(node)
         if flags&TUNNEL:

@@ -171,7 +171,7 @@ class Store:
                             if cut.area>2:
                                 self.add(k,style,0,seed,exterior(cut),((i+.5)*block,(j+.5)*block))
 
-    def line(self,k,pts,seed,style):
+    def line(self,k,pts,seed,style,*,width_dm=0):
         if len(pts)<2:
             return
         current=[pts[0]]
@@ -183,10 +183,10 @@ class Store:
                 current.append(v)
                 head=current[0]
                 if math.hypot(head[0]-v[0],head[1]-v[1])>95:
-                    self.add(k,style,0,seed,current,((head[0]+v[0])/2,(head[1]+v[1])/2))
+                    self.add(k,style,width_dm,seed,current,((head[0]+v[0])/2,(head[1]+v[1])/2))
                     current=[v]
         if len(current)>1:
-            self.add(k,style,0,seed,current)
+            self.add(k,style,width_dm,seed,current)
 
     def save(self):
         path=OUT/self.layer

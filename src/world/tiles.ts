@@ -11,7 +11,7 @@ import {relief} from './relief.ts'
 import {portico,piers} from './portico.ts'
 import { readData } from '../assets.ts'
 import { gridKey, segmentDistance2, type Vec } from '../math.ts'
-import { inFeature, patchHouses, type House, type Housing, type Volume, type Arcade } from './houses.ts'
+import { inFeature, patchHouses, SKYBRIDGE, type House, type Housing, type Volume, type Arcade } from './houses.ts'
 import { CELL } from './roads.ts'
 
 const supports=[excavation,pavelSite,kurskSteps,...railBanks,...railBases,...fortressBases,...academicBases,...stationBases,...siteBases,...bases,...piers.map(p=>({p,x:portico.x,z:portico.z,height:portico.spring}))]
@@ -27,6 +27,9 @@ for(const base of supports){
 export const HOUSE=0, PARK=1, WATER=2, GRASS=3, WORKS=4, PAVING=5, RAIL=6, TRAMLINE=7,
   PATH=8, WALL=9, PITCH=10, LOT=11, TREE=12, STOP=13, METRO=14, KIOSK=15, YARD=16
 export {yardAsphalt} from './access.ts'
+// У PATH 2 третье поле записи — ширина в дециметрах. decodeFeature
+// переводит его в метры. Ноль сохраняет обычную ширину старых проездов.
+export const laneWidth=(f:Feature)=>f.height||4.32
 export interface Feature {
   kind: number
   style: number
@@ -144,9 +147,9 @@ export class CityData {
         w+=1.44
       }else{
         if(f.kind!==PATH||kind==='lane'&&f.style!==2)continue
-        w+=f.style===2?2.16:f.style===3?.66:f.style>=5?1.65:1.04
+        w+=f.style===2?laneWidth(f)*.5:f.style===3?.66:f.style>=5?1.65:1.04
       }
-      if(x<f.minX-w||x>f.maxX+w||z<f.minZ-w||z>f.maxZ+w)continue
+      if(w<=0||x<f.minX-w||x>f.maxX+w||z<f.minZ-w||z>f.maxZ+w)continue
       const p=f.p
       for(let i=2;i<p.length;i+=2){
         if(segmentDistance2(x,z,p[i-2],p[i-1],p[i],p[i+1])<w*w)return true
@@ -208,7 +211,8 @@ export class CityData {
     const register=(o:Feature,visible=true)=>{
       region.items.push(o)
       if(visible&&!this.mapOnly)this.add(region,this.owners,keyAt(o.x,o.z),o)
-      if(o.kind===HOUSE&&isFillingStation(o))return
+      // Навес АЗС и надземные галереи не перекрывают проезд внизу.
+      if(o.kind===HOUSE&&(isFillingStation(o)||(o.house?.flags??0)&SKYBRIDGE))return
       if(o.kind>=TREE&&!(o.kind===YARD&&(o.style===5||o.style===6)))return
       const x0=Math.floor((o.minX-9)/CELL), x1=Math.floor((o.maxX+9)/CELL)
       const z0=Math.floor((o.minZ-9)/CELL), z1=Math.floor((o.maxZ+9)/CELL)
