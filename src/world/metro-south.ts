@@ -1,3 +1,5 @@
+import {yasenevoNodes} from './metro-yasenevo.ts'
+import {bitzaNodes,bitzaPortals} from './metro-bitza.ts'
 import {belyaevoNodes} from './metro-belyaevo.ts'
 import {tretyakovStreet,tretyakovPortals} from './metro-tretyakov.ts'
 import type {Relief} from './relief.ts'
@@ -43,7 +45,7 @@ export function southStreet(x:number,z:number,seed:number){
   const tr=tretyakovStreet(x,z,seed)
   if(tr)return tr
   const match=([k,u,v]:Node)=>k===seed&&Math.abs(u-x)<.15&&Math.abs(v-z)<.15
-  const node=archive.find(match)??belyaevoNodes.find(match)
+  const node=archive.find(match)??belyaevoNodes.find(match)??yasenevoNodes.find(match)??bitzaNodes.find(match)
   if(!node)return
   const [,,,...steps]=node
   return steps.map(([ref,x,z],i)=>({ref,x,z,seed:key(seed,i)}))
@@ -151,7 +153,8 @@ export function southStations(height:Height):[MetroStation,MetroStation]{
  * Первые 15 см верхней ступени остаются на улице перед вырезом. */
 export function southPortals(s:MetroStation){
   if(s.id==='tretyakovskaya')return tretyakovPortals(s)
-  if(!['cheryomushki','kaluzhskaya','belyaevo','konkovo'].includes(s.id))return []
+  if(s.id==='novoyasenevskaya')return bitzaPortals(s)
+  if(!['cheryomushki','kaluzhskaya','belyaevo','konkovo','teplystan','yasenevo'].includes(s.id))return []
   const runs=s.rooms.filter(r=>r.zone==='stairs'&&r.a.y>s.y)
   return s.entrances.map((e,i)=>{
     const {a,b,half}=runs[i],dir=Math.sign(b.z-a.z)
