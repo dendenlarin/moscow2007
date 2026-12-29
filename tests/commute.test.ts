@@ -143,6 +143,7 @@ test('По умолчанию один перегон. Можно остатьс
     if(!now)trip.update(4)
     trip.toggleThrough()
     if(!now)trip.update(trip.ride.metroRide!.duration)
+    assert.equal(trip.alight,undefined)
     assert.ok(hero.walking&&!hero.riding)
     assert.equal(trip.station?.id,now?'profsoyuznaya':'cheryomushki')
     assert.equal(trip.floor?.zone,'platform')
@@ -161,9 +162,16 @@ test('Из карты выбираем любую станцию и едем в 
     assert.ok(trip.chooseStation(to.id))
     assert.deepEqual(snapshot(hero,false),p)
     assert.ok(trip.hint.includes(to.name))
+    assert.equal(trip.alight,to)
+    assert.equal(trip.toward,all[a+direction])
+    const doors=trip.metro.platformDoors(from.id)
+    assert.equal(doors.filter(r=>r.train.to===trip.toward).length,32)
+    assert.ok(doors.includes(trip.ride.boarding!))
     trip.interact()
     for(let i=a;i!==b;i+=direction){
       const r=trip.ride.metroRide!
+      assert.equal(trip.alight,to)
+      assert.equal(trip.toward,undefined)
       assert.equal(r.from,all[i].id)
       assert.equal(r.to,all[i+direction].id)
       assert.ok(!trip.chooseStation(from.id))
@@ -171,6 +179,7 @@ test('Из карты выбираем любую станцию и едем в 
       trip.update(r.duration)
     }
     assert.equal(trip.station?.id,to.id)
+    assert.equal(trip.alight,undefined)
     assert.ok(hero.walking&&!hero.riding)
   }
 })
@@ -180,6 +189,8 @@ test('У другого пути подсказка, а в пути можно �
   trip.start('akademicheskaya','profsoyuznaya',0)
   assert.ok(trip.chooseStation('shabolovskaya'))
   assert.match(trip.hint,/Другой путь.*Ленинский проспект/)
+  assert.equal(trip.toward?.id,'leninsky')
+  assert.notEqual(trip.toward,trip.ride.boarding?.train.to)
   assert.ok(trip.interact()&&!trip.ride.active)
   assert.ok(trip.chooseStation('konkovo'))
   trip.interact()
