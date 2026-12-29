@@ -210,7 +210,7 @@ export type MetroTrain={
   at:(distance:number)=>MetroPose & {pitch:number}
 }
 export type MetroRide={
-  id:string; from:MetroId; to:MetroId; name:string; duration:number; train:MetroTrain
+  id:string; from:MetroId; to:MetroId; name:string; duration:number; train:MetroTrain; car:number
   departure:MetroPose; arrival:MetroPose; pose:(elapsed:number)=>MetroPose
 }
 
@@ -291,7 +291,7 @@ function boardingPoints(t:MetroTrain):MetroRide[] {
   return metroCars.flatMap((car,i)=>metroDoors.map((door,j)=>{
     const z=-side*(car+door)
     return {
-      id:from.id+'-'+to.id+'-'+i+'-'+j,from:from.id,to:to.id,name:to.name,duration,train:t,
+      id:from.id+'-'+to.id+'-'+i+'-'+j,from:from.id,to:to.id,name:to.name,duration,train:t,car,
       departure:pose(from,pt(side*(from.halfWidth-.87),from.y,z),side,0),
       arrival:pose(to,pt(side*(to.halfWidth-.87),to.y,z),-side,0),
       pose(elapsed:number){

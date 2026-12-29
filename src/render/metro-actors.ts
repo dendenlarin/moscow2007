@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {clamp,dist2,ease,mix} from '../math.ts'
 import type {Commute} from '../game/commute.ts'
-import {makePerson,posePerson,poseWaitingPerson} from '../models/street.ts'
+import {makePerson,posePerson,poseWaitingPerson,poseSeated} from '../models/street.ts'
 import type {Online} from '../net/client.ts'
 import {bitMetro,bitTransit} from '../net/protocol.ts'
 import {metroPoint,metroCars} from '../world/metro.ts'
@@ -9,12 +9,16 @@ import {ground} from '../world/relief.ts'
 import type {Stage} from './stage.ts'
 import {MetroView} from './metro.ts'
 
+// Привязка в локальных координатах вагона. Проход напротив дверей свободен.
+const seats=[[1,4.32],[-1,-.38],[-1,5.2],[1,-4.76],[-1,-8.14],[1,8.35]]
+
 /** Один WebGL-контекст. Уличный кадр и подготовка кварталов под землёй остановлены. */
 export class MetroActors {
   private view?:MetroView
   private body=makePerson(0)
   private friends:{body:T.Group;steps:number}[]=[]
   private waiting:T.Group[]=[]
+  private passengers=new T.Group()
   private behind=0
   private clock=0
 
@@ -32,6 +36,7 @@ export class MetroActors {
     trip.look=undefined
     this.clock+=dt
     const y=trip.y
+    this.passengers.visible=!!r&&!trip.cab
     let yaw=look.yaw+(rear?Math.PI:0),pitch=look.pitch
     if(r){
       const {distance}=r.train.state(ride.elapsed)
@@ -43,6 +48,25 @@ export class MetroActors {
         yaw=at.heading+clamp(look.yaw,-1.13,1.13)
         pitch+=.122-at.pitch
       }else{
+        const seatCar=r.train.at(distance+r.car)
+        const cabin=this.passengers
+        if(cabin.parent!==scene)scene.add(cabin)
+        cabin.position.set(seatCar.x,seatCar.y,seatCar.z)
+        cabin.rotation.set(-seatCar.pitch,Math.PI-seatCar.heading,0,'YXZ')
+        const amount=stage.lowDetail?3:seats.length
+        for(let i=0;i<Math.max(amount,cabin.children.length);i++){
+          if(i>=amount){cabin.children[i].visible=false;continue}
+          const [side,z]=seats[i]
+          if(!cabin.children[i]){
+            const body=makePerson(2*i+1)
+            body.position.set(side*1.035,0,z)
+            body.rotation.y=side*Math.PI/2
+            cabin.add(body)
+          }
+          const body=cabin.children[i] as T.Group
+          body.visible=true
+          poseSeated(body,this.clock,i*4.85)
+        }
         camera.position.set(p.x,y+1.56+bob,p.z)
         yaw+=p.heading
         pitch+=.08-at.pitch*Math.cos(look.yaw)

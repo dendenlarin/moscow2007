@@ -85,3 +85,51 @@ test('Поездки из ссылки по всем перегонам в об�
     assert.equal(trip.ride.active,false)
   }
 })
+
+test('Одна посадка на весь участок. Место и вид из кабины сохраняются у каждой платформы',()=>{
+  for(const direction of [1,-1]){
+    const {hero}=fixture(),trip=new Commute(hero),m=hero.motion
+    const order=[...trip.metro.stations]
+    if(direction<0)order.reverse()
+    assert.ok(trip.start(order[0].id,order.at(-1)!.id,0))
+    assert.ok(trip.hint.includes(order.at(-1)!.name))
+    trip.interact()
+    trip.camera()
+    for(const next of order.slice(1)){
+      const r=trip.ride.metroRide!,end=r.pose(r.duration)
+      assert.equal(r.to,next.id)
+      assert.equal(trip.cab,true)
+      trip.update(r.duration-trip.ride.elapsed+.001)
+      if(next!==order.at(-1)){
+        assert.ok(hero.riding)
+        assert.ok(distance(m,end)<.01)
+        assert.ok(Math.abs(trip.y-end.y)<.01)
+        assert.equal(trip.nextAction,'Выйти здесь')
+        trip.update(1)
+        assert.ok(distance(m,end)<.01)
+        assert.ok(trip.cab)
+      }
+    }
+    assert.ok(!hero.riding&&!trip.cab)
+    assert.equal(trip.station,order.at(-1))
+  }
+})
+
+test('По умолчанию один перегон. Можно остаться в вагоне и выйти на стоянке либо на следующей',()=>{
+  for(const now of [true,false]){
+    const {hero}=fixture(),trip=new Commute(hero)
+    assert.ok(trip.start('akademicheskaya','profsoyuznaya',0))
+    trip.interact()
+    assert.equal(trip.nextAction,'Ехать дальше')
+    trip.toggleThrough()
+    assert.equal(trip.nextAction,'Выйти на следующей')
+    trip.update(trip.ride.metroRide!.duration)
+    assert.equal(trip.ride.metroRide?.to,'cheryomushki')
+    if(!now)trip.update(4)
+    trip.toggleThrough()
+    if(!now)trip.update(trip.ride.metroRide!.duration)
+    assert.ok(hero.walking&&!hero.riding)
+    assert.equal(trip.station?.id,now?'profsoyuznaya':'cheryomushki')
+    assert.equal(trip.floor?.zone,'platform')
+  }
+})

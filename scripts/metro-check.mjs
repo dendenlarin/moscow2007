@@ -22,6 +22,10 @@ try{
     await page.keyboard.press('KeyE')
     await wait(page,()=>document.body.classList.contains('passenger'))
     await snap(page,'inside')
+    await page.keyboard.press('KeyE')
+    await wait(page,()=>document.querySelector('#through').textContent.includes('Выйти на следующей'))
+    await page.locator('#through').click()
+    await wait(page,()=>document.querySelector('#through').textContent.includes('Ехать дальше'))
     await page.keyboard.press('KeyC')
     await wait(page,()=>document.body.classList.contains('cab-view')&&
       parseInt(document.querySelector('#walking').textContent.match(/(\d+) с/)?.[1])<=21)
@@ -44,6 +48,24 @@ try{
     await wait(street,()=>document.querySelector('#loading').hidden&&!document.body.classList.contains('subway'))
     assert.match(await street.locator('#walking').innerText(),/В метро/)
     console.log('Вход 18820 с улицы и возврат на тротуар прошли')
+    await street.close()
+    for(const [id,to] of [['shabolovskaya','leninsky'],['oktyabrskaya','shabolovskaya'],
+      ['cheryomushki','kaluzhskaya'],['kaluzhskaya','cheryomushki']]){
+      const platform=await open(url+'?metro='+id+'&to='+to,options,init)
+      await wait(platform,()=>document.querySelector('#walking').textContent.includes('Сесть до станции'))
+      await snap(platform,id)
+      await platform.close()
+    }
+    for(const id of ['shabolovskaya','kaluzhskaya']){
+      const entry=await open(url+'?metro='+id,options,init)
+      await wait(entry,()=>document.querySelector('#walking').textContent.includes('В метро'))
+      await snap(entry,id+'-street')
+      await entry.keyboard.press('KeyE')
+      await wait(entry,()=>document.querySelector('#walking').textContent.includes('Выход в город'))
+      await snap(entry,id+'-entry')
+      await entry.close()
+    }
+    console.log('Осмотрены 4 новые станции, входы из города на севере и юге')
   })
 }finally{
   await server?.close()

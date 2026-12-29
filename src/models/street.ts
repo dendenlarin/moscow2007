@@ -329,6 +329,24 @@ export function poseWaitingPerson(group: THREE.Group, time: number, phase: numbe
   bones[forearm + 1].rotation.x = 0.2 + 0.09 * bias - 0.4 * shift
 }
 
+/** Сиденье вагона высотой 48 см. Ступни опираются на пол независимо от роста. */
+export function poseSeated(group:THREE.Group,time:number,phase:number){
+  const mesh=group.children[0] as THREE.SkinnedMesh
+  const bones=mesh.skeleton.bones,scale=mesh.userData.scale
+  const sway=Math.sin(time*1.35+phase)*.018
+  const lift=.48+.081*scale
+  const angle=Math.acos(THREE.MathUtils.clamp((lift-knee*scale)/((hip-knee)*scale),-.75,1))
+  bones[pelvis].position.set(0,lift,0)
+  for(let i=0;i<2;i++){
+    bones[thigh+i].rotation.x=angle
+    bones[shin+i].rotation.x=-angle
+    bones[arm+i].rotation.x=.16
+    bones[forearm+i].rotation.x=1.28
+  }
+  bones[spine].rotation.set(-.04-.055*Math.cos(phase),0,sway)
+  bones[head].rotation.set(-.16+.1*Math.sin(phase),.32*Math.sin(time*.49+phase),-sway)
+}
+
 /** Фаза в радианах, 2π = два шага. Положение и ориентацию группы задаёт игра. */
 export function posePerson(group: THREE.Group, phase: number, speed: number): void {
   const mesh = group.children[0] as THREE.SkinnedMesh

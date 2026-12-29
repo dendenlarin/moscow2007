@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {city,json,model,roads} from './fixture.ts'
 import {dir,distance,mix,type Vec} from '../src/math.ts'
 import {createMetro,metroPoint,type MetroStation} from '../src/world/metro.ts'
-import {southEscalator,southPortals,southStreet} from '../src/world/metro-south.ts'
+import {registerMouths,southMouths,southEscalator,southPortals,southStreet} from '../src/world/metro-south.ts'
 import {Batch} from '../src/render/batch.ts'
 import {clearOfRoads,type Prop} from '../src/render/streets.ts'
 import {kaluzhskayaColumn,southDecor,southMouth} from '../src/render/metro-south.ts'
@@ -17,6 +17,9 @@ const local=(s:MetroStation,p:Vec)=>({
 
 test('Юг. Десять архивных точек дают 18 отдельных лестниц и свободных подходов',async()=>{
   const world=city(),keys=new Set<number>(),entries=[...ch.entrances,...ka.entrances]
+  const installed=registerMouths(model,metro.stations)
+  assert.equal(installed.size,18)
+  assert.equal(registerMouths(model,metro.stations),installed)
   let nodes=0
   for(const [i,j] of [[-2,4],[-3,4],[-3,5]]){
     for(const [kind,,,seed,u,v] of json('map/archive/'+i+'_'+j+'.bin')){
@@ -24,6 +27,7 @@ test('Юг. Десять архивных точек дают 18 отдельн�
       const x=(i*20480+u)/10,z=(j*20480+v)/10,flights=southStreet(x,z,seed)
       if(!flights)continue
       nodes++
+      assert.deepEqual(southMouths(model,x,z,seed)?.map(p=>p.e.seed),flights.map(f=>f.seed))
       assert.equal(southStreet(x+1,z,seed),undefined)
       for(const f of flights){
         const e=metro.entrance(f.x,f.z)
@@ -40,6 +44,8 @@ test('Юг. Десять архивных точек дают 18 отдельн�
     await world.load(s,245)
     for(const {e,top,bottom,half} of southPortals(s)){
       assert.ok(keys.has(e.seed))
+      assert.ok(model.cuts.blocked((top.x+bottom.x)/2,(top.z+bottom.z)/2),e.id)
+      assert.ok(!model.cuts.blocked(top.x,top.z),e.id)
       close(distance(e.outside,top),0)
       close(distance(e.inside,top),0)
       close(e.outside.y,model.ground(top.x,top.z))

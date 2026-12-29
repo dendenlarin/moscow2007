@@ -1,4 +1,4 @@
-import {createMetro,type MetroEntrance,type MetroFloor,type MetroPose} from '../world/metro.ts'
+import {createMetro,type MetroId,type MetroEntrance,type MetroFloor,type MetroPose} from '../world/metro.ts'
 import {northBelt} from '../world/metro-north.ts'
 import {ground} from '../world/relief.ts'
 import type {StreetTransit} from './street-transit.ts'
@@ -13,6 +13,7 @@ export class Commute {
   street?:StreetTransit
   floor?:MetroFloor
   cab=false
+  private destination?:MetroId
   look?:number
   constructor(readonly hero:Player){}
 
@@ -34,16 +35,37 @@ export class Commute {
     const r=this.ride.metroRide
     return r?r.train.from.name+' → '+r.name:this.floor?.name
   }
+  private get onward(){
+    const train=this.ride.metroRide?.train
+    return train&&this.metro.trains.find(t=>t.from===train.to&&t.side===train.side)
+  }
+  get nextAction(){
+    if(!this.ride.metroRide)return ''
+    if(this.ride.elapsed<0)return 'Выйти здесь'
+    if(!this.onward)return ''
+    return this.destination?'Выйти на следующей':'Ехать дальше'
+  }
+  toggleThrough(){
+    if(this.ride.leavePlatform()){this.follow();return}
+    const next=this.onward
+    if(!next)return
+    this.destination=this.destination?undefined:
+      (next.side<0?this.metro.stations.at(-1)!:this.metro.stations[0]).id
+  }
   get hint(){
     const {ride,hero}=this
     if(ride.metroRide){
       const seconds=Math.ceil(ride.metroRide.duration-ride.elapsed)
-      return 'C · '+(this.cab?'В салон':'В кабину')+'  ·  '+seconds+' с'
+      const phase=ride.elapsed<0?'Стоянка':seconds+' с'
+      return 'C · '+(this.cab?'В салон':'В кабину')+'  ·  '+phase
     }
     const e=this.entrance
     if(e)return 'E · В метро  /  '+e.name
     if(this.exit)return 'E · Выход в город'
-    if(hero.inMetro&&ride.action)return 'E · Сесть до станции «'+this.metro.board(hero.motion.x,hero.motion.z)?.name+'»'
+    if(hero.inMetro&&ride.action){
+      const target=this.metro.stations.find(s=>s.id===this.destination)
+      return 'E · Сесть до станции «'+(target?.name??this.metro.board(hero.motion.x,hero.motion.z)?.name)+'»'
+    }
     if(ride.hint)return (ride.action?'E · '+ride.action+'  /  ':'')+ride.hint
     if(hero.inMetro&&this.floor){
       const deep=(this.station?.depth??0)>40
@@ -70,11 +92,15 @@ export class Commute {
     const station=this.metro.stations.find(s=>s.id===from)
     if(!station)return false
     const e=station.entrances.find(e=>e.seed===door)??station.entrances[0]
-    const r=this.metro.rides.filter(r=>r.from===from&&r.to===to)[12]
+    const index=this.metro.stations.indexOf(station),end=this.metro.stations.findIndex(s=>s.id===to)
+    const next=end>=0&&end!==index?this.metro.stations[index+Math.sign(end-index)]:undefined
+    const r=next&&this.metro.rides.filter(r=>r.from===from&&r.to===next.id)[12]
     const hero=this.hero
     const road=hero.roads.stop(e.outside,160,0)
     if(!road)return false
+    this.reset()
     hero.teleport(road)
+    if(r&&next!==this.metro.stations[end])this.destination=this.metro.stations[end].id
     hero.walking=true
     hero.inMetro=!!r
     this.place(r?.departure??{...e.outside,heading:e.inside.heading})
@@ -94,19 +120,22 @@ export class Commute {
   }
   reset(){
     this.hero.inMetro=this.hero.riding=this.cab=false
-    this.floor=this.look=undefined
+    this.floor=this.look=this.destination=undefined
     this.ride.reset()
   }
   camera(){
     if(!this.ride.metroRide)return
     this.cab=!this.cab
-    this.look=this.cab?0:-.48
+    this.look=this.cab?0:-.12
   }
 
   private frame():TransitFrame {
     const {hero}=this,m=hero.motion
     const p:TransitFrame={x:m.x,y:this.y,z:m.z,heading:m.heading,walking:hero.walking}
-    if(hero.inMetro)p.metro=this.metro
+    if(hero.inMetro){
+      p.metro=this.metro
+      p.through=!!this.destination&&this.destination!==this.ride.metroRide?.to
+    }
     else this.street?.frame(p)
     return p
   }
@@ -126,6 +155,7 @@ export class Commute {
     const {ride,hero}=this,m=hero.motion,p=ride.pose
     if(!p)return
     if(!ride.active){
+      this.destination=undefined
       hero.riding=this.cab=false
       this.place(p)
       hero.road=hero.roads.stop(m,200,0)??hero.road
@@ -133,7 +163,13 @@ export class Commute {
       return
     }
     if(!hero.riding){
-      this.look=ride.metroRide?-.48:p.heading
+      if(ride.metroRide&&this.destination){
+        const {from,to}=ride.metroRide.train
+        // При переходе пешком на другой край не сохраняем прежнее направление.
+        const index=this.metro.stations.indexOf(from),goal=this.metro.stations.findIndex(s=>s.id===this.destination)
+        if((goal-index)*(this.metro.stations.indexOf(to)-index)<=0)this.destination=undefined
+      }
+      this.look=ride.metroRide?-.12:p.heading
       this.floor=undefined
       hero.riding=true
       m.stop()

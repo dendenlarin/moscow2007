@@ -1,0 +1,40 @@
+# От «Октябрьской» до «Калужской»
+
+[Весь участок на юг](https://moscow2007.dendenlarin.online/?metro=oktyabrskaya&to=kaluzhskaya) · [Весь участок на север](https://moscow2007.dendenlarin.online/?metro=kaluzhskaya&to=oktyabrskaya) · [Начать у входа на площади Хо Ши Мина](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&entrance=18820)
+
+Выйди из машины и подойди к красной букве «М». По **E** или нажатию подсказки герой входит в вестибюль. На маленькой карте зелёные точки показывают выходы, оранжевые — места посадки. Пройди между турникетами и спустись. На «Шаболовской» и радиальной «Октябрьской» боковые ленты эскалатора движутся в разные стороны, средняя оставлена для ходьбы.
+
+У двери поезда нажми **E**. **C** меняет вид из салона на кабину и обратно. Если сел с платформы, по умолчанию едешь один перегон. Хочешь проехать дальше, нажми **E** в пути или кнопку «Ехать дальше». В конце каждого перегона есть три секунды на «Выйти здесь». Можно заранее заказать выход на следующей станции.
+
+## Где начать
+
+Слева — выход на улицу, справа — посадка сразу у вагона. Глубина считается от земли над центром игровой платформы.
+
+| Станция | Входов | Глубина в игре, м | Ближайший перегон |
+| --- | ---: | ---: | --- |
+| [Октябрьская](https://moscow2007.dendenlarin.online/?metro=oktyabrskaya) | 1 | 50 | [Шаболовская](https://moscow2007.dendenlarin.online/?metro=oktyabrskaya&to=shabolovskaya) |
+| [Шаболовская](https://moscow2007.dendenlarin.online/?metro=shabolovskaya) | 1 | 46,5 | [Октябрьская](https://moscow2007.dendenlarin.online/?metro=shabolovskaya&to=oktyabrskaya) |
+| [Ленинский проспект](https://moscow2007.dendenlarin.online/?metro=leninsky) | 2 | 16 | [Шаболовская](https://moscow2007.dendenlarin.online/?metro=leninsky&to=shabolovskaya) |
+| [Академическая](https://moscow2007.dendenlarin.online/?metro=akademicheskaya) | 8 | 8,5 | [Профсоюзная](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=profsoyuznaya) |
+| [Профсоюзная](https://moscow2007.dendenlarin.online/?metro=profsoyuznaya) | 6 | 7 | [Новые Черёмушки](https://moscow2007.dendenlarin.online/?metro=profsoyuznaya&to=cheryomushki) |
+| [Новые Черёмушки](https://moscow2007.dendenlarin.online/?metro=cheryomushki) | 8 | 8,5 | [Калужская](https://moscow2007.dendenlarin.online/?metro=cheryomushki&to=kaluzhskaya) |
+| [Калужская](https://moscow2007.dendenlarin.online/?metro=kaluzhskaya) | 10 | 10 | [Новые Черёмушки](https://moscow2007.dendenlarin.online/?metro=kaluzhskaya&to=cheryomushki) |
+
+Если задал в ссылке дальнюю станцию, герой проезжает промежуточные остановки в том же вагоне. Например, [с «Академической» до «Новых Черёмушек»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=cheryomushki) поезд сначала остановится на «Профсоюзной».
+
+## Точность и ограничения
+
+- Шесть перегонов, по два пути. Игровое время поездки ускорено в 2,5 раза. Состав отправляется по команде игрока. В комнате друзья видны друг другу на платформе. У каждого своя поездка в поезде.
+- «Октябрьская» и «Калужская» ограничивают доступный участок. Указатель Кольцевой оставлен в оформлении, пересадки пока нет. У «Калужской» четыре боковые ленты статичны.
+- Планы учитывают рельеф, положение уличных лестниц и оси путей на доступных отрезках. Пропуски между точками, части коридоров, размеры залов и привязка ряда дверей восстановлены приближённо. В «Новых Черёмушках» пришлось опустить игровой зал на 1,5 м, чтобы потолок перехода остался под землёй. У Обручева дальняя галерея и привязки выходов 7 и 9 оценочные.
+- Для оформления использованы описания и фотографии [«Шаболовской»](https://www.metrowalks.com/ru/moscow/kaluzhsko-rizhskaya/shabolovskaya), [«Октябрьской»](https://www.metro.ru/stations/kaluzhsko-rizhskaya/oktyabrskaya/), [«Новых Черёмушек»](https://news.metro.ru/f618.html), [«Калужской»](https://news.metro.ru/f619.html) и [публикация «Метростроя» за 1974 год](https://www.metro.ru/f/1/library/metrostroy/ms-1974-05.pdf#page=5). В игре свои модели.
+
+## Продлить линию
+
+Выбери участок в [задачах на метро и транспорт](https://github.com/dendenlarin/moscow2007/issues/80). Правь одну станцию вместе с выходами или один соседний перегон. Укажи источник координат и места, где пришлось оценить высоту или расположение. В `src/world/metro.ts` задаются оси, пол, стены, двери и поездки. Примеры разных типов станций — `metro-north.ts` и `metro-south.ts` в `src/world` и `src/render`.
+
+```sh
+node --import tsx --test --test-concurrency=1 tests/metro*.test.ts tests/commute.test.ts tests/transit.test.ts
+```
+
+Пройди с улицы через каждый вход до края платформы и обратно. Добавь проверку порогов по высоте. Для обоих направлений проверь стороны посадки, совпадение рельсов, дверь после прибытия и поездку через соседнюю станцию. Приложи ссылку вида `?metro=shabolovskaya&to=oktyabrskaya` и вид с улицы.

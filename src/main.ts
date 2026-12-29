@@ -289,12 +289,17 @@ async function start(){
       case 'buy':if(menu.pick()){screen(null);draw(0,true);hud.message('Можно ехать')}return
       case 'cancel':j.cancel();screen(null);hud.message('Свободная поездка');return
       case 'reset':if(menu.visible)screen(null);reset();return
+      case 'through':
+        if(trip.ride.metroRide){trip.toggleThrough();draw(0,true)}
+        return
       case 'interact':{
         if(menu.visible||buffering)return
         const exit=trip.exit
         if(exit){void exitMetro(exit).catch(failure);return}
         if(trip.ride.metroRide){
-          if(i===1){trip.camera();draw(0,true)}
+          if(i===1)trip.camera()
+          else trip.toggleThrough()
+          draw(0,true)
           return
         }
         const wasRiding=hero.riding

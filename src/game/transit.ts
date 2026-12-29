@@ -12,6 +12,7 @@ export type TransitFrame=TransitPose & {
   trams?:readonly TransitCoach[]
   /** На остановках посреди улицы к вагону можно пройти с правого тротуара. */
   curbBoarding?:boolean
+  through?:boolean
   vehicles?:readonly TransitVehicle[]
   metro?:{board(x:number,z:number):MetroRide|undefined}
   /** Вернуть абсолютный Y только для свободной пешеходной поверхности этого уровня. */
@@ -155,6 +156,12 @@ export class TransitRide{
     return this.pose
   }
 
+  leavePlatform(){
+    const r=this.metroRide
+    if(!r||this.elapsed>=0)return false
+    return this.finish(r.departure,'Станция «'+r.train.from.name+'»')
+  }
+
   private finish(p:TransitPose,message:string){
     this.reset()
     this.pose={...p}
@@ -167,7 +174,17 @@ export class TransitRide{
       const r=this.metroRide
       if(!p.metro){this.reset();return true}
       this.elapsed+=dt
-      if(this.elapsed>=r.duration)return this.finish(r.arrival,'Станция «'+r.name+'»')
+      if(this.elapsed>=r.duration){
+        // На промежуточной станции берём ту же дверь поезда у того же края.
+        const next=p.through?p.metro.board(r.arrival.x,r.arrival.z):undefined
+        if(next&&next.from===r.to&&next.to!==r.from){
+          this.metroRide=next
+          this.elapsed=-3
+          this.pose=next.pose(0)
+          return true
+        }
+        return this.finish(r.arrival,'Станция «'+r.name+'»')
+      }
       const pose=r.pose(this.elapsed)
       if(!valid(pose))return this.finish(r.departure,'Поездка прервана')
       this.pose=pose
