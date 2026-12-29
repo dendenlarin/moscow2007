@@ -2,11 +2,11 @@ import {angleDiff,clamp,dist2} from '../src/math.ts'
 import {collideCar,contactMotion,writeContactPose} from '../src/game/car-contact.ts'
 import {Motion} from '../src/game/physics.ts'
 import type {Driver} from '../src/game/traffic.ts'
-import {bitAway,bitFoot,netKinds,type Bump,type Impact,type Pose,type TrafficFrame} from '../src/net/protocol.ts'
+import {bitAway,bitFoot,carSignals,netKinds,type Bump,type Impact,type Pose,type TrafficFrame} from '../src/net/protocol.ts'
 
 export function trafficFrame(c:Driver):TrafficFrame{
   const result:TrafficFrame=[c.id,Math.round(c.x*20),Math.round(c.z*20),Math.round(c.y*100),Math.round(c.heading*1000),
-    Math.round(c.speed*20),netKinds.indexOf(c.kind),c.color,Number(c.brake)]
+    Math.round(c.speed*20),netKinds.indexOf(c.kind),c.color,carSignals(c.brake,c.dents)]
   const m=contactMotion(c)
   if(m)result.push(Math.round(m.vx*20),Math.round(m.vz*20),Math.round(m.yaw*1000))
   return result
@@ -59,9 +59,23 @@ function impulse(p:Pose,m:Motion):Impact{
 
 /** Один расчёт на два автомобиля. Полный снимок позы от сервера
  * вернул бы обоих туда, где они находились полкруга сети назад. */
-export function hitPair(a:Pose,b:Pose):[Impact,Impact]|undefined{
-  if((a.f|b.f)&(bitAway|bitFoot)||dist2(a,b)>13**2)return
+export function hitPair(a:Pose,b:Pose,oldA?:Pose,oldB?:Pose):[Impact,Impact]|undefined{
+  if((a.f|b.f)&(bitAway|bitFoot)||dist2(a,b)>16**2)return
   const ma=body(a),mb=body(b)
+  // На встречных скоростях за 50 мс бамперы успевают поменяться
+  // местами. Ищем первый контакт без дополнительных тактов всей комнаты.
+  if(oldA&&oldB&&oldA.k===a.k&&oldB.k===b.k&&!((oldA.f|oldB.f)&(bitAway|bitFoot))){
+    const ax=oldA.x-a.x,az=oldA.z-a.z,bx=oldB.x-b.x,bz=oldB.z-b.z
+    const steps=Math.ceil(Math.hypot(ax-bx,az-bz))
+    if(steps>1&&steps<=13&&Math.hypot(ax,az)<8&&Math.hypot(bx,bz)<8){
+      for(let k=steps-1;k>0;k--){
+        ma.x=a.x+ax*k/steps;ma.z=a.z+az*k/steps
+        mb.x=b.x+bx*k/steps;mb.z=b.z+bz*k/steps
+        if(collideCar(ma,mb)>=.15)return [impulse(a,ma),impulse(b,mb)]
+      }
+      ma.x=a.x;ma.z=a.z;mb.x=b.x;mb.z=b.z
+    }
+  }
   if(collideCar(ma,mb)<.15)return
   return [impulse(a,ma),impulse(b,mb)]
 }

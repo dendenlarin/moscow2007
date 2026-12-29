@@ -8,6 +8,7 @@ import {WebSocket,WebSocketServer} from 'ws'
 import {clamp,dist2,type Vec} from '../src/math.ts'
 import {chainContacts,hitPair,hitTraffic,trafficFrame} from './impacts.ts'
 import {Traffic,TRAFFIC_SNAPSHOT} from '../src/game/traffic.ts'
+import {readDents} from '../src/game/car-damage.ts'
 import {colors,vehicles} from '../src/game/save.ts'
 import {paints} from '../src/models/cars/spec.ts'
 import {Roads} from '../src/world/roads.ts'
@@ -18,7 +19,7 @@ import {bitAway,bitFoot,cleanCode,cleanName,defaultPath,netKinds,parkingSpot,roo
 
 type Peer={
   id:number;slot:number;name:string;token:string;socket?:WebSocket
-  readyForImpact:number;bumpAt:number
+  readyForImpact:number;bumpAt:number;previousDrive?:Pose
   pose:Pose;last:number;until:number;ready:boolean;gateAt:number;refresh:boolean;driver?:number
 }
 type Packet=Extract<Message,{type:'hello'}>
@@ -40,8 +41,8 @@ function validPose(p:Pose){
 // цветами гаража и улицы, иначе на каждом клиенте будут расти кеши моделей.
 const palette=new Set([...colors,...paints,...Object.values(vehicles).map(v=>v.paint),
   0xf7b629,0xe8eced,0xf4eee1,0xedbd44,0xe9e9de,0xe6e9eb])
-function pose({x,z,y,h,vx,vz,k,c,f}:Pose):Pose{
-  return {x,z,y,h,vx,vz,k,c:palette.has(c)?c:vehicles[k].paint,f}
+function pose({x,z,y,h,vx,vz,k,c,f,dents}:Pose):Pose{
+  return {x,z,y,h,vx,vz,k,c:palette.has(c)?c:vehicles[k].paint,f,dents:readDents(dents)||undefined}
 }
 function weather(w:Weather) {
   return {minutes:Number.isFinite(w?.minutes)?clamp(w.minutes,0,1439.999):1052,automatic:!!w?.automatic,rain:!!w?.rain}
@@ -334,11 +335,12 @@ class Room {
       for(let i=0;i<movers.length;i++)for(let j=i+1;j<movers.length;j++){
         const a=movers[i],b=movers[j]
         if(now<a.readyForImpact||now<b.readyForImpact||now-a.last>420||now-b.last>420)continue
-        const hits=hitPair(a.pose,b.pose)
+        const hits=hitPair(a.pose,b.pose,a.previousDrive,b.previousDrive)
         if(!hits)continue
         send(a.socket,hits[0]);send(b.socket,hits[1])
         a.readyForImpact=b.readyForImpact=now+225
       }
+      for(const driver of movers)driver.previousDrive=driver.pose
     }
     const poses=movers.map((peer):[number,Pose]=>{
       const p=peer.pose

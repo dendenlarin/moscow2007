@@ -1,7 +1,7 @@
 import { shapes, type CarKind } from '../models/cars/spec.ts'
 import { area, clamp, ease, inside, mix, along, type Ring, type Vec } from '../math.ts'
 
-export type Vehicle = Vec & {y:number;heading:number;kind:CarKind;color:number}
+export type Vehicle = Vec & {y:number;heading:number;kind:CarKind;color:number;dents?:number;damage?:number}
 export type Control = { steer:number;gas:number;handbrake:boolean;boost:boolean }
 export const idle:Control={steer:0,gas:0,handbrake:false,boost:false}
 export const power:Record<CarKind,[number,number,number]>={

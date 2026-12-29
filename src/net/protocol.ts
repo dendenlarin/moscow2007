@@ -20,7 +20,7 @@ export const cleanName=(s:string)=>s.replace(/[^\p{L}\p{M}\p{N}_ .-]/gu,'').trim
 export const cleanCode=(s:string)=>s.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6)
 export const defaultPath='/play'
 export const netKinds:CarKind[]=['sedan','classic','hatch','taxi','police','van','suv','bus']
-export type Pose=Vec & {y:number;h:number;vx:number;vz:number;k:CarKind;c:number;f:number}
+export type Pose=Vec & {y:number;h:number;vx:number;vz:number;k:CarKind;c:number;f:number;dents?:number}
 export type Member={id:number;name:string;slot:number;online:boolean;driver?:number}
 // Пешком можно подойти к любой стороне кузова. На разных ярусах
 // моста машины рядом только на плане. Сервер оставляет запас на задержку.
@@ -51,6 +51,8 @@ export type Race={
   participants:number[]
 }
 export type TramFrame=[id:number,centimetres:number,speed:number,doors:number]
+// В девятом числе младший бит — тормоз, остальные 32 бита — повреждения.
+export const carSignals=(brake:boolean,dents=0)=>dents*2+Number(brake)
 // Только у машин в заносе в конце пакета есть обе компоненты скорости и вращение.
 export type TrafficFrame=[number,number,number,number,number,number,number,number,number,number?,number?,number?]
 export type Bump={type:'bump';id:number;dx:number;dz:number;h:number;vx:number;vz:number;yaw:number}

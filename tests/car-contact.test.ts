@@ -375,3 +375,12 @@ test('Комната не теряет вторичный удар от перв
   chainContacts([b,c])
   assert.ok(contactMotion(c)!.vz< -5)
 })
+
+test('Две встречные машины не проскакивают между сетевыми кадрами',()=>{
+  const a:Pose={x:0,z:0,y:.09,h:0,vx:0,vz:-67,f:0,c:1,k:'sedan'}
+  const b={...a,h:Math.PI,vz:64,z:.5}
+  assert.equal(hitPair(a,b),undefined)
+  const pair=hitPair(a,b,{...a,z:3.35},{...b,z:-2.7})
+  assert.ok(pair&&pair[0].dvz>67&&pair[1].dvz< -64)
+  assert.ok(pair[0].dz>1&&pair[1].dz< -1)
+})

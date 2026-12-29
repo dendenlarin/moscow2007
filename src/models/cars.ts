@@ -26,12 +26,25 @@ for (const kind of Object.keys(shapes) as CarKind[]) {
 
 const traffic = new THREE.MeshLambertMaterial({vertexColors: true})
 // Цвет краски уже в вершинах. У экземпляра в красном канале храним
-// долю видимых пикселей. Один непрозрачный проход, без сортировки машин.
+// долю видимых пикселей, в двух остальных — по четыре зоны урона.
+// Один непрозрачный проход без новых групп по повреждениям.
 traffic.onBeforeCompile=shader=>{
-  shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',`
+  shader.vertexShader='attribute vec2 panel;\n'+shader.vertexShader.replace('#include <color_vertex>',`
     #include <color_vertex>
     #ifdef USE_INSTANCING_COLOR
       vColor = vec4(color.rgb, instanceColor.r);
+    #endif
+  `).replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    #ifdef USE_INSTANCING_COLOR
+      if (instanceColor.g + instanceColor.b > 0.) {
+        int shift = (position.x > 0. ? 4 : 0) + (position.z > 0. ? 8 : 0);
+        float endD = float((int(instanceColor.g) >> shift) & 15) / 15.;
+        float sideD = float((int(instanceColor.b) >> shift) & 15) / 15.;
+        transformed.x -= .17 * sideD * panel.x;
+        transformed.z -= .34 * endD * panel.y;
+        transformed.y += .08 * endD * abs(panel.y);
+      }
     #endif
   `)
   shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`

@@ -12,6 +12,7 @@ import type { Vehicle } from '../game/physics.ts'
 import {carVisibility,ParkedGrades} from './car-view.ts'
 import {signalRed,TRAFFIC_VIEW,type Traffic} from '../game/traffic.ts'
 import type { Stage } from './stage.ts'
+import {lampPower} from '../game/car-damage.ts'
 import { CarEffects } from './car-effects.ts'
 import { groundY } from './streets.ts'
 import type { Online } from '../net/client.ts'
@@ -120,6 +121,7 @@ export class Actors {
   }
 
   private car(v:Vehicle,player:boolean,brake:boolean,police:boolean,roll=0,pitch=0,friend=-1,parked=false,visibility=1){
+    const dents=v.dents??0
     const key=v.kind+':'+v.color
     const {x,z,heading:h}=v
     // Между пакетами положение друга продолжаем по местному профилю.
@@ -170,7 +172,7 @@ export class Actors {
         matrix.rotation.set(pitch,-h,roll,'YXZ')
         matrix.scale.setScalar(1)
         matrix.updateMatrix()
-        m.setColorAt(m.count,color.setScalar(visibility))
+        m.setColorAt(m.count,color.setRGB(visibility,dents&0xffff,dents>>>16))
         m.setMatrixAt(m.count++,matrix.matrix)
       }
     }
@@ -185,13 +187,14 @@ export class Actors {
       const rx=x+side*rear.x*cs-sn*rear.z,rz=z+side*rear.x*sn+cs*rear.z
       const ax=x+side*front.x*cs-sn*front.z,az=z+side*front.x*sn+cs*front.z
       const d=brake?1.18:.66
+      const headlight=visibility*lampPower(dents,side),taillight=visibility*lampPower(dents,side,true)
       const toward=(this.stage.camera.position.x-x)*sn-(this.stage.camera.position.z-z)*cs
-      if(toward<0&&(brake||n>.09))this.halo.add(rx-sn*.09,y+rear.y,rz+cs*.09,h,d,d*.68,0xff250c,((brake?.76:.22)+n*.57)*visibility)
-      if(toward>0 && n>.09)this.halo.add(ax+sn*.09,y+front.y,az-cs*.09,h,.82+n,.61+n,0xffefd7,1.3*n*visibility)
-      if(brake||n>.1) this.glow.add(rx-sn*.35,y+.036,rz+cs*.35,h,2,2.1,0xf32a0f,(brake?.69:.29)*visibility)
+      if(toward<0&&(brake||n>.09))this.halo.add(rx-sn*.09,y+rear.y,rz+cs*.09,h,d,d*.68,0xff250c,((brake?.76:.22)+n*.57)*taillight)
+      if(toward>0 && n>.09)this.halo.add(ax+sn*.09,y+front.y,az-cs*.09,h,.82+n,.61+n,0xffefd7,1.3*n*headlight)
+      if(brake||n>.1) this.glow.add(rx-sn*.35,y+.036,rz+cs*.35,h,2,2.1,0xf32a0f,(brake?.69:.29)*taillight)
       if(n>.01){
         const power=player?n:.56*n
-        this.spots.add(ax+sn*3.7,y+.038,az-cs*3.7,h,3.8,11.5,0xffe6b3,power*visibility)
+        this.spots.add(ax+sn*3.7,y+.038,az-cs*3.7,h,3.8,11.5,0xffe6b3,power*headlight)
       }
     }
     if(police){
@@ -257,7 +260,7 @@ export class Actors {
     } else {
       const car=hero.vehicle
       this.car({x:m.x,y:m.y,z:m.z,heading:m.heading,...car},true,m.brake,car.kind==='police'&&m.boosting)
-      this.effects.update(car.kind,dt,m.speed,m.steer,stage.night,m.brake,m.roll,m.pitch)
+      this.effects.update(car.kind,dt,m.speed,m.steer,stage.night,m.brake,m.roll,m.pitch,car.dents)
     }
     for(const o of this.friends)if(o){
       if(o.car)o.car.visible=false
@@ -281,15 +284,17 @@ export class Actors {
         posePerson(o.body,o.step,speed)
         this.shadows.add(x,y+.01,z,h,.79,.98,0x282426)
       }else {
-        const vehicle={x,y,z,heading:h,kind:k,color:c,vx,vz}
+        const vehicle={x,y,z,heading:h,kind:k,color:c,vx,vz,dents:f.pose.dents}
         this.friendCars.push(vehicle)
         this.car(vehicle,false,!!(flags&bitBrake),!!(flags&bitSiren),0,0,f.slot)
-        o.fx!.update(k,dt,vx*Math.sin(h)-vz*Math.cos(h),0,stage.night,!!(flags&bitBrake))
+        o.fx!.update(k,dt,vx*Math.sin(h)-vz*Math.cos(h),0,stage.night,!!(flags&bitBrake),0,0,f.pose.dents)
       }
     }
     const lights=stage.materials.lights
     lights.car.value.set(m.x,m.z,Math.sin(m.heading),-Math.cos(m.heading))
-    lights.lamps.value=hero.walking?0:Math.max(stage.night*.91,clamp((-m.y-2)*.21,0,.7))
+    const dents=hero.vehicle.dents??0
+    lights.lamps.value=hero.walking?0:Math.max(stage.night*.91,clamp((-m.y-2)*.21,0,.7))*
+      (lampPower(dents,-1)+lampPower(dents,1))*.5
     const range=stage.lowDetail&&visible===98?118:TRAFFIC_VIEW
     for(const c of traffic.cars){
       if(!c.active)continue

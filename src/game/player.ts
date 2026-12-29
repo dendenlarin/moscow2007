@@ -11,6 +11,7 @@ import {driveway} from '../world/access.ts'
 import { drivingOffset } from '../world/route.ts'
 import { CityData, HOUSE, WATER, yardAsphalt } from '../world/tiles.ts'
 import type { Parked, Block } from '../render/streets.ts'
+import {addDent,readDents} from './car-damage.ts'
 import {bitBrake,bitBoost,type Bump,type Impact,type Pose} from '../net/protocol.ts'
 import type { Driver } from './traffic.ts'
 import type { Coach } from './trams.ts'
@@ -21,7 +22,7 @@ export interface Street {
   parked:Parked[]
   obstacles:Block[]
 }
-export interface CarInfo { kind: CarKind;color:number }
+export interface CarInfo { kind: CarKind;color:number;dents?:number }
 export type FreeCar = Parked | Driver
 
 export class Player {
@@ -120,6 +121,7 @@ export class Player {
       this.invalidateCars()
       m.stop()
     }
+    this.passenger.dents=readDents(p.dents)
     m.x=p.x;m.z=p.z;m.y=p.y;m.heading=p.h
     m.vx=p.vx;m.vz=p.vz
     m.speed=p.vx*Math.sin(p.h)-p.vz*Math.cos(p.h)
@@ -172,7 +174,7 @@ export class Player {
         }
       }
       if(!place){this.events.message('Нет места у дверей');return}
-      this.emptyCars.push({...this.car,x:m.x,z:m.z,heading:m.heading,y:m.y,key:'mine-'+this.parkedId++})
+      this.emptyCars.push({...this.car,damage:this.damage,x:m.x,z:m.z,heading:m.heading,y:m.y,key:'mine-'+this.parkedId++})
       if(this.emptyCars.length>18)this.emptyCars.shift()
       m.x=place.x;m.z=place.z
       m.stop()
@@ -191,9 +193,10 @@ export class Player {
       } else {
         this.taken.add(vehicle.key)
         this.wanted=Math.max(this.wanted,16)
-        this.damage=0
       }
-      this.car={kind:vehicle.kind,color:vehicle.color}
+      this.damage=vehicle.damage??0
+      this.impactTime=0
+      this.car={kind:vehicle.kind,color:vehicle.color,dents:readDents(vehicle.dents)}
       m.snap(vehicle)
       this.walking=false
       this.prior.x=Infinity
@@ -306,11 +309,20 @@ export class Player {
   private acceptImpact(carImpact:number){
     const m=this.motion
     if(!this.walking && m.lastImpact>3 && this.impactTime<=0) {
+      const {x,z,nx,nz}=m.contact
+      this.car.dents=addDent(this.car.dents??0,this.car.kind,m.lastImpact,x,z,nx,nz)
       this.impactTime=.37
       this.events.hit(m.lastImpact)
       this.damage=clamp(this.damage+Math.min(32,(m.lastImpact-2)*1.12),0,100)
       if(carImpact>8)this.wanted=clamp(this.wanted+14,0,55)
     }
+  }
+
+  repair(){
+    this.damage=0
+    this.car.dents=0
+    const car=this.emptyCars.at(-1)
+    if(car&&(this.walking||this.passenger)){car.dents=car.damage=0}
   }
 
   roomImpact(u:Impact){

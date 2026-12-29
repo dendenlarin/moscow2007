@@ -29,6 +29,17 @@ jobs:
           package-manager-cache: false
       - run: npm ci --no-fund --no-audit
       - run: npm test
+      - name: Проверить кузова и освещение в Chrome
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'play/')
+        run: node scripts/car-check.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'play/')
+        with:
+          name: cars
+          path: .cache/screen-cars.jpg
+          retention-days: 1
+          include-hidden-files: true
+          if-no-files-found: ignore
       - run: npm run house -- "Большая Черёмушкинская 2 к4"
       - run: npm run build
         env:

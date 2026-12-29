@@ -19,7 +19,7 @@ import { CityData, PITCH } from '../world/tiles.ts'
 import { ADVERT, ASPHALT, Batch, DRAIN, GRAIN, KERB, MARKING, ROAD, SLABS, white, type P3 } from './batch.ts'
 
 export type Prop = Vec & {kind: PropKind; heading: number; y: number; stopName?:string}
-export type Parked = Vec & {key: string; kind: CarKind; color: number; heading: number; y: number}
+export type Parked = Vec & {key: string; kind: CarKind; color: number; heading: number; y: number; dents?:number; damage?:number}
 export type WalkerLine = {a: Vec; b: Vec; style: number; phase: number; y?:number; kind?:'walk'|'pair'|'game'|'wait'}
 export type Plant = Vec & {r:number;seed:number;type?:number;bed?:number;pavingAngle?:number}
 export type Block = Vec & {w: number;d: number;heading: number}

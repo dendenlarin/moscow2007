@@ -250,7 +250,7 @@ export class Menu {
     }else if(type==='paint')this.color=i
     else if(type==='repair'){
       const bill=Math.ceil(hero.damage*3.5)
-      if(hero.cash>=bill){hero.cash-=bill;hero.damage=0}
+      if(hero.cash>=bill){hero.cash-=bill;hero.repair()}
     }else return
     this.garage()
   }

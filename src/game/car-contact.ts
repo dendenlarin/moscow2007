@@ -2,6 +2,7 @@ import {clamp,dist2,type Vec} from '../math.ts'
 import {shapes} from '../models/cars/spec.ts'
 import {ground} from '../world/relief.ts'
 import type {Roads} from '../world/roads.ts'
+import {addDent} from './car-damage.ts'
 import {carMass,Motion,type Vehicle} from './physics.ts'
 import type {Driver} from './traffic.ts'
 
@@ -88,6 +89,11 @@ export function collideCar(a:Motion,car:Vehicle|Driver|Motion){
   b.x-=nx*(correction-da);b.z-=nz*(correction-da)
   if(car instanceof Motion)return hit
   if(hit>0)sliding.set(car,b)
+  if(hit>3){
+    const x=px-nz*q-car.x,z=pz+nx*q-car.z
+    car.dents=addDent(car.dents??0,car.kind,hit,x*bc+z*bs,z*bc-x*bs,-nx*bc-nz*bs,-nz*bc+nx*bs)
+    car.damage=Math.min(100,(car.damage??0)+Math.min(32,(hit-2)*1.12))
+  }
   if('active' in car){
     returning.add(car)
     if(hit>1.5){

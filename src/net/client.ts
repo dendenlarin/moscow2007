@@ -9,10 +9,12 @@ import {bitAway,bitBoost,bitBrake,bitFoot,bitSiren,cleanName,cleanCode,defaultPa
 const rounded=(x:number)=>Math.round(x*100)/100
 export function snapshot(hero:Player,idle:boolean):Pose {
   const m=hero.motion
-  return {x:rounded(m.x),z:rounded(m.z),y:rounded(m.y),vx:idle?0:rounded(m.vx),vz:idle?0:rounded(m.vz),
+  const p:Pose={x:rounded(m.x),z:rounded(m.z),y:rounded(m.y),vx:idle?0:rounded(m.vx),vz:idle?0:rounded(m.vz),
     h:Math.round(angleDiff(0,m.heading)*10000)*.0001,k:hero.car.kind,c:hero.car.color,
     f:(hero.walking?bitFoot:0)|(m.brake?bitBrake:0)|(m.boosting?bitBoost:0)|(idle?bitAway:0)|
       (hero.car.kind==='police'&&m.boosting?bitSiren:0)}
+  if(hero.car.dents&&!hero.walking)p.dents=hero.car.dents
+  return p
 }
 type Sample={p:Pose;t:number}
 
@@ -47,6 +49,7 @@ export class Friend {
     const b=a[1]
     const from=first.p,r=this.pose
     Object.assign(r,from)
+    r.dents=from.dents
     if(!b){
       const seconds=clamp((t-first.t)*.001,0,.18)
       r.x+=r.vx*seconds;r.z+=r.vz*seconds
@@ -367,7 +370,7 @@ export class Online {
       keep.add(id)
       const prev=entries.get(id)
       if(prev){target(prev.driver,frame,prev);continue}
-      const driver:Driver={id,x:x*.05,z:z*.05,y:y*.01,heading:h*.001,speed:s*.05,kind:netKinds[k],color,brake:!!brake,
+      const driver:Driver={id,x:x*.05,z:z*.05,y:y*.01,heading:h*.001,speed:s*.05,kind:netKinds[k],color,brake:!!(brake&1),dents:Math.floor(brake/2),
         active:true,edge:0,from:0,done:0,lane:0,cruise:1,steer:0,stop:0,phase:0,patrol:false}
       entries.set(id,target(driver,frame))
     }
@@ -412,7 +415,7 @@ export class Online {
       v.z=mix(v.z+z*dt,f[2]*.05+z*seconds,alpha)
       v.y=mix(v.y,f[3]*.01,alpha)
       v.heading+=angleDiff(v.heading,a)*alpha
-      v.speed=speed;v.brake=!!f[8]
+      v.speed=speed;v.brake=!!(f[8]&1);v.dents=Math.floor(f[8]/2)
       if(f[9]!==undefined)followDriverContact(v,x,z,spin)
     }
   }
