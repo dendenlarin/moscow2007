@@ -67,6 +67,9 @@ export function facadeView(world:CityData,car:Vec,to:Target,trees:Plant[]=[]):Fa
   if(to===petroDistrict.komsomolec)return shot(12.1,34,-3143,-10130,3.8,-3180,-10110)
   if(to===petroDistrict.petro)return shot(8.7,46,-2754,-9696,2.4)
   if(to===petroDistrict.ikarus)return shot(3.55,21,-2788,-9693,1.95)
+  // С дороги главный вход ИНИОН закрыт деревом. Точка над тротуаром
+  // за остановкой оставляет в одном кадре бассейн, мост и стеклянную ленту.
+  if(to===academic.inion)return shot(17,72,-3469.7,8141.6,4.2)
   if(to===academic.morozko)return {...shot(2.7,35,-3241.31,7212.41,2.93),
     portrait:{cx:-3248.4,cz:7224.5,y:ground(-3248.4,7224.5)+3.42}}
   if(to===academic.novator)return shot(5.17,47,-3211,7017.4,3.26)

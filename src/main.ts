@@ -463,7 +463,7 @@ async function start(){
     if(stage.mode==='chase')stage.chase.inspect(p,home.house,undefined,stage.city.viewTrees(home.house))
     hud.message(home.title,3)
   }else if(address)hud.message('Не удалось открыть этот адрес. Проверь улицу и корпус на карте.',4)
-  if(arrival?.view&&(arrival.target.court!==undefined||arrival.key==='tram')&&stage.mode==='chase'){
+  if(arrival?.view&&(arrival.target.court!==undefined||arrival.key==='tram'||arrival.key==='inion'||arrival.key==='das')&&stage.mode==='chase'){
     const hidden=arrival.key==='tram'&&!traffic.density
     if(!hidden)stage.chase.inspect(p,arrival.view,arrival.view.height)
     hud.message(hidden?'Трамвай № 26 · Включите трафик в настройках':arrival.title,2.4)

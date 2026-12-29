@@ -2,6 +2,7 @@ import {gagarinWalks} from './gagarin-block.ts'
 import {singleTrack} from './tramways.ts'
 import {siteBases} from './site-bases.ts'
 import {isFillingStation,stationBases} from './academic-fuel.ts'
+import {profSquareBases} from './prof-square.ts'
 import {academicBases} from './academic.ts'
 import {railBanks,lowerTracks,upperTracks} from './petro-rail.ts'
 import {petroPaths} from './petro-paths.ts'
@@ -16,7 +17,7 @@ import { gridKey, segmentDistance2, type Vec } from '../math.ts'
 import { inFeature, patchHouses, SKYBRIDGE, type House, type Housing, type Volume, type Arcade } from './houses.ts'
 import { CELL } from './roads.ts'
 
-const supports=[excavation,pavelSite,kurskSteps,...railBanks,...railBases,...fortressBases,...academicBases,...stationBases,...siteBases,...bases,...piers.map(p=>({p,x:portico.x,z:portico.z,height:portico.spring}))]
+const supports=[excavation,pavelSite,kurskSteps,...railBanks,...railBases,...fortressBases,...academicBases,...profSquareBases,...stationBases,...siteBases,...bases,...piers.map(p=>({p,x:portico.x,z:portico.z,height:portico.spring}))]
 export const CHUNK = 2048
 // Коллизии поездов, арок, ограждений и памятников нужны только в своём районе.
 const supportsByRegion=new Map<number,typeof supports>()
