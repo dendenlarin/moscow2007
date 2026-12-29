@@ -32,7 +32,8 @@ const send=(s:WebSocket|undefined,message:Update)=>{
 const validPoint=(p:Vec)=>!!p && Number.isFinite(p.x) && Number.isFinite(p.z) &&
   p.x>=-32768 && p.x<=22528 && p.z>=-32768 && p.z<=28672
 function validPose(p:Pose){
-  return validPoint(p) && Number.isFinite(p.y) && p.y> -42 && p.y<42 && Number.isFinite(p.h) && Math.abs(p.h)<7 &&
+  // Под Якиманкой глубина измеряется от рельефа над поездом, не от входа.
+  return validPoint(p) && Number.isFinite(p.y) && p.y>(p.f&bitMetro?-80:-42) && p.y<42 && Number.isFinite(p.h) && Math.abs(p.h)<7 &&
     Number.isFinite(p.vx) && Number.isFinite(p.vz) && Math.hypot(p.vx,p.vz)<96 &&
     netKinds.includes(p.k) && Number.isInteger(p.f) && p.f>=0 && p.f<128 &&
     (!(p.f&(bitMetro|bitTransit))||!!(p.f&bitFoot)) &&

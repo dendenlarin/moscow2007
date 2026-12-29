@@ -236,3 +236,12 @@ kbd {font:800 11.5px/19px var(--font);padding:0 6px;min-width:21px;text-align:ce
   .subway #walking {font-size:13px}
   .subway.passenger #road {max-width:152px;white-space:normal}
 }
+
+#through {position:absolute;bottom:calc(var(--bottom) + 60px);left:50%;transform:translateX(-50%);padding:11px 17px;font-size:14px;font-weight:800;white-space:nowrap;box-shadow:inset 4px 0 #f59134,var(--shadow)}
+#through:hover {background:#354148}
+@media(min-width:761px) and (max-width:1180px){
+  #through {left:auto;right:var(--right);transform:none}
+}
+@media(max-width:760px),(max-height:490px) {
+  #through {left:auto;right:var(--right);bottom:calc(var(--bottom) + 52px);transform:none;padding:9px 13px;font-size:13px}
+}

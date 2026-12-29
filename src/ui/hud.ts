@@ -94,6 +94,7 @@ function content(){
       </button>
       <button class="garage-link" data-do="garage">${icon('garage',16)} Гараж <kbd>G</kbd></button>
     </div>
+    <button id="through" class="glass" data-do="through" hidden></button>
     <button id="walking" data-do="interact" hidden></button>
     <div id="keys" class="glass">
       ${key('W A S D','Ехать')}${key('Пробел','Ручник')}${key('Shift','Ускорение')}${key('F','Выйти')}${key('C','Камера')}
@@ -183,7 +184,7 @@ export class Hud {
     if(s.fps)label('fps',stage.fps+' FPS')
     show('wanted',hero.wanted>0)
     if(hero.wanted>0)label('wanted-time',duration(Math.ceil(hero.wanted)))
-    show('objective',!!job)
+    show('objective',!!job&&!hero.inMetro)
     if(job){
       label('obj-text',job.title+'  ·  '+j.summary)
       label('obj-time',!j.moving?'СТАРТ':duration(job.seconds?Math.ceil(j.remaining):j.time))
@@ -208,6 +209,9 @@ export class Hud {
       const next=near?(g.street||(turn<0?'Налево':'Направо')):!g?'До цели по прямой':j.label
       label('street-to',next)
     }
+    const onward=trip?.nextAction
+    show('through',!!onward)
+    if(onward)label('through','E · '+onward)
     show('walking',hero.walking||!!driver)
     if(driver)label('walking',speed>9?'За рулём · '+driver.name:'E · Выйти  /  За рулём · '+driver.name)
     if(!hero.walking){

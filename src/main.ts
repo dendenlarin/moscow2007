@@ -14,6 +14,7 @@ import { Stage } from './render/stage.ts'
 import { Actors } from './render/actors.ts'
 import { Guide,Rain } from './render/guide.ts'
 import { StreetTransit } from './game/street-transit.ts'
+import { registerMouths } from './world/metro-south.ts'
 import { Commute } from './game/commute.ts'
 import { MetroActors } from './render/metro-actors.ts'
 import { Player } from './game/player.ts'
@@ -91,6 +92,7 @@ async function start(){
   const spawn=arrival??home
   if(spawn)hero.teleport(spawn.target)
   const trip=new Commute(hero)
+  registerMouths(model,trip.metro.stations)
   const metroStart=!invited&&!spawn&&trip.start(query.get('metro')??'',query.get('to'),Number(query.get('entrance')))
   let underground:MetroActors|undefined
   const traffic=new Traffic(roads)
@@ -287,12 +289,17 @@ async function start(){
       case 'buy':if(menu.pick()){screen(null);draw(0,true);hud.message('Можно ехать')}return
       case 'cancel':j.cancel();screen(null);hud.message('Свободная поездка');return
       case 'reset':if(menu.visible)screen(null);reset();return
+      case 'through':
+        if(trip.ride.metroRide){trip.toggleThrough();draw(0,true)}
+        return
       case 'interact':{
         if(menu.visible||buffering)return
         const exit=trip.exit
         if(exit){void exitMetro(exit).catch(failure);return}
         if(trip.ride.metroRide){
-          if(i===1){trip.camera();draw(0,true)}
+          if(i===1)trip.camera()
+          else trip.toggleThrough()
+          draw(0,true)
           return
         }
         const wasRiding=hero.riding

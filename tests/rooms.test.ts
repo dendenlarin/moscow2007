@@ -419,8 +419,9 @@ test('Игрок из метро виден комнате без уличных
   const {join}=await harness(t)
   const a=await join(),b=await join(a.code)
   for(const f of [bitFoot|bitMetro,bitFoot|bitMetro|bitTransit]){
-    b.send({type:'move',pose:{...start,f},warp:true})
-    const frame=await b.read('frame',m=>m.poses.some(([id,p])=>id===b.id&&p.f===f))
+    const depth=(f&bitTransit)?-53.81:-50.25
+    b.send({type:'move',pose:{...start,f,y:depth},warp:true})
+    const frame=await b.read('frame',m=>m.poses.some(([id,p])=>id===b.id&&p.f===f&&p.y===depth))
     assert.equal(frame.cars,undefined)
     assert.equal(frame.trams,undefined)
     b.send({type:'seat',driver:a.id})

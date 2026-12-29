@@ -30,7 +30,8 @@ test('Вход с улицы. Обычным шагом через все пер
     assert.equal(trip.station,s)
     const x=(e.inside.x-s.x)*s.tz-(e.inside.z-s.z)*s.tx
     const z=(e.inside.x-s.x)*s.tx+(e.inside.z-s.z)*s.tz
-    const hall=s.rooms.find(r=>r.zone==='passage'&&r.a.z*z>0)!
+    const hall=s.rooms.filter(r=>r.half>3&&r.zone==='passage'&&r.a.z*z>0)
+      .reduce((a,b)=>Math.abs(a.a.z-z)<Math.abs(b.a.z-z)?a:b)
     const cross=(hall.a.z+hall.b.z)/2
     const a=metroPoint(s,x,cross),b=metroPoint(s,0,cross)
     for(const to of [a,b,s])walk(trip,to)
@@ -46,7 +47,7 @@ test('Вход с улицы. Обычным шагом через все пер
   }
 })
 
-test('Поездки из ссылки в четырёх направлениях. Камера, ограничения платформы, высота сетевого игрока и прибытие',()=>{
+test('Поездки из ссылки по всем перегонам в обе стороны. Камера, ограничения платформы, высота сетевого игрока и прибытие',()=>{
   const {hero}=fixture(),trip=new Commute(hero),m=hero.motion
   assert.ok(!trip.start('левый-адрес',null,0))
   for(const t of trip.metro.trains){
@@ -63,7 +64,7 @@ test('Поездки из ссылки в четырёх направления�
     for(let i=0;i<700;i++){
       trip.update(t.duration/701)
       const pose=snapshot(hero,false)
-      assert.ok(pose.y> -42&&pose.y<42)
+      assert.ok(pose.y> -80&&pose.y<42,t.from.name+' '+pose.y)
       assert.ok(distance(m,r.pose(trip.ride.elapsed))<.001)
       if(i===350){
         assert.ok(trip.interact())
@@ -82,5 +83,53 @@ test('Поездки из ссылки в четырёх направления�
     trip.reset()
     assert.equal(hero.inMetro,false)
     assert.equal(trip.ride.active,false)
+  }
+})
+
+test('Одна посадка на весь участок. Место и вид из кабины сохраняются у каждой платформы',()=>{
+  for(const direction of [1,-1]){
+    const {hero}=fixture(),trip=new Commute(hero),m=hero.motion
+    const order=[...trip.metro.stations]
+    if(direction<0)order.reverse()
+    assert.ok(trip.start(order[0].id,order.at(-1)!.id,0))
+    assert.ok(trip.hint.includes(order.at(-1)!.name))
+    trip.interact()
+    trip.camera()
+    for(const next of order.slice(1)){
+      const r=trip.ride.metroRide!,end=r.pose(r.duration)
+      assert.equal(r.to,next.id)
+      assert.equal(trip.cab,true)
+      trip.update(r.duration-trip.ride.elapsed+.001)
+      if(next!==order.at(-1)){
+        assert.ok(hero.riding)
+        assert.ok(distance(m,end)<.01)
+        assert.ok(Math.abs(trip.y-end.y)<.01)
+        assert.equal(trip.nextAction,'Выйти здесь')
+        trip.update(1)
+        assert.ok(distance(m,end)<.01)
+        assert.ok(trip.cab)
+      }
+    }
+    assert.ok(!hero.riding&&!trip.cab)
+    assert.equal(trip.station,order.at(-1))
+  }
+})
+
+test('По умолчанию один перегон. Можно остаться в вагоне и выйти на стоянке либо на следующей',()=>{
+  for(const now of [true,false]){
+    const {hero}=fixture(),trip=new Commute(hero)
+    assert.ok(trip.start('akademicheskaya','profsoyuznaya',0))
+    trip.interact()
+    assert.equal(trip.nextAction,'Ехать дальше')
+    trip.toggleThrough()
+    assert.equal(trip.nextAction,'Выйти на следующей')
+    trip.update(trip.ride.metroRide!.duration)
+    assert.equal(trip.ride.metroRide?.to,'cheryomushki')
+    if(!now)trip.update(4)
+    trip.toggleThrough()
+    if(!now)trip.update(trip.ride.metroRide!.duration)
+    assert.ok(hero.walking&&!hero.riding)
+    assert.equal(trip.station?.id,now?'profsoyuznaya':'cheryomushki')
+    assert.equal(trip.floor?.zone,'platform')
   }
 })

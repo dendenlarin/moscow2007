@@ -3,11 +3,14 @@ import {mix} from '../math.ts'
 import {metroCars,metroDoors,trackOffset,type Metro,type MetroRide,type MetroRoom,
   type MetroSection,type MetroStation,type MetroTrain,type MetroWall} from '../world/metro.ts'
 import {Batch,LIT,PLAIN,tint,type P3,type Paint} from './batch.ts'
+import {northFinish,northPlatform} from './metro-north.ts'
+import {southFinish,southStyle,kaluzhskayaColumn,southDecor} from './metro-south.ts'
 import {Elevation} from './architecture.ts'
 
 const sides=[-1,1] as const
 const steel=0x9ca5a6,iron=0x364043,ivory=0xe7e2ce,light=0xfffce4,orange=0xe58126
 const finish={
+  ...northFinish,...southFinish,
   akademicheskaya:{marble:0xe6e1d6,floor:0x929597,inlay:0x646c74,wall:0xe8edeb,band:0x72a0be,base:0x242728},
   profsoyuznaya:{marble:0xa6a7a5,floor:0x999997,inlay:0x9d5140,wall:0xf2eee3,band:0xbab5a8,base:0x464745},
   leninsky:{marble:0xe5d6aa,floor:0x96897e,inlay:0x685346,wall:0xe8e6db,band:0xb5a98b,base:0x504840}
@@ -38,10 +41,11 @@ function flat(b:Batch,l:number,r:number,y:number,a:number,d:number,c:Paint,tile=
 // Белая плитка, диагональная раскладка и стыки гладких панелей.
 // Одна повторяемая текстура вместо тысяч мелких квадратов на путевых стенах.
 function cladding(s:MetroStation){
+  const style=southStyle(s)
   const n=128,bytes=new Uint8Array(n*n*4)
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
     const k=(i+j*n)*4
-    const joint=s.id==='profsoyuznaya'?(i+j)%64<2||(i-j+128)%64<2:
+    const joint=style?i%style.tile===0||j%style.tile===0:s.id==='profsoyuznaya'?(i+j)%64<2||(i-j+128)%64<2:
       s.id==='leninsky'?i%64<2||j%32<2:i<1||j<1
     const value=(joint?165:250)-((i*37+j*97+i*j)%7)
     bytes[k]=bytes[k+1]=bytes[k+2]=value;bytes[k+3]=255
@@ -122,12 +126,43 @@ function tracks(b:Batch,a:MetroSection,d:MetroSection,covered:boolean){
       const t=(i-a.distance)/span,k=t+.22/span
       b.quad(sleeper(-1.22,t),sleeper(1.22,t),sleeper(1.22,k),sleeper(-1.22,k),0x554d42)
     }
-    for(const h of [.31,.44,.57])strip(-side*2.35,h,-side*2.35,h+.058,0x1b1e24)
+    for(const h of [.31,.44,.57,1.22])strip(-side*2.32,h,-side*2.32,h+.058,0x141920,0x36393b)
+    // Прорези кабельных кронштейнов и пикетные полосы повторяются в метрах.
+    for(let i=Math.ceil(a.distance/4)*4;i<d.distance;i+=4){
+      const t=(i-a.distance)/span
+      const ip=(x:number,y:number):P3=>{
+        const m=at(a,x,y),n=at(d,x,y)
+        return [mix(m[0],n[0],t),mix(m[1],n[1],t),mix(m[2],n[2],t)]
+      }
+      const x=-side*2.3
+      b.beam(ip(x,.18),ip(x,1.34),.043,i%40?0x414348:0xe9c887)
+      if(i%120===0){
+        const edge=side*1.98
+        b.beam(ip(edge,.22),ip(edge,1.23),.28,0x15181b)
+        // Передняя сторона щита смещена вдоль пути, огни видны из кабины.
+        const alpha=side*.16/span
+        const lens=(y:number,c:Paint)=>{
+          const p=ip(edge,y),q=at(a,edge,y),r=at(d,edge,y)
+          const u=p[0]+alpha*(r[0]-q[0]),v=p[2]+alpha*(r[2]-q[2])
+          b.box(u,p[1]-.075,v,.15,.15,.15,c)
+        }
+        lens(.99,0x50ffab);lens(.71,0x393e3d);lens(.43,0x4e3431)
+      }
+    }
     strip(side*1.35,-1.13,side*1.58,-1.13,0xa0855f)
     for(let i=1;i<arch.length;i++){
       const [x,y]=arch[i-1],[u,v]=arch[i]
       const shade=i===1||i===9?0x282b30:i===5?0x373a40:0x44464a
-      strip(x,y,u,v,shade,tint(shade,.68))
+      // Тёплая кромка под плафоном и плавное затемнение в середине звена.
+      const k=(x+u)*side>2?1.52:1.04
+      const lit=tint(shade,k),dark=tint(shade,.61)
+      const m=(x:number,h:number):P3=>{
+        const p=at(a,x,h),q=at(d,x,h)
+        return [mix(p[0],q[0],.54),mix(p[1],q[1],.54),mix(p[2],q[2],.54)]
+      }
+      const from=m(x,y),to=m(u,v)
+      b.quad(at(a,x,y),at(a,u,v),to,from,lit,PLAIN,1,1,0,0,dark)
+      b.quad(from,to,at(d,u,v),at(d,x,y),dark,PLAIN,1,1,0,0,lit)
       b.beam(at(a,x*.991,y),at(a,u*.991,v),.066,0x292d32)
     }
     const t=.1,x=side*2.18
@@ -137,6 +172,8 @@ function tracks(b:Batch,a:MetroSection,d:MetroSection,covered:boolean){
 }
 
 function platform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,metro:Metro){
+  if(northPlatform(b,tiles,signs,s,metro,tracks))return
+  const style=southStyle(s)
   const {y,halfLength:l,halfWidth:w}=s,f=finish[s.id],offset=trackOffset(s)
   const wall=offset+2.55,top=y+s.rooms[0].height
   const section=(z:number):MetroSection=>({x:0,y,z,offset,tx:0,tz:1,distance:z})
@@ -160,11 +197,11 @@ function platform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,metro:Metro){
         tint(f.floor,a),PLAIN,1,1,0,0,tint(f.floor,d))
     }
     const band=(u:number,v:number,c:Paint)=>flat(b,side*u,side*v,y+.008,side*l,-side*l,c)
-    band(.87,1.1,f.inlay);band(2.46,2.57,f.inlay)
+    if(!style){band(.87,1.1,f.inlay);band(2.46,2.57,f.inlay)}
     band(w-.62,w-.48,0xfff1c0);band(w-.28,w,0xcec4ae)
     b.quad([x,y-1.35,l],[x,y-1.35,-l],[x,y,-l],[x,y,l],0x383537,PLAIN,1,1,0,0,0x706c64)
     const panel=(low:number,high:number,c:Paint,texture=false)=>{
-      const repeat=s.id==='akademicheskaya'?1.3:.88,target=texture?tiles:b
+      const repeat=style?.repeat??(s.id==='akademicheskaya'?1.3:.88),target=texture?tiles:b
       target.quad([edge,y+low,-l],[edge,y+low,l],[edge,y+high,l],[edge,y+high,-l],
         tint(c,.74),PLAIN,l*2/repeat,(high-low)/repeat,0,0,c)
     }
@@ -177,8 +214,8 @@ function platform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,metro:Metro){
       signs.put(edge-side*.025,y+1.23,z,-side*Math.PI/2,s.id==='leninsky'?10.4:8.55,.65,name,'#e1e1d8','#302f2b')
     }
     // Продольные прогоны, парные полосы света и тёмные пазы под потолком.
-    b.box(side*2.12,top-.36,0,.91,.36,l*2,0xd1cbbf)
-    for(const u of [1.32,3.38]){
+    b.box(side*(style?.beam??2.12),top-.36,0,.91,.36,l*2,0xd1cbbf)
+    for(const u of style?.lamps??[1.32,3.38]){
       flat(b,side*u-.225,side*u+.225,top-.38,-l,l,0x666762)
       for(let z=-76;z<=76;z+=4)flat(b,side*u-.145,side*u+.145,top-.399,z-1.87,z+1.87,light,LIT)
     }
@@ -249,7 +286,8 @@ function room(b:Batch,signs:Signs,r:MetroRoom){
     const lights=Math.ceil(Math.abs(d.z-a.z)/3.3)
     for(let i=0;i<lights;i++){
       const k=(i+.5)/lights
-      b.beam(at(k,-1.25,h-.08),at(k,1.25,h-.08),.13,light,LIT)
+      const half=Math.min(1.25,w-.16)
+      b.beam(at(k,-half,h-.08),at(k,half,h-.08),.13,light,LIT)
     }
     if(a.y>d.y){
       const dir=Math.sign(d.z-a.z),z=d.z+dir*.46
@@ -287,6 +325,8 @@ function furniture(b:Batch,signs:Signs,s:MetroStation){
   for(const block of s.blocks){
     const {x,y,z,w,d,kind}=block
     if(kind==='column'){
+      if(s.id in northFinish)continue
+      if(s.id==='kaluzhskaya'){kaluzhskayaColumn(b,block);continue}
       const shade=1+.025*Math.sin(z*1.73+x)
       b.box(x,y,z,w,.22,d,f.base)
       b.box(x,y+.22,z,w,3.57,d,tint(f.marble,shade))
@@ -327,6 +367,7 @@ function stationModel(s:MetroStation,metro:Metro,material:T.MeshBasicMaterial,lo
   for(const w of s.walls)wall(b,signs,w,finish[s.id].band)
   for(const r of s.rooms)if(r.zone!=='platform')room(b,signs,r)
   furniture(b,signs,s)
+  southDecor(b,signs,s,metro)
   group.add(new T.Mesh(geometry(b),material),new T.Mesh(geometry(tiles,true),paint(cladding(s))))
   signs.addTo(group)
   return group
@@ -339,15 +380,16 @@ function ornaments(s:MetroStation){
   for(const o of s.blocks){
     const {x,z}=o
     if(o.kind==='column'){
+      if(s.id in northFinish||s.id==='kaluzhskaya')continue
       flat(b,x-.42,x+.42,y+.014,z+.43,z-.43,tint(f.floor,.6))
       for(const level of [.95,1.81,2.64,3.46])
-        b.box(x,y+level,z,.565,.016,.565,tint(f.marble,.64))
-      b.box(x,y+3.65,z,.59,.041,.59,tint(f.marble,.78))
+        b.box(x,y+level,z,o.w+.005,.016,o.d+.005,tint(f.marble,.64))
+      b.box(x,y+3.65,z,o.w+.03,.041,o.d+.03,tint(f.marble,.78))
     }
     if(o.kind==='bench')for(const dz of [-.92,-.6,-.3,0,.3,.6,.92])
       flat(b,x-.29,x+.29,y+.547,z+dz+.012,z+dz-.012,0x583421)
   }
-  for(let z=-76;z<=76;z+=2){
+  if(!(s.id in northFinish))for(let z=-76;z<=76;z+=2){
     flat(b,-w+.66,w-.66,y+.004,z+.012,z-.012,tint(f.floor,.73))
     if(z%4===0)b.box(0,y+4.18,z,2*w,.13,.23,0xbcb9ae)
   }
@@ -398,6 +440,8 @@ function carriage(){
     carPanel(b,x,-l,l,-.32,-.02,darkBlue)
     carPanel(b,x,-l,l,2.06,2.32,blue)
     carPanel(b,x,-l,l,2.32,2.4,steel)
+    // Салон светлее наружной панели, под окном металлическая рейка.
+    carPanel(b,side*1.345,-l,l,1.88,2.24,ivory)
     let start=-l
     for(let i=0;i<=metroDoors.length;i++){
       const end=i===metroDoors.length?l:metroDoors[i]-.65
@@ -407,18 +451,38 @@ function carriage(){
       carPanel(b,x,start,end,1.86,2.06,blue)
       for(const z of [start,end-.15])carPanel(b,x,z,z+.15,.98,1.86,blue)
       carPanel(b,x,(start+end)/2-.024,(start+end)/2+.024,.98,1.86,steel)
+      carPanel(b,side*1.342,start,end,.57,.99,0xd5ccaf)
+      carPanel(b,side*1.335,start,end,.95,.994,steel)
       const length=end-start-.26,mid=(start+end)*.5
       b.box(side*1.05,.17,mid,.52,.31,length,0x663820,0,seat)
       b.box(side*1.27,.48,mid,.1,.43,length,seat)
       start=end+1.3
     }
-    for(const z of metroDoors)carDoor(b,-1.36,z,side)
+    for(const z of metroDoors){
+      carDoor(b,-1.36,z,side)
+      flat(b,side*1.22,side*1.35,.03,z-.64,z+.64,0xdcb968)
+      const k=side*.765
+      for(const q of [-1,1]){
+        const u=z+q*.765
+        carPanel(b,k,u-.019,u+.019,.05,1.98,steel)
+        b.quad([k-.015,.05,u],[k+.015,.05,u],[k+.015,1.98,u],[k-.015,1.98,u],steel)
+      }
+    }
+    carPanel(b,side*.765,-8.92,8.92,1.94,1.98,steel)
     const end=new Elevation(b,0,side*l,side>0?0:Math.PI)
     end.panel(0,-.32,0,2.72,1.16,blue)
     end.panel(0,.84,0,2.72,1.12,0x243339)
     end.panel(0,1.96,0,2.72,.44,darkBlue)
     end.panel(0,.68,.01,2.72,.103,cream)
     end.panel(0,2.025,.016,1.26,.215,0x222522)
+    // Межвагонная дверь и табличка с линией на внутренней стороне торца.
+    end.panel(0,.026,-.018,2.69,2.27,0xd8ceb1)
+    end.panel(0,.026,-.033,.94,1.99,iron)
+    end.panel(0,.064,-.048,.86,1.92,0xb7b7aa)
+    end.panel(0,.91,-.058,.66,.85,0x303a41)
+    end.panel(.317,.69,-.07,.041,.19,steel)
+    end.panel(-.87,1.07,-.044,.57,.56,0xf2eee6)
+    end.panel(-.87,1.49,-.052,.56,.091,orange)
     for(const u of [-1,1]){
       end.panel(.42*u,.84,.018,.068,1.12,steel)
       end.disk(.91*u,.45,.026,.113,side>0?light:0xd64735,.113,8)
@@ -430,10 +494,9 @@ function carriage(){
 function carriageTrim(){
   const b=new Batch()
   for(const side of sides){
-    b.beam([side*.76,1.96,-8.92],[side*.76,1.96,8.92],.035,steel)
+    flat(b,side*.743,side*.787,1.96,-8.92,8.92,steel)
     for(const z of metroDoors)for(const edge of sides){
       const end=z+edge*.77
-      b.box(side*.76,.03,end,.039,1.93,.039,steel)
       b.box(side*.98,1.96,end,.5,.039,.039,steel)
     }
     for(const z of [-4.4,0,4.4]){
@@ -558,7 +621,7 @@ export class MetroView{
   update(x:number,z:number,lowDetail=false,ride?:MetroRide,elapsed=0){
     const range=lowDetail?105:164
     this.fog.near=range*.42;this.fog.far=range
-    const station=this.metro.stations.find(s=>(x-s.x)**2+(z-s.z)**2<(range+146)**2)
+    const station=this.metro.stations.find(s=>(x-s.x)**2+(z-s.z)**2<(range+(s.id==='kaluzhskaya'?225:160))**2)
     if(this.place?.s!==station){
       if(this.place)this.release(this.place.root)
       this.place=undefined
