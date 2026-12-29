@@ -173,12 +173,20 @@ test('На подходе к мостику можно идти в 30 см от 
 
 test('Атлас не предлагает пересадок, нужный борт открывается у каждого из двух островов',()=>{
   const b=new Batch(),tiles=new Batch(),labels=new Set<string>()
+  let atStreet=false
   const signs={put(_x:number,_y:number,_z:number,_turn:number,_w:number,_h:number,text:string,bg?:string,ink?:string){
+    if(text==='К ПОЕЗДАМ  →'&&_turn===-Math.PI/2){
+      const e=tr.entrances[0],start=local(e.inside)
+      assert.ok(_x-start.x>3&&_x-start.x<4&&Math.abs(_z-start.z)<.01)
+      assert.ok(_y<e.inside.y+1.58&&_y>e.inside.y+.38)
+      atStreet=true
+    }
     labels.add([text,bg,ink].join('|'))
   }}
   assert.ok(tretyakovPlatform(b,tiles,signs,tr,metro,()=>{}))
   for(const r of tr.rooms)tretyakovRoom(b,r)
   assert.ok(tiles.size>0&&b.pos.every(Number.isFinite)&&tiles.pos.every(Number.isFinite))
+  assert.ok(atStreet)
   assert.ok(labels.size<=12&&[...labels].some(l=>l.startsWith('ОКТЯБРЬСКАЯ|')))
   assert.ok(![...labels].some(l=>/ПЕРЕСАД|КАЛИНИНСК|МАРКСИСТ|НОВОКУЗНЕЦ|КИТАЙ-ГОРОД/.test(l)))
   const view=new MetroView(metro)

@@ -284,6 +284,12 @@ export function tretyakovPlatform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation
   sign(b,signs,35.4,level,139.2,5.42,'ВЫХОД В ГОРОД',0)
   sign(b,signs,35.4,level,138.8,5.42,'К ПОЕЗДАМ  →',Math.PI)
   sign(b,signs,1.7,level,142,5.38,'К ПОЕЗДАМ  →',Math.PI/2)
+  // С первой ступени поворот за стеной не виден. Подвес между
+  // светильниками указывает на правый поворот внизу лестницы.
+  for(const r of s.rooms)if(transverse(r)&&r.profile[0].z!==bridgeZ){
+    const [,a,d]=r.profile
+    sign(b,signs,mix(a.x,d.x,.36),mix(a.y,d.y,.36)-.12,a.z,4.1,'К ПОЕЗДАМ  →',-Math.PI/2)
+  }
   const door=s.walls.find(w=>w.glass)!
   signs.put(door.a.x+.03,door.a.y+2.46,(door.a.z+door.b.z)/2,Math.PI/2,5.91,.54,
     'Б. ОРДЫНКА  ·  КЛИМЕНТОВСКИЙ ПЕР.')

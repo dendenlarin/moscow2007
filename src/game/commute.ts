@@ -76,7 +76,8 @@ export class Commute {
       const deep=(station?.depth??0)>40
       if(deep&&this.floor.zone==='stairs')return 'Эскалатор  ·  Середина для прохода пешком'
       if(deep&&this.floor.zone==='platform')return 'К открытым дверям  ·  Выход через эскалатор'
-      if(this.floor.zone==='platform')return 'К открытым дверям  ·  Выходы в торцах'
+      if(this.floor.zone==='platform')return station?.id==='novoyasenevskaya'?
+        'К открытым дверям  ·  Выход со стороны Ясенева':'К открытым дверям  ·  Выходы в торцах'
       if(this.floor.zone==='passage')return 'К поездам через турникеты'
       if(this.floor.zone==='lobby')return 'Вниз к поездам  ·  Наверх в город'
       return 'Лестница  ·  Shift для бега'

@@ -1,18 +1,20 @@
 import * as T from 'three'
 import {mix} from '../math.ts'
 import {metroDoorPair,tretyakovRoom} from './metro-tretyakov.ts'
+import {bitzaFinish,bitzaPlatform} from './metro-bitza.ts'
+import {yasenevoFinish,yasenevoDecor} from './metro-yasenevo.ts'
 import {belyaevoFinish,belyaevoDecor,konkovoPlatform} from './metro-belyaevo.ts'
 import {metroCars,metroDoors,metroExtent,trackOffset,type Metro,type MetroRide,type MetroRoom,
   type MetroSection,type MetroStation,type MetroTrain,type MetroWall} from '../world/metro.ts'
 import {Batch,LIT,PLAIN,tint,type P3,type Paint} from './batch.ts'
 import {northFinish,northPlatform} from './metro-north.ts'
-import {southFinish,southStyle,kaluzhskayaColumn,southDecor} from './metro-south.ts'
+import {southFinish,kaluzhskayaColumn,southDecor} from './metro-south.ts'
 import {Elevation} from './architecture.ts'
 
 const sides=[-1,1] as const
 const steel=0x9ca5a6,iron=0x364043,ivory=0xe7e2ce,light=0xfffce4,orange=0xe58126
 const finish={
-  ...northFinish,...southFinish,...belyaevoFinish,
+  ...northFinish,...southFinish,...belyaevoFinish,...yasenevoFinish,...bitzaFinish,
   akademicheskaya:{marble:0xe6e1d6,floor:0x929597,inlay:0x646c74,wall:0xe8edeb,band:0x72a0be,base:0x242728},
   profsoyuznaya:{marble:0xa6a7a5,floor:0x999997,inlay:0x9d5140,wall:0xf2eee3,band:0xbab5a8,base:0x464745},
   leninsky:{marble:0xe5d6aa,floor:0x96897e,inlay:0x685346,wall:0xe8e6db,band:0xb5a98b,base:0x504840}
@@ -43,13 +45,14 @@ function flat(b:Batch,l:number,r:number,y:number,a:number,d:number,c:Paint,tile=
 // Белая плитка, диагональная раскладка и стыки гладких панелей.
 // Одна повторяемая текстура вместо тысяч мелких квадратов на путевых стенах.
 function cladding(s:MetroStation){
-  const style=s.id==='belyaevo'?finish.belyaevo:southStyle(s)
+  const palette=finish[s.id],style='tile' in palette?palette:undefined
+  const shade=s.id==='teplystan'||s.id==='yasenevo'?yasenevoFinish[s.id].shade:undefined
   const n=128,bytes=new Uint8Array(n*n*4)
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
     const k=(i+j*n)*4
     const joint=style?i%style.tile===0||j%style.tile===0:s.id==='profsoyuznaya'?(i+j)%64<2||(i-j+128)%64<2:
       s.id==='leninsky'?i%64<2||j%32<2:i<1||j<1
-    const value=(joint?165:250)-((i*37+j*97+i*j)%7)
+    const value=(shade?shade(i,j):joint?165:250)-((i*37+j*97+i*j)%7)
     bytes[k]=bytes[k+1]=bytes[k+2]=value;bytes[k+3]=255
   }
   const texture=new T.DataTexture(bytes,n,n)
@@ -174,9 +177,10 @@ function tracks(b:Batch,a:MetroSection,d:MetroSection,covered:boolean){
 }
 
 function platform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,metro:Metro){
+  if(bitzaPlatform(b,tiles,signs,s,tracks))return
   if(konkovoPlatform(b,tiles,signs,s,metro,tracks))return
   if(northPlatform(b,tiles,signs,s,metro,tracks))return
-  const style=s.id==='belyaevo'?finish.belyaevo:southStyle(s)
+  const palette=finish[s.id],style='tile' in palette?palette:undefined
   const {y,halfLength:l,halfWidth:w}=s,f=finish[s.id],offset=trackOffset(s)
   const wall=offset+2.55,top=y+s.rooms[0].height
   const section=(z:number):MetroSection=>({x:0,y,z,offset,tx:0,tz:1,distance:z})
@@ -328,7 +332,7 @@ function furniture(b:Batch,signs:Signs,s:MetroStation){
   for(const block of s.blocks){
     const {x,y,z,w,d,kind}=block
     if(kind==='column'){
-      if(s.id in northFinish)continue
+      if(s.id in northFinish||s.id in yasenevoFinish)continue
       if(s.id==='kaluzhskaya'){kaluzhskayaColumn(b,block);continue}
       const shade=1+.025*Math.sin(z*1.73+x)
       b.box(x,y,z,w,.22,d,f.base)
@@ -372,6 +376,7 @@ function stationModel(s:MetroStation,metro:Metro,material:T.MeshBasicMaterial,lo
   furniture(b,signs,s)
   southDecor(b,signs,s,metro)
   belyaevoDecor(b,signs,s)
+  yasenevoDecor(b,tiles,signs,s)
   group.add(new T.Mesh(geometry(b),material),new T.Mesh(geometry(tiles,true),paint(cladding(s))))
   signs.addTo(group)
   return group
@@ -384,7 +389,7 @@ function ornaments(s:MetroStation){
   for(const o of s.blocks){
     const {x,z}=o
     if(o.kind==='column'){
-      if(s.id in northFinish||s.id==='kaluzhskaya')continue
+      if(s.id in northFinish||s.id in yasenevoFinish||s.id==='kaluzhskaya')continue
       flat(b,x-.42,x+.42,y+.014,z+.43,z-.43,tint(f.floor,.6))
       for(const level of [.95,1.81,2.64,3.46])
         b.box(x,y+level,z,o.w+.005,.016,o.d+.005,tint(f.marble,.64))
@@ -393,7 +398,7 @@ function ornaments(s:MetroStation){
     if(o.kind==='bench')for(const dz of [-.92,-.6,-.3,0,.3,.6,.92])
       flat(b,x-.29,x+.29,y+.547,z+dz+.012,z+dz-.012,0x583421)
   }
-  if(s.id!=='konkovo'&&!(s.id in northFinish))for(let z=-76;z<=76;z+=2){
+  if(s.id!=='konkovo'&&s.id!=='novoyasenevskaya'&&!(s.id in northFinish||s.id in yasenevoFinish))for(let z=-76;z<=76;z+=2){
     flat(b,-w+.66,w-.66,y+.004,z+.012,z-.012,tint(f.floor,.73))
     if(z%4===0)b.box(0,y+4.18,z,2*w,.13,.23,0xbcb9ae)
   }

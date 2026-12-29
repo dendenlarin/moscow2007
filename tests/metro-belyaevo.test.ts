@@ -6,7 +6,9 @@ import {createMetro,metroPoint} from '../src/world/metro.ts'
 import {registerMouths,southMouths,southPortals,southStreet} from '../src/world/metro-south.ts'
 import {TransitRide} from '../src/game/transit.ts'
 import {Batch} from '../src/render/batch.ts'
-import {clearOfRoads,type Prop} from '../src/render/streets.ts'
+import {clearOfRoads,type Decor,type Prop} from '../src/render/streets.ts'
+import {PATH} from '../src/world/tiles.ts'
+import {terrain} from '../src/render/land.ts'
 import {drape,type Point} from '../src/render/surface.ts'
 import {southMouth} from '../src/render/metro-south.ts'
 import {belyaevoDecor,konkovoPlatform} from '../src/render/metro-belyaevo.ts'
@@ -76,6 +78,26 @@ test('Беляево и Коньково. 11 узлов карты, 18 откр�
   }
   assert.equal(props.length,18)
   assert.equal(stairs.level,0)
+})
+
+test('Коньково. Круглые стыки дорожек обрезаются по обоим краям лестницы 11969',async()=>{
+  const world=city(),{top,bottom,e,half}=registerMouths(model,metro.stations).get(11969)!
+  await world.load(top,180)
+  const paths=world.at(top.x,top.z).filter(f=>f.kind===PATH&&f.style===4&&[44165,44163,30543,7208].includes(f.seed))
+  assert.equal(paths.length,4)
+  const d:Decor={walks:[],props:[],cars:[],plants:[],obstacles:[]}
+  const axis=dir(e.inside.heading),run=distance(top,bottom)
+  for(const f of paths){
+    const b=new Batch()
+    b.level=null
+    terrain(b,d,roads,world,f)
+    assert.ok(b.index.length>0)
+    for(const i of b.index){
+      const x=b.pos[3*i]-top.x,z=b.pos[3*i+2]-top.z
+      const s=x*axis.x+z*axis.z,w=z*axis.x-x*axis.z
+      assert.ok(s<=.151||s>=run-.001||Math.abs(w)>=half+.119,String(f.seed))
+    }
+  }
 })
 
 test('Подземные уровни, переход за Островитянова и обратный путь по каждому маршу',()=>{
