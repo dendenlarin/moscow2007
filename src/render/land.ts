@@ -1,3 +1,4 @@
+import {pavilionAt} from '../world/metro-pavilions.ts'
 import {gameCourt} from './game-courts.ts'
 import {miniField} from './minifield.ts'
 import {fitness} from './fitness.ts'
@@ -155,6 +156,7 @@ export function terrain(b: Batch, decor: Decor, g: Roads, city: CityData, f: Fea
       }
       const entry=streetEntrance(f.x,f.z,f.seed)
       if(entry){
+        if(pavilionAt(city,entry))return
         const {x,z,heading:h}=entry.outside
         for(const side of [1,-1]){
           const u=x+side*1.86*Math.cos(h)-1.48*Math.sin(h),v=z+side*1.86*Math.sin(h)+1.48*Math.cos(h)

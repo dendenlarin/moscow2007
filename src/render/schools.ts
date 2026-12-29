@@ -1,3 +1,4 @@
+import {nurseryExit,schoolLaneSpan} from './school-lane.ts'
 import porches from '../world/academic-porches.json'
 import {along,area,clamp,gridKey,inside} from '../math.ts'
 import {ground} from '../world/relief.ts'
@@ -146,7 +147,8 @@ function entrances(b:Batch,f:Feature,plates:Address[],accent:number,label:string
     for(let j=0;j<xs.length;j++){
       const x=xs[j]
       const a=wall.at(x,0)
-      const w=porchWidth(a,Math.min(width-2*Math.abs(x),x-(xs[j-1]??-Infinity),(xs[j+1]??Infinity)-x))
+      const span=schoolLaneSpan(f,i/2)??width-2*Math.abs(x)
+      const w=porchWidth(a,Math.min(span,x-(xs[j-1]??-Infinity),(xs[j+1]??Infinity)-x))
       if(w<1.1)continue
       const r=w/2
       const corners=[soil(a,-r,0),soil(a,r,0),soil(a,-r,2.1),soil(a,r,2.1)]
@@ -215,6 +217,8 @@ export function school(b:Batch,f:Feature,kinder:boolean,plates?:Address[],label?
   const shade=tint(wall,.72)
   const accent=kinder?0x398b95:modern?0xb95737:brick?0x975544:0x507987
   const doors=plates?entrances(b,f,plates,accent,label??(kinder?'ДЕТСКИЙ САД':'ШКОЛА'),world):[]
+  const exit=plates&&nurseryExit(b,f)
+  if(exit)doors.push(exit)
   const pitch=info?.levels?f.height/info.levels:0
   const step=pitch>=2.6&&pitch<=5?pitch:kinder?3.3:3.65
   const module=modern?6.4:kinder?5.1:brick?5.25:6.25

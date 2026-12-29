@@ -17,8 +17,10 @@ const server=spawn(process.execPath,['dist-server/start.js'],{
     MSK_ORIGIN:origin,MSK_MAX_ROOMS:String(rooms),MSK_MAX_CLIENTS:'64'}
 })
 const exit=once(server,'exit')
-const pose={x:-3049.6,z:7132,h:.536,y:.08,vx:0,vz:0,k:'sedan',c:0x8e2224,f:0}
-let frames=0,traffic=0,paired=0
+// У «Академической» в радиусе одного снимка сразу обе наземные линии.
+const pose={x:-2924.3,z:6887.4,h:.536,y:.08,vx:0,vz:0,k:'sedan',c:0x8e2224,f:0}
+let frames=0,traffic=0,paired=0,bytes=0
+const riders=new Set()
 async function connect(code=''){
   const socket=new WebSocket('ws://127.0.0.1:19007/play',{origin})
   clients.push(socket)
@@ -28,6 +30,8 @@ async function connect(code=''){
     const f=JSON.parse(String(data))
     if(f.type==='frame'){
       frames++
+      bytes+=data.byteLength
+      if(f.buses?.length>=2&&f.buses.every(row=>row.length===4))riders.add(socket)
       if(f.cars?.length)traffic++
       if(f.poses.length===2)paired++
     }
@@ -63,9 +67,13 @@ try {
   const tick=JSON.stringify({type:'move',pose})
   timer=setInterval(()=>{for(const socket of clients)if(socket.readyState===1)socket.send(tick)},55)
   const start=performance.now()
-  frames=traffic=paired=0
+  frames=traffic=paired=bytes=0
+  riders.clear()
   await delay(4300)
-  const hz=1000*frames/clients.length/(performance.now()-start)
+  const seconds=(performance.now()-start)/1000
+  const hz=frames/clients.length/seconds
+  console.log('Общий транспорт у',riders.size,'игроков, средний поток', (bytes/clients.length/seconds/1024).toFixed(1),'КиБ/с на игрока')
+  assert.equal(riders.size,clients.length,'Не до всех игроков дошли рейсы 196 и 329м')
   console.log(rooms,'комнат,',clients.length,'игрока,',hz.toFixed(1),'снимков/с на игрока, с трафиком',traffic)
   assert.ok(paired>clients.length*10&&traffic>=clients.length*5&&hz>9,'Сервер не успевает обмениваться состоянием')
   if(process.platform==='linux'){
