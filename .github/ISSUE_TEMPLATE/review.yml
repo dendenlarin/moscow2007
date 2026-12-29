@@ -1,0 +1,26 @@
+name: Второй взгляд на PR
+description: Попросить независимую проверку перед слиянием
+title: "[Проверка] "
+labels: ["карта","проверка","проверка PR"]
+body:
+  - type: input
+    id: pr
+    attributes:
+      label: Какой PR и какое место
+      description: "Ссылка на PR, исходная задача и коммит, если нужно проверить конкретный вариант."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Откуда начать и что повторить
+      description: "Ссылка на старт, направление поездки и два-три действия."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: По чему сверять
+      description: "Опиши ожидаемый результат и что находится за границами правки. Проверяющий укажет в PR точный SHA, результат и ограничения."
+    validations:
+      required: true

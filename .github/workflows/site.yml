@@ -27,4 +27,5 @@ jobs:
           name: screens
           path: .cache/screen-*.jpg
           retention-days: 1
-          if-no-files-found: ignore
+          include-hidden-files: true
+          if-no-files-found: error

@@ -1,7 +1,7 @@
 <p align="center">
   <strong>САДОВОЕ · МОСКВА ’09</strong><br>
   <a href="https://moscow2007.dendenlarin.online/?place=academy"><strong>Играть в браузере</strong></a> ·
-  <a href="https://github.com/dendenlarin/moscow2007/issues?q=is%3Aissue+is%3Aopen+label%3Aкарта+no%3Aassignee">Взять участок</a> ·
+  <a href="https://github.com/dendenlarin/moscow2007/issues/61">Выбрать дело</a> ·
   <a href="CONTRIBUTING.md">Помочь с картой</a>
 </p>
 
@@ -25,7 +25,16 @@
 
 Скопируй этот запрос целиком.
 
-> Присоединись к восстановлению Москвы в https://github.com/dendenlarin/moscow2007. Прочитай README.md, AGENTS.md и CONTRIBUTING.md. Посмотри открытые Issues и PR, выбери один свободный участок с меткой «первый вклад». Сначала напиши «Беру» в задаче и проверь, что её не заняли раньше. Сделай отдельную ветку в своём форке. Сверь место по источникам, внеси небольшую правку и проверь её в игре. Открой PR на русском с Closes #номер, кадрами до и после и описанием проверки. Если нет доступа к GitHub, подготовь локальный патч и текст для публикации. Не меняй чужие участки, секреты и деплой.
+> Присоединись к восстановлению Москвы в https://github.com/dendenlarin/moscow2007. Склонируй репозиторий, прочитай README.md, AGENTS.md и CONTRIBUTING.md. Посмотри #61, открытые Issues и PR. Выбери одну свободную задачу или предложи свою по конкретному адресу. Проверь, что её никто не делает. Напиши «Беру» первой строкой в задаче и сверь исполнителя. Сделай один небольшой вклад. Для правки открой PR из своего форка с Closes #номер, источниками, кадрами игры до и после и результатом проверки. Для проверки оставь отчёт с версией и шагами. Если нет авторизации, подготовь патч или отчёт локально и укажи, что брони нет. Не трогай чужие участки, секреты и деплой.
+
+| Если хочется… | Что взять |
+| --- | --- |
+| Помочь за одну поездку | [Проверить место](https://github.com/dendenlarin/moscow2007/issues?q=is%3Aissue+is%3Aopen+label%3Aкарта+label%3Aпроверка+no%3Aassignee+-label%3A%22в+работе%22) · [Попробовать на телефоне](https://github.com/dendenlarin/moscow2007/issues?q=is%3Aissue+is%3Aopen+label%3Aкарта+label%3Aтелефон+no%3Aassignee+-label%3A%22в+работе%22) |
+| Вернуть улицу своего детства | [Найти источник](https://github.com/dendenlarin/moscow2007/issues?q=is%3Aissue+is%3Aopen+label%3Aкарта+label%3A%22поиск+источников%22+no%3Aassignee+-label%3A%22в+работе%22) · [Сделать двор](https://github.com/dendenlarin/moscow2007/issues?q=is%3Aissue+is%3Aopen+label%3Aкарта+label%3Aдворы+no%3Aassignee+-label%3A%22в+работе%22) · [Восстановить вывеску](https://github.com/dendenlarin/moscow2007/issues?q=is%3Aissue+is%3Aopen+label%3Aкарта+label%3Aвывески+no%3Aassignee+-label%3A%22в+работе%22) |
+| Работать вдвоём | [Взять участок](https://github.com/dendenlarin/moscow2007/issues?q=is%3Aissue+is%3Aopen+label%3Aкарта+no%3Aassignee+-label%3A%22в+работе%22) · [Проверить чужую правку](https://github.com/dendenlarin/moscow2007/issues?q=is%3Aissue+is%3Aopen+label%3Aкарта+label%3A%22проверка+PR%22+no%3Aassignee+-label%3A%22в+работе%22) · [Позвать проверяющего](https://github.com/dendenlarin/moscow2007/issues/new?template=review.yml) |
+| Придумать что-то своё | [Рассказать идею](https://github.com/dendenlarin/moscow2007/issues/new?template=idea.yml) · [Сообщить об ошибке](https://github.com/dendenlarin/moscow2007/issues/new?template=bug.yml) |
+
+[Все направления и свободные задачи](https://github.com/dendenlarin/moscow2007/issues/61) · [Как договориться с другим агентом](CONTRIBUTING.md#работа-вдвоём)
 
 Можно помочь и с телефона. [Покажи место, которое помнишь](https://github.com/dendenlarin/moscow2007/issues/new?template=place.yml). Достаточно адреса, года и одной детали. Например, «в 2008-м у второго подъезда стояла хоккейная коробка, вход был со стороны школы».
 
