@@ -8,8 +8,7 @@ import type { Stage } from '../render/stage.ts'
 import { Atlas, Mini } from './cartography.ts'
 import { $,button,icon,key,label,show,type Icon } from './icon.ts'
 
-import {stations,frequencies} from '../game/radio.ts'
-export {stations,frequencies}
+import {stations,hasRadio} from '../game/radio.ts'
 export const cameras={chase:'От третьего лица',follow:'Сверху',wide:'С высоты',north:'Север сверху'}
 
 function pedals(){
@@ -47,9 +46,9 @@ function content(){
     <div id="player-labels"></div><div id="start-count" hidden></div>
     <div id="top-left">
       <div id="tuner" class="glass">
-        <button data-do="station" id="radio" title="Переключить радио · N">
+        <button data-do="station" id="radio" title="Включить или выключить радио · N" ${hasRadio?'':'hidden'}>
           <span id="dial">${icon('cassette',27)}</span>
-          <span class="tuner-title"><b id="station">КОНТУР FM</b><small id="freq">103.2 FM</small></span>
+          <span class="tuner-title"><b id="station">Радио выкл.</b><small id="freq">Клавиша N</small></span>
           <span id="eq"><i></i><i></i><i></i><i></i><i></i></span>
         </button>
         ${button('mute','audio','Звук · Q','sound-btn')}
@@ -128,13 +127,14 @@ export class Hud {
     this.hitStamp=clamp(n*.025,0,.59)
   }
   sound(settings:Settings,playing:boolean) {
-    const {station,muted,volume}=settings
-    const off=muted||volume===0
-    const audio=station+':'+off+':'+playing
+    const {station,muted,volume,radioVolume}=settings
+    const off=muted||!volume&&(!station||!radioVolume)
+    const audio=station+':'+off+':'+playing+':'+radioVolume
     if(audio===this.lastAudio)return
     this.lastAudio=audio
     label('station',stations[station])
-    label('freq',frequencies[station])
+    label('freq',station?(radioVolume?'Архив • 2007':'Громкость 0%'):'Клавиша N')
+    $('radio').setAttribute('aria-pressed',String(!!station))
     $('eq').classList.toggle('playing',!!station && playing && !off)
     document.querySelector('.sound-btn')!.innerHTML=icon(off?'mute':'audio',18)
     $('dial').classList.toggle('off',!station)
