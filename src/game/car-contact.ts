@@ -101,7 +101,12 @@ export function collideCar(a:Motion,car:Vehicle|Driver){
 function coast(m:Motion,dt:number,parked:boolean){
   m.lastImpact=0
   const speed=Math.hypot(m.vx,m.vz)
-  const next=Math.max(0,speed*Math.exp(-(parked ? 1.35 : .9)*dt)-(parked?3.2:2.4)*dt)
+  // При поперечном скольжении заблокированные колёса не останавливают
+  // кузов так резко, как при движении вдоль шин с затянутым ручником.
+  const side=Math.min(1,Math.abs(m.slip)/Math.max(speed,2))
+  const drag=(parked?1.35:.9)*(1-.48*side)
+  const brake=(parked?3.2:2.4)*(1-.34*side)
+  const next=Math.max(0,speed*Math.exp(-drag*dt)-brake*dt)
   const scale=speed>0?next/speed:0
   m.x+=m.vx*dt*(1+scale)*.5;m.z+=m.vz*dt*(1+scale)*.5
   m.vx*=scale;m.vz*=scale
@@ -131,7 +136,7 @@ export function stepDriverContact(car:Driver,dt:number,g:Roads){
   const along=(car.x-g.x[car.from])*Math.sin(h)-(car.z-g.z[car.from])*Math.cos(h)
   car.done=clamp(along,0,g.len[car.edge])
   m.y=car.y=g.levelAt(car.edge,car.x,car.z)+.089
-  if(stopped||car.stop<=0&&car.speed>.9*Math.hypot(m.vx,m.vz)&&Math.abs(m.yaw)<.3)sliding.delete(car)
+  if(stopped||car.stop<=0&&car.speed>0&&Math.abs(m.slip)<.32&&Math.abs(m.yaw)<.3)sliding.delete(car)
   return true
 }
 

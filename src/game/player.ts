@@ -300,13 +300,6 @@ export class Player {
       this.events.hit(m.lastImpact)
       this.damage=clamp(this.damage+Math.min(32,(m.lastImpact-2)*1.12),0,100)
       if(carImpact>8)this.wanted=clamp(this.wanted+14,0,55)
-      if(this.damage>=100){
-        const bill=Math.min(this.cash,350)
-        this.cash-=bill
-        this.reset()
-        this.damage=0
-        this.events.message('Эвакуатор  −'+bill+' ₽')
-      }
     }
   }
 

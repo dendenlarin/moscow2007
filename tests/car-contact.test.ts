@@ -263,3 +263,46 @@ test('Под мостом остаются препятствия нижней �
   hero.leaveSeat()
   assert.ok(hero.walking&&hero.vehicle===own&&!hero.emptyCars.length)
 })
+
+test('Предельное повреждение не разворачивает, не переносит машину и не списывает деньги',()=>{
+  const {hero}=road(),m=hero.motion
+  const street={parked:[],obstacles:[{x:8,z:0,w:.12,d:10,heading:0}]}
+  const notices:string[]=[]
+  hero.events.message=text=>notices.push(text)
+  hero.damage=97
+  const cash=hero.cash
+  for(let n=0;n<3;n++){
+    m.snap({x:5.54,z:0,heading:Math.PI/2})
+    m.vx=18
+    hero.impactTime=0
+    hero.update(dt,idle,0,0,street,[])
+    close(hero.damage,100)
+    close(m.heading,Math.PI/2)
+    assert.ok(m.x>5.4&&m.vx< -2)
+    close(hero.cash,cash)
+  }
+  assert.deepEqual(notices,[])
+})
+
+test('Удар в середину двери сдвигает вторую машину вбок, в том числе на ходу',()=>{
+  for(const speed of [0,7])for(const hz of [20,60,120]){
+    const {hero,g}=road()
+    const m=hero.motion,traffic=new Traffic(g)
+    traffic.density=0
+    const car=driver(speed)
+    car.x=0;car.z=0;car.done=25
+    const standing=parked(0,0)
+    const target=speed?car:standing
+    const street={parked:speed?[]:[standing],obstacles:[]}
+    if(speed)traffic.cars.push(car)
+    m.snap({x:-3.265,z:0,heading:Math.PI/2})
+    m.vx=11
+    for(let i=0;i<hz;i++){
+      traffic.update(m,1/hz,i/hz,0)
+      for(let j=0;j<120/hz;j++)hero.update(dt,idle,0,0,street,traffic.cars)
+      if(i+1===hz/10)assert.ok(target.x>.2)
+      if(i+1===hz/2)assert.ok(target.x>2,'Сдвиг за полсекунды '+target.x)
+    }
+    assert.ok(target.x>3.1,'Сдвиг за секунду '+target.x)
+  }
+})
