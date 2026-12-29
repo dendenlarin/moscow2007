@@ -144,6 +144,7 @@ async function start(){
       stage.carKind=hero.riding?trip.ride.kind==='van'?'van':'bus':hero.vehicle.kind
       // Ракурс с правой стороны: из точки строго за первым вагоном виден только второй.
       const focus=hero.riding?{x:p.x,z:p.z,y:p.y,heading:p.heading-.72,speed:p.speed}:p
+      stage.chase.traffic=hero.riding?undefined:traffic
       stage.frame(focus,dt,hero.walking&&!hero.riding,snap,rear)
       actors.update(hero,traffic,dt,net)
       fleet.update(p,net.active?net.time*.001:stage.clock)

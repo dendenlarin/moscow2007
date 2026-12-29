@@ -18,11 +18,12 @@ try{
   await page.setContent('<style>body{margin:0}canvas{display:block}</style>')
   await page.addScriptTag({content:code})
   const audit=await page.evaluate(()=>{
-    const {T,makeCar,CAR_SIZE,CarEffects}=window.models
+    const {T,makeCar,CAR_SIZE,CarEffects,ChaseCamera}=window.models
     const canvas=document.body.appendChild(document.createElement('canvas'))
     const w=360,h=192,names=Object.keys(CAR_SIZE)
     const rows=Math.ceil((names.length+1)/3)
-    canvas.width=w*3;canvas.height=rows*h
+    const bottom=rows*h
+    canvas.width=w*3;canvas.height=bottom+300
     const ctx=canvas.getContext('2d')
     const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
     renderer.setSize(w,h)
@@ -36,8 +37,9 @@ try{
     const gl=renderer.getContext()
     const draw=()=>{
       renderer.render(scene,eye)
-      const pixels=new Uint8Array(w*h*4)
-      gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+      const {width,height}=renderer.domElement
+      const pixels=new Uint8Array(width*height*4)
+      gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
       return pixels
     }
     const change=(x,y)=>x.reduce((s,v,i)=>s+(Math.abs(y[i]-v)>20?1:0),0)
@@ -83,13 +85,46 @@ try{
       batch.dispose()
       rowsOut.push({key,shifted,after,damaged,solid,half,calls,error:gl.getError()})
     }
+    // Ситуация из сетевой поездки. Сравниваем кадр с машиной и без неё,
+    // чтобы крыша автобуса не могла занять весь экран незаметно для теста.
+    const chase=new ChaseCamera({at:()=>[]},renderer.domElement)
+    const target={x:0,z:0,y:.09,speed:0,heading:0}
+    const car=makeCar('sedan',0xc53422,true),bus=makeCar('bus',0xe8eced,true)
+    scene.add(car,bus)
+    car.position.y=bus.position.y=target.y
+    const view=(slot,label,x,z,adjust,side=false)=>{
+      const width=slot===4?528:138
+      renderer.setSize(width,300)
+      eye.aspect=width/300
+      eye.updateProjectionMatrix()
+      bus.position.set(x,target.y,z)
+      bus.rotation.y=side?-Math.PI/2:0
+      const body={x,z,y:target.y,kind:'bus',active:true,heading:-bus.rotation.y}
+      chase.traffic=adjust?{cars:[body],trams:{cars:[]},buses:{cars:[]}}:undefined
+      chase.update(eye,target,.05,1,'sedan',false,false,true,0,0)
+      car.visible=false
+      const base=draw()
+      car.visible=true
+      const pixels=change(base,draw())
+      ctx.drawImage(renderer.domElement,138*slot,bottom)
+      ctx.fillStyle='#ffdc78'
+      ctx.fillText(label,138*slot+7,bottom+18)
+      return pixels
+    }
+    const views=[view(0,'Соседняя полоса',3.3,8.7,true),view(1,'Без подъёма',0,8.7,false),
+      view(2,'На телефоне',0,8.7,true),view(3,'Поперёк улицы',0,4.25,true,true),
+      view(4,'За машиной',0,8.7,true)]
     renderer.dispose()
-    return rowsOut
+    return {views,rowsOut}
   })
-  console.table(audit)
+  console.table(audit.rowsOut)
+  console.log('Видимость седана в пяти кадрах',audit.views)
   await page.locator('canvas').screenshot({path:'.cache/screen-cars.jpg',quality:92,timeout:60000})
   assert.deepEqual(errors,[])
-  for(const a of audit){
+  const [free,blocked,...clear]=audit.views
+  assert.ok(free>500&&blocked<free*.2)
+  assert.ok(clear.every(n=>n>free*.45),'Автобус закрыл машину')
+  for(const a of audit.rowsOut){
     assert.equal(a.error,0)
     assert.equal(a.calls,2) // асфальт и весь пакет машин
     assert.ok(a.half>0&&a.half<a.solid,a.key)
