@@ -1,5 +1,7 @@
 name: Участки карты
 on:
+  issues:
+    types: [closed]
   issue_comment:
     types: [created]
   workflow_run:
@@ -9,7 +11,7 @@ on:
 # Только метаданные GitHub. Не добавлять сюда checkout, npm и команды из PR.
 permissions:
   issues: write
-  pull-requests: read
+  pull-requests: write
 concurrency: place-${{ github.event.issue.number || github.event.workflow_run.head_sha }}
 
 jobs:
@@ -18,7 +20,8 @@ jobs:
       github.repository == 'dendenlarin/moscow2007' &&
       ((github.event_name == 'workflow_run' && (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'push')) ||
       (!github.event.issue.pull_request && contains(github.event.issue.labels.*.name, 'карта') &&
-      (startsWith(github.event.comment.body, 'Беру') || startsWith(github.event.comment.body, 'Освобождаю'))))
+      ((github.event.action == 'closed' && contains(github.event.issue.labels.*.name, 'в работе')) ||
+      startsWith(github.event.comment.body, 'Беру') || startsWith(github.event.comment.body, 'Освобождаю'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -30,10 +33,14 @@ jobs:
             const api = github.rest.issues
             const busy = 'в работе'
             if (issue) {
-              const action = comment.body.split(/\r?\n/)[0].trim().toLowerCase()
-              const me = comment.user.login
               const id = {owner, repo, issue_number: issue.number}
               const {data: place} = await api.get(id)
+              if (context.eventName === 'issues') {
+                if (place.state === 'closed' && place.labels.some(l => l.name === busy)) await api.removeLabel({...id, name: busy})
+                return
+              }
+              const action = comment.body.split(/\r?\n/)[0].trim().toLowerCase()
+              const me = comment.user.login
               if (place.state !== 'open' || !place.labels.some(l => l.name === 'карта')) return
               if (action === 'беру' && !place.assignees.length && !place.labels.some(l => l.name === busy)) {
                 const {data: next} = await api.addAssignees({...id, assignees: [me]})
@@ -56,21 +63,33 @@ jobs:
             const id = {owner, repo, issue_number: pr.number}
             const marker = '<!-- moscow-map -->'
             const numbers = new Set([...(pr.body || '').matchAll(/^\s*(?:Closes|Fixes|Resolves|Refs)\s+#(\d+)\b/gim)].map(m => Number(m[1])))
-            const {data: issues} = await api.listForRepo({owner, repo, state:'all', labels:'карта', sort:'updated', per_page:100})
-            const tasks = issues.filter(i => !i.pull_request)
+            const issues = await github.paginate(api.listForRepo, {owner, repo, state:'open', labels:'карта', per_page:100})
+            const {data: closed} = await api.listForRepo({owner, repo, state:'closed', labels:'карта', sort:'updated', per_page:30})
+            const tasks = [...issues, ...closed].filter(i => !i.pull_request)
             const relevant = tasks.filter(i => numbers.has(i.number))
             const other = tasks.filter(i => !numbers.has(i.number))
-            const shown = [...relevant, ...other.filter(i => i.state==='open'), ...other.filter(i => i.state==='closed')].slice(0,60)
-            const lines = shown.map(i => {
+            const taken = i => i.assignees.length || i.labels.some(l => l.name === busy)
+            const free = tasks.filter(i => i.state==='open' && !taken(i)).length
+            const base = 'https://github.com/'+owner+'/'+repo
+            const line = i => {
               const here = numbers.has(i.number)
-              const status = here ? (pr.merged_at ? 'вошло в main' : pr.state==='closed' ? 'PR закрыт' : '**в этом PR**') :
-                i.state==='closed' ? 'закрыто' : i.assignees.length ? 'занято' : 'свободно'
+              const status = here ? (pr.merged_at ? (i.state==='closed' ? 'в main' : 'в main, задача открыта') :
+                pr.state==='closed' ? 'PR закрыт' : '**в этом PR**') :
+                i.state==='closed' ? 'закрыто' : taken(i) ? 'занято' : 'свободно'
               const who = i.assignees.map(a=>a.login).join(', ')
               const title = i.title.replace(/[^\p{L}\p{N}., ·–—«»()№-]/gu,' ').slice(0,100)
-              return '- ' + status + ' · #' + i.number + ' ' + title + (who ? ' · ' + who : '')
-            })
-            const url = 'https://github.com/'+owner+'/'+repo+'/issues?q=is%3Aissue+label%3Aкарта'
-            const body = [marker,'### Карта работ', 'Состояние на момент обновления PR. [Все участки сейчас]('+url+')', '', ...lines].join('\n')
+              return '- ' + status + ' · [№' + i.number + ']('+base+'/issues/'+i.number+') ' + title + (who ? ' · ' + who : '')
+            }
+            const lines = [marker,'### Карта работ', ...relevant.map(line), '',
+              'Свободно на момент проверки — '+free+'. [Актуальные задачи]('+base+'/issues/61)',
+              '', '<details><summary>Остальные участки и последние завершённые работы</summary>', '']
+            let length = lines.join('\n').length
+            for (const task of other) {
+              const row = line(task)
+              if ((length += row.length+1)>60000) break
+              lines.push(row)
+            }
+            const body = [...lines, '', '</details>'].join('\n')
             const {data: comments} = await api.listComments({...id,per_page:100})
             const old = comments.find(c=>c.user.login==='github-actions[bot]' && c.body.startsWith(marker))
             if (!old) await api.createComment({...id, body})

@@ -1,0 +1,31 @@
+name: Своя идея
+description: Предложить новую задачу для себя или других
+title: "[Идея] "
+labels: ["карта","предложение"]
+body:
+  - type: input
+    id: topic
+    attributes:
+      label: Где или в какой момент
+      description: "Подойдёт один адрес, участок дороги, маршрут, действие игрока или инструмент для работы с картой."
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Что улучшить первым
+      description: "Что видишь сейчас, что предлагаешь изменить и чего пока не касаться."
+    validations:
+      required: true
+  - type: textarea
+    id: test
+    attributes:
+      label: Как убедиться, что стало лучше
+      description: "Два ракурса, проверяемый факт, короткая поездка или измерение."
+    validations:
+      required: true
+  - type: textarea
+    id: links
+    attributes:
+      label: Что уже найдено и кто хочет помочь
+      description: "Связанные Issues, PR, ссылки на источники и годы. Если хочешь заняться сам, после создания напиши в комментарии «Беру»."

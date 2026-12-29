@@ -1,0 +1,31 @@
+name: Ошибка в игре
+description: Сообщить о проблеме с картой, движением или игрой вдвоём
+title: "[Ошибка] "
+labels: ["карта","проверка","bug"]
+body:
+  - type: input
+    id: start
+    attributes:
+      label: Место или ссылка на игру
+      description: "Убери код комнаты, токены и личные данные из ссылок и снимков."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как повторить
+      description: "Какая машина, откуда ехать, куда повернуть, какую кнопку нажать. Происходит ли это при повторном заезде?"
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Что получилось и чего ожидал
+      description: "Приложи кадр из игры при возможности."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Устройство и версия
+      description: "Укажи браузер, качество и версию из https://moscow2007.dendenlarin.online/version.json или SHA коммита."
