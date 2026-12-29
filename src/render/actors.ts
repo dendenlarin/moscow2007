@@ -9,7 +9,8 @@ import {Trams} from './trams.ts'
 import { clamp, dist2, TAU, type Vec } from '../math.ts'
 import type { Player } from '../game/player.ts'
 import type { Vehicle } from '../game/physics.ts'
-import {signalRed,type Traffic} from '../game/traffic.ts'
+import {carVisibility,ParkedGrades} from './car-view.ts'
+import {signalRed,TRAFFIC_VIEW,type Traffic} from '../game/traffic.ts'
 import type { Stage } from './stage.ts'
 import { CarEffects } from './car-effects.ts'
 import { groundY } from './streets.ts'
@@ -54,10 +55,10 @@ class Decals {
     root.add(this.mesh)
   }
   reset() {this.mesh.count=0}
-  add(x:number,y:number,z:number,heading:number,sx:number,sz:number,c:number,brightness=1,pitch?:number,roll?:number){
+  add(x:number,y:number,z:number,heading:number,sx:number,sz:number,c:number,brightness=1,pitch?:number,roll?:number,level?:number){
     const m=this.mesh
     if(m.count>=m.instanceMatrix.count)return
-    matrix.position.set(x,y+ground(x,z),z)
+    matrix.position.set(x,y+(level??ground(x,z)),z)
     if(this.facing){
       matrix.quaternion.copy(this.facing.quaternion)
       matrix.scale.set(sx,sz,1)
@@ -89,6 +90,7 @@ export class Actors {
   private current=''
   private playerBody=makePerson(0)
   private friends:{car?:T.Group;key?:string;body?:T.Group;step:number;fx?:CarEffects}[]=[]
+  private parkedGrades=new ParkedGrades()
   private autos=new Map<string,T.InstancedMesh>()
   private residents=new Residents()
   private friendCars:ImpactCar[]=[]
@@ -117,16 +119,17 @@ export class Actors {
     this.allDecals=[this.shadows,this.glow,this.halo,this.spots,this.tracks,this.dust]
   }
 
-  private car(v:Vehicle,player:boolean,brake:boolean,police:boolean,roll=0,pitch=0,friend=-1,parked=false){
+  private car(v:Vehicle,player:boolean,brake:boolean,police:boolean,roll=0,pitch=0,friend=-1,parked=false,visibility=1){
     const key=v.kind+':'+v.color
     const {x,z,heading:h}=v
     // Между пакетами положение друга продолжаем по местному профилю.
     const ramp=player||friend>=0?crossingPose(this.stage.roads,x,z,h,v.kind):undefined
     const y=ramp?.y??v.y
     const size=CAR_SIZE[v.kind],cs=Math.cos(h),sn=Math.sin(h)
-    const worldY=y+ground(x,z)
-    pitch+=Math.atan(grade(x,z,sn,-cs,size.length*.64,this.stage.roads,y)+(ramp?.rise??0))
-    roll+=Math.atan(grade(x,z,cs,sn,size.width*.88,this.stage.roads,y)+(ramp?.bank??0))
+    const tilt=parked?this.parkedGrades.get(v,this.stage.roads):undefined
+    const level=tilt?.level??ground(x,z),worldY=y+level
+    pitch+=tilt?.pitch??Math.atan(grade(x,z,sn,-cs,size.length*.64,this.stage.roads,y)+(ramp?.rise??0))
+    roll+=tilt?.roll??Math.atan(grade(x,z,cs,sn,size.width*.88,this.stage.roads,y)+(ramp?.bank??0))
     if(player) {
       if(key!==this.current || !this.playerCar){
         if(this.playerCar)this.stage.scene.remove(this.playerCar)
@@ -167,13 +170,14 @@ export class Actors {
         matrix.rotation.set(pitch,-h,roll,'YXZ')
         matrix.scale.setScalar(1)
         matrix.updateMatrix()
+        m.setColorAt(m.count,color.setScalar(visibility))
         m.setMatrixAt(m.count++,matrix.matrix)
       }
     }
-    const w=size.width,l=size.length
-    this.shadows.add(x,y+.017,z,h,w*1.37,l*1.3,0x0a0b12,1,pitch,roll)
-    this.shadows.add(x+.28,y+.021,z-.27,h,w*1.43,l*1.28,0x15161a,1,pitch,roll)
-    if(player||friend>=0)this.shadows.add(x,y+.01,z,h,w*1.12,l*1.09,0x080810,1,pitch,roll)
+    const w=size.width*visibility,l=size.length*visibility
+    this.shadows.add(x,y+.017,z,h,w*1.37,l*1.3,0x0a0b12,1,pitch,roll,level)
+    this.shadows.add(x+.28,y+.021,z-.27,h,w*1.43,l*1.28,0x15161a,1,pitch,roll,tilt?.shadow)
+    if(player||friend>=0)this.shadows.add(x,y+.01,z,h,w*1.12,l*1.09,0x080810,1,pitch,roll,level)
     const {front,rear}=CAR_LIGHTS[v.kind]
     const n=Math.max(this.stage.night,clamp((-y-2)*.24,0,.8))
     const active=!parked&&(player||friend>=0||brake||n>.1)
@@ -182,12 +186,12 @@ export class Actors {
       const ax=x+side*front.x*cs-sn*front.z,az=z+side*front.x*sn+cs*front.z
       const d=brake?1.18:.66
       const toward=(this.stage.camera.position.x-x)*sn-(this.stage.camera.position.z-z)*cs
-      if(toward<0&&(brake||n>.09))this.halo.add(rx-sn*.09,y+rear.y,rz+cs*.09,h,d,d*.68,0xff250c,(brake?.76:.22)+n*.57)
-      if(toward>0 && n>.09)this.halo.add(ax+sn*.09,y+front.y,az-cs*.09,h,.82+n,.61+n,0xffefd7,1.3*n)
-      if(brake||n>.1) this.glow.add(rx-sn*.35,y+.036,rz+cs*.35,h,2,2.1,0xf32a0f,brake?.69:.29)
+      if(toward<0&&(brake||n>.09))this.halo.add(rx-sn*.09,y+rear.y,rz+cs*.09,h,d,d*.68,0xff250c,((brake?.76:.22)+n*.57)*visibility)
+      if(toward>0 && n>.09)this.halo.add(ax+sn*.09,y+front.y,az-cs*.09,h,.82+n,.61+n,0xffefd7,1.3*n*visibility)
+      if(brake||n>.1) this.glow.add(rx-sn*.35,y+.036,rz+cs*.35,h,2,2.1,0xf32a0f,(brake?.69:.29)*visibility)
       if(n>.01){
         const power=player?n:.56*n
-        this.spots.add(ax+sn*3.7,y+.038,az-cs*3.7,h,3.8,11.5,0xffe6b3,power)
+        this.spots.add(ax+sn*3.7,y+.038,az-cs*3.7,h,3.8,11.5,0xffe6b3,power*visibility)
       }
     }
     if(police){
@@ -195,8 +199,8 @@ export class Actors {
       for(const sign of [-1,1]) {
         if((sign===1)!==on)continue
         const hue=sign===1?0x006aff:0xff200d
-        this.halo.add(x+cs*.48*sign,y+1.77,z+sn*.48*sign,h,3.4,2.4,hue,2.1)
-        this.spots.add(x,y+.035,z,h,9,10,hue,1.08)
+        this.halo.add(x+cs*.48*sign,y+1.77,z+sn*.48*sign,h,3.4,2.4,hue,2.1*visibility)
+        this.spots.add(x,y+.035,z,h,9,10,hue,1.08*visibility)
       }
     }
   }
@@ -286,13 +290,21 @@ export class Actors {
     const lights=stage.materials.lights
     lights.car.value.set(m.x,m.z,Math.sin(m.heading),-Math.cos(m.heading))
     lights.lamps.value=hero.walking?0:Math.max(stage.night*.91,clamp((-m.y-2)*.21,0,.7))
-    for(const c of traffic.cars)if(c.active && dist2(c,m)<visible**2)this.car(c,false,c.brake,c.patrol)
-    for(const c of city.parked)if(!hero.taken.has(c.key) && dist2(c,m)<visible**2)this.car(c,false,false,false,0,0,-1,true)
-    for(const c of hero.emptyCars)if(dist2(c,m)<visible**2)this.car(c,false,false,false,0,0,-1,true)
+    const range=stage.lowDetail&&visible===98?118:TRAFFIC_VIEW
+    for(const c of traffic.cars){
+      if(!c.active)continue
+      const fade=carVisibility(dist2(c,m),range)
+      if(fade)this.car(c,false,c.brake,c.patrol,0,0,-1,false,fade)
+    }
+    for(const list of [city.parked,hero.emptyCars])for(const c of list){
+      const fade=carVisibility(dist2(c,m),visible)
+      if(fade&&!hero.taken.has(c.key))this.car(c,false,false,false,0,0,-1,true,fade)
+    }
     for(const mesh of this.autos.values()) {
       mesh.visible=mesh.count>0
       if(mesh.visible) {
         mesh.instanceMatrix.needsUpdate=true
+        if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
         mesh.computeBoundingSphere()
       }
     }
