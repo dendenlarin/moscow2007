@@ -491,7 +491,11 @@ async function start(){
     const dt=clamp(elapsed,0,.084)
     net.update(now,dt,menu.visible||loading||lost||paused||buffering)
     if(!paused&&!loading&&!lost) {
-      if(menu.visible)menu.draw(now)
+      if(menu.visible){
+        // У друзей транспорт продолжает движение, пока мы выбираем остановку.
+        if(net.connected&&hero.riding&&!hero.inMetro)trip.update(dt)
+        menu.draw(now)
+      }
       else {
         stage.measure(elapsed)
         if(s.automatic)s.minutes=(s.minutes+dt*.11)%1440
