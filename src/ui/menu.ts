@@ -81,6 +81,7 @@ export class Menu {
   private car:CarKind='sedan'
   private color=0
   map?:BigMap
+  get garageScene(){return this.showroom?.scene}
   get visible(){return this.page!==null}
   constructor(stage:Stage,hero:Player,atlas:Atlas,j:Journey,save:Save){
     this.stage=stage;this.hero=hero;this.atlas=atlas;this.j=j;this.save=save

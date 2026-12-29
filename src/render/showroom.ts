@@ -6,7 +6,7 @@ import type { Stage } from './stage.ts'
 /** Гараж делит с городом WebGL-контекст, материалы, отражения и модели. */
 export class Showroom {
   private stage:Stage
-  private scene=new T.Scene()
+  readonly scene=new T.Scene()
   private camera=new T.PerspectiveCamera(33,1,.05,95)
   private car?:T.Group
   private effects=new CarEffects()
