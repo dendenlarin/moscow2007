@@ -39,11 +39,11 @@ export function tramInterval(i:number){
   return r.end-r.departure+tramWait(platforms[(i+1)%rows.length].seed)
 }
 
-export function startTram(id:number):RunTime{
+export function startTram(id:number,boarding=false):RunTime{
   const {rows,headway,period}=tramSchedule()
   const first=platforms.findIndex(p=>p.seed===35920)
-  const offset=rows[first].arrival-6.7
-  if(id===0){
+  const offset=rows[first].arrival+(boarding?1.6:-6.7)
+  if(id===0&&!boarding){
     // Первое прибытие у Кржижановского видно с начальной точки.
     const s=wrapTrack(platforms[first].s-29)
     return {id,s,speed:Math.min(7,tramLimit(s)),next:first,dwell:0,hold:0,due:6.7+tramWait(35920)}

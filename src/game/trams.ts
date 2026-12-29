@@ -90,9 +90,14 @@ export class TramService{
     return target
   }
 
+  // Только для прямой ссылки при создании одиночной игры.
+  // Все 18 составов получают одну фазу расписания, включая вторую сцепку.
+  start(boarding=false){
+    if(!this.trains.length)for(let id=0;id<trainCount;id++)this.trains.push(startTram(id,boarding))
+  }
   simulate(heroes:Focus[],cars:Driver[],dt:number){
     this.approach.length=this.cars.length=this.visible.length=0
-    if(!this.trains.length)for(let id=0;id<trainCount;id++)this.trains.push(startTram(id))
+    if(!this.trains.length)this.start()
     this.clock+=dt
     for(const t of this.trains){
       const at=onRails(t.s)

@@ -16,7 +16,8 @@ try{
       const page=await open(url+'?transit='+kind,{viewport:{width:896,height:512}},init)
       try{
         const button=page.locator('#walking')
-        await page.waitForFunction(()=>document.querySelector('#walking').textContent.includes('Сесть  /  '))
+        console.log('У остановки',await button.textContent())
+        await page.waitForFunction(()=>document.querySelector('#walking').textContent.includes('Сесть'))
         assert.ok((await button.innerText()).includes(line))
         await snap(page,kind+'-stop')
         await page.keyboard.press('KeyE')

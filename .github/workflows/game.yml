@@ -56,6 +56,7 @@ jobs:
           name: ride
           path: .cache/screen-ride-*.jpg
           retention-days: 1
+          include-hidden-files: true
           if-no-files-found: ignore
       - name: Проехать перегон и выйти в город в Chrome
         if: github.event_name == 'pull_request' && contains(github.head_ref, '-metro')

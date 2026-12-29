@@ -434,8 +434,12 @@ async function start(){
   progress('Загружаем квартал…',72)
   if(!hero.inMetro){
     await stage.city.prepare(p)
-    if(tramStart&&!trip.street.start())hud.message('Подойди к остановке трамвая № 26',3)
+    if(tramStart){
+      if(trip.street.start())traffic.trams.start(true)
+      else hud.message('Подойди к остановке трамвая № 26',3)
+    }
     traffic.reset(p)
+    if(tramStart)trip.update(0)
   }
   progress('Выезжаем на улицу…',95)
   draw(0,true)

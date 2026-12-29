@@ -103,3 +103,22 @@ test('У каждого из двух вагонов есть место на т
     }
   }
 })
+
+test('У прямой ссылки двери уже открыты при первом кадре, обычный старт сохраняет подъезд',async()=>{
+  for(const density of [0,.52,1,1.3]){
+    const {hero,world}=fixture(),trip=new Commute(hero),traffic=new Traffic(roads)
+    hero.teleport(places.tram.target)
+    await world.load(hero.motion,160)
+    trip.street=new StreetTransit(hero,world,{parked:[],obstacles:[]},traffic)
+    traffic.density=density;traffic.transitOnly=!density
+    assert.ok(trip.street.start())
+    traffic.trams.start(true)
+    traffic.reset(hero.motion)
+    trip.update(0)
+    assert.equal(trip.ride.action,'Сесть')
+    assert.ok(trip.interact()&&hero.riding)
+    assert.ok(trip.interact()&&!hero.riding)
+    assert.ok(clearOfRoads(roads,hero.motion.x,hero.motion.z,.39))
+    if(!density)assert.equal(traffic.cars.length,0)
+  }
+})
