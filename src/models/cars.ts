@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { shapes, type CarKind } from './cars/spec.ts'
 import { Builder } from './cars/mesh.ts'
+import { bike } from './cars/bike.ts'
 import { body } from './cars/body.ts'
 import { cabin, windows, mirrors } from './cars/cabin.ts'
 import { passengerTrim } from './cars/trim.ts'
@@ -23,6 +24,8 @@ for (const kind of Object.keys(shapes) as CarKind[]) {
     rear: {x: rear[0], y: rear[1], z: b+lampDepth},
   }
 }
+
+CAR_LIGHTS.bike={front:{x:0,y:.83,z:-1.008},rear:{x:0,y:.84,z:1.018}}
 
 const traffic = new THREE.MeshLambertMaterial({vertexColors: true})
 // Цвет краски уже в вершинах. У экземпляра в красном канале храним
@@ -63,15 +66,18 @@ const finishes = [
   [0.19, 0.05], // оптика
 ].map(([roughness,metalness]) => new THREE.MeshStandardMaterial({vertexColors:true, roughness, metalness}))
 
-function template(kind: CarKind, detailed: boolean) {
+function template(kind: CarKind, detailed: boolean,riders:0|1|2) {
   const m = new Builder(kind,detailed)
-  body(m)
-  const shell = cabin(m)
-  if (m.tall) transit(m,shell)
-  else passengerTrim(m,windows(m,shell))
-  mirrors(m)
-  optics(m)
-  wheels(m)
+  if(kind==='bike')bike(m,riders)
+  else {
+    body(m)
+    const shell = cabin(m)
+    if (m.tall) transit(m,shell)
+    else passengerTrim(m,windows(m,shell))
+    mirrors(m)
+    optics(m)
+    wheels(m)
+  }
   return { tint: m.bake(), colors: new Map<number, THREE.BufferGeometry>() }
 }
 
@@ -83,11 +89,11 @@ const cache = new Map<string, ReturnType<typeof template>>()
  * Геометрии и материалы общие, их не следует изменять или удалять для одной
  * машины. Для InstancedMesh достаточно geometry и material первого потомка.
  */
-export function makeCar(kind: CarKind, color: number, detailed = false): THREE.Group {
-  const key = detailed ? kind+'-detail' : kind
+export function makeCar(kind: CarKind, color: number, detailed = false, riders:0|1|2=0): THREE.Group {
+  const key = (detailed ? kind+'-detail' : kind)+(kind==='bike'?'-'+riders:'')
   let entry = cache.get(key)
   if (!entry) {
-    entry = template(kind,detailed)
+    entry = template(kind,detailed,riders)
     cache.set(key,entry)
   }
   const rgb = color & 0xffffff

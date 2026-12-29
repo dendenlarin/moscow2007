@@ -2,6 +2,7 @@
   <strong>САДОВОЕ · МОСКВА ’09</strong><br>
   <a href="https://moscow2007.dendenlarin.online/?place=academy"><strong>Играть в браузере</strong></a> ·
   <a href="https://github.com/dendenlarin/moscow2007/issues/61">Выбрать дело</a> ·
+  <a href="https://github.com/dendenlarin/moscow2007/issues/80">Метро и транспорт</a> ·
   <a href="CONTRIBUTING.md">Помочь с картой</a>
 </p>
 

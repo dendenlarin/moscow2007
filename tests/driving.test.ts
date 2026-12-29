@@ -166,3 +166,25 @@ test('Урон принадлежит автомобилю при выходе, 
   assert.ok(save.pick(hero,'classic',0xf3ddad))
   assert.equal(hero.car.dents,0)
 })
+
+test('Мотоцикл доступен сразу, наклоняется внутрь поворота и оставляет пустое седло на стоянке',()=>{
+  const {hero}=fixture(),save=new Save()
+  const cash=hero.cash
+  assert.ok(save.pick(hero,'bike',0xab2b24))
+  assert.equal(hero.cash,cash)
+  assert.equal(hero.motion.kind,'bike')
+  const m=hero.motion
+  for(let i=0;i<120;i++)m.drive(gas,'bike',dt,false,0)
+  assert.ok(m.speed>10)
+  for(let i=0;i<60;i++)m.drive({...gas,steer:1},'bike',dt,false,0)
+  assert.ok(m.roll<-.28&&m.roll>=-.55)
+  for(let i=0;i<180;i++)m.drive(idle,'bike',dt,false,0)
+  assert.ok(Math.abs(m.roll)<.01)
+  m.stop()
+  hero.interact(street,[])
+  assert.ok(hero.walking)
+  assert.equal(hero.emptyCars[0].kind,'bike')
+  hero.interact(street,[])
+  assert.ok(!hero.walking)
+  assert.equal(hero.vehicle.kind,'bike')
+})

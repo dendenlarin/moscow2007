@@ -14,6 +14,7 @@ export function snapshot(hero:Player,idle:boolean):Pose {
     f:(hero.walking?bitFoot:0)|(m.brake?bitBrake:0)|(m.boosting?bitBoost:0)|(idle?bitAway:0)|
       (hero.car.kind==='police'&&m.boosting?bitSiren:0)}
   if(hero.car.dents&&!hero.walking)p.dents=hero.car.dents
+  if(hero.car.kind==='bike'&&!hero.walking)p.lean=rounded(m.roll)
   return p
 }
 type Sample={p:Pose;t:number}
@@ -49,7 +50,7 @@ export class Friend {
     const b=a[1]
     const from=first.p,r=this.pose
     Object.assign(r,from)
-    r.dents=from.dents
+    r.dents=from.dents;r.lean=from.lean
     if(!b){
       const seconds=clamp((t-first.t)*.001,0,.18)
       r.x+=r.vx*seconds;r.z+=r.vz*seconds
@@ -58,6 +59,7 @@ export class Friend {
     const u=clamp((t-first.t)/(b.t-first.t||1),0,1)
     r.x=mix(from.x,b.p.x,u);r.z=mix(from.z,b.p.z,u);r.y=mix(from.y,b.p.y,u)
     r.h=from.h+angleDiff(from.h,b.p.h)*u
+    if(from.k==='bike')r.lean=mix(from.lean??0,b.p.lean??0,u)
     r.vx=mix(from.vx,b.p.vx,u);r.vz=mix(from.vz,b.p.vz,u)
   }
 }

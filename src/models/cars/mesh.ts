@@ -36,6 +36,9 @@ export class Builder {
   readonly b: number
   readonly low: number
   readonly tall: boolean
+  readonly offroad: boolean
+  readonly square: boolean
+  readonly light: boolean
 
   private xyz: number[] = []
   private normals: number[] = []
@@ -54,11 +57,14 @@ export class Builder {
     this.d = detailed
     this.s = shapes[kind]
     this.tall = kind === 'bus' || kind === 'van'
+    this.offroad = kind === 'suv' || kind === 'trail'
+    this.square = kind === 'classic' || kind === 'wagon'
+    this.light = !detailed && !!this.s.interior
     this.w = this.s.body / 2
     const end = this.s.length / 2 - (this.tall ? 0.06 : 0.085)
     this.f = -end
-    this.b = kind === 'suv' ? end - 0.223 : end
-    this.low = kind === 'bus' ? 0.305 : kind === 'van' ? 0.324 : kind === 'suv' ? 0.302 : 0.191
+    this.b = this.offroad ? end - 0.223 : end
+    this.low = kind === 'bus' ? 0.305 : kind === 'van' ? 0.324 : this.offroad ? 0.302 : kind === 'delivery' ? 0.265 : 0.191
   }
 
   /** Выпуклые грани, с автоматическим обходом для симметричных половин. */

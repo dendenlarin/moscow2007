@@ -216,14 +216,14 @@ export class Menu {
     $('panel').innerHTML=`
       <div class="garage-view">
         <div class="studio" id="studio">
-          <div class="studio-title"><b>${String(kinds.indexOf(kind)+1).padStart(2,'0')}</b> / 08</div>
+          <div class="studio-title"><b>${String(kinds.indexOf(kind)+1).padStart(2,'0')}</b> / ${kinds.length}</div>
           <p>Перетягивай, чтобы осмотреть</p>
           ${button('previous','left','Предыдущая машина','spin prev')}${button('next','right','Следующая машина','spin next')}
         </div>
         <div class="details scroll">
           <p class="eyebrow">Гараж <span>${money(hero.cash)}</span></p>
           <h1>${vehicles[kind].name}</h1>
-          <div class="bars">${metric('Скорость',v/59)}${metric('Разгон',acc/8.55)}${metric('Управляемость',h/1.14)}</div>
+          <div class="bars">${metric('Скорость',v/62)}${metric('Разгон',acc/11.7)}${metric('Управляемость',h/1.26)}</div>
           <p class="color-label">Цвет кузова</p>
           <div class="colors">${swatches.map(color=>`<button data-do="paint" data-i="${color}" style="background:#${color.toString(16).padStart(6,'0')}" class="${color===this.color?'current':''}" title="Цвет #${color.toString(16)}" aria-label="Цвет #${color.toString(16)}"></button>`).join('')}</div>
           <button data-do="buy" class="primary" ${price>hero.cash?'disabled':''}>${price>hero.cash?'Нужно':priceText} ${price?money(price):icon('go',18)}</button>
@@ -232,7 +232,7 @@ export class Menu {
         </div>
       </div>`
     this.showroom!.setup($('studio'))
-    this.showroom!.choose(kind,this.color)
+    this.showroom!.choose(kind,this.color,kind===hero.car.kind?hero.car.dents:0)
     this.showroom!.draw(performance.now())
   }
   action(type:string,i:number){

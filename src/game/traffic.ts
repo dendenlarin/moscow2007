@@ -16,7 +16,8 @@ export interface Driver extends Vehicle {
   exit?:{edge:number;node:number;lane:number;turn:number}
 }
 const models:CarKind[]=['classic','hatch','sedan','classic','hatch','taxi','van','sedan','suv',
-  'sedan','classic','hatch','sedan','taxi','classic','suv','police','bus','sedan','hatch','van','sedan']
+  'sedan','classic','hatch','sedan','taxi','classic','suv','police','bus','sedan','hatch','van','sedan',
+  'wagon','compact','delivery','classic','executive','trail','wagon','compact','sedan','bike','taxi']
 const speeds=[28,22,17,14,12,10,8,7,5,8,5,4]
 const modelColor=(kind:CarKind,rnd:number)=> kind==='taxi'?0xf7b629:
   kind==='police'?0xe8eced:kind==='bus'?0xf4eee1:kind==='van'?(rnd>.46?0xedbd44:0xe9e9de):paints[Math.floor(rnd*paints.length)]

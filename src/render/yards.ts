@@ -168,7 +168,7 @@ export function carPark(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
   const a=new Elevation(b,f.x,f.z,turn)
   const count=clamp(Math.floor((max-min)/2.62),2,42)
   const w=(max-min)/count
-  const types=['classic','hatch','sedan','suv','van','sedan'] as const
+  const types=['classic','hatch','sedan','suv','van','sedan','compact','classic','trail','wagon','hatch','bike','compact','sedan','wagon','suv'] as const
   // Два ряда у противоположных сторон и свободный проезд между ними.
   // На больших стоянках добавляем пары через каждые 16 м.
   const depth=front-back

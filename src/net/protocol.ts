@@ -11,7 +11,7 @@ export function parkingSpot(key:string):Vec|undefined{
   if(parkingKey(x,z)===key)return {x,z}
 }
 
-export const version=7
+export const version=8
 export const roomSize=4
 export const peopleColors=['#60dcef','#f285b0','#99de7b','#bbadff']
 export const bitFoot=1,bitBrake=2,bitBoost=4,bitAway=8,bitSiren=16
@@ -19,8 +19,9 @@ export const nameLimit=18
 export const cleanName=(s:string)=>s.replace(/[^\p{L}\p{M}\p{N}_ .-]/gu,'').trim().replace(/ +/g,' ').slice(0,nameLimit)
 export const cleanCode=(s:string)=>s.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6)
 export const defaultPath='/play'
-export const netKinds:CarKind[]=['sedan','classic','hatch','taxi','police','van','suv','bus']
-export type Pose=Vec & {y:number;h:number;vx:number;vz:number;k:CarKind;c:number;f:number;dents?:number}
+export const netKinds:CarKind[]=['sedan','classic','hatch','taxi','police','van','suv','bus',
+  'wagon','compact','delivery','executive','trail','bike']
+export type Pose=Vec & {y:number;h:number;vx:number;vz:number;k:CarKind;c:number;f:number;dents?:number;lean?:number}
 export type Member={id:number;name:string;slot:number;online:boolean;driver?:number}
 // Пешком можно подойти к любой стороне кузова. На разных ярусах
 // моста машины рядом только на плане. Сервер оставляет запас на задержку.

@@ -1,5 +1,7 @@
-import { Builder, Panel, type P, type UV, sides, up, lerp, paint, black, rubber, steel, chrome, BODY, TRIM, GLASS, METAL } from './mesh.ts'
+import { Builder, Panel, type P, type UV, sides, up, lerp, paint, black, rubber, steel, chrome, BODY, TRIM, GLASS, METAL, LENS } from './mesh.ts'
 import { cabinWidth } from './body.ts'
+import { frame, innerGlass, seats, type Pane } from './interior.ts'
+import type { Interior } from './spec.ts'
 
 interface Cabin {
   height: number
@@ -23,12 +25,23 @@ export function glass(p: Panel, corners: [UV, UV, UV, UV], kind: 'wind'|'side'|'
   const r = 1-l, t = coach ? 0.974 : 0.949, base = coach ? 0.023 : 0.055
   const top = wind ? 0x7599ac : end ? 0x5c7b93 : coach ? 0x405e6e : 0x445e73
   const dark = wind ? 0x1d3448 : end ? 0x192a3c : 0x132331
-  p.poly(corners, 0x0a1119, d)
-  p.poly([at(l,base), at(r,base), at(r,t), at(l,t)], [dark,dark,top,top], d+0.002, GLASS)
+  if (p.m.light) {
+    p.poly(corners,[dark,dark,top,top],d,GLASS)
+    if (end) p.poly([at(0.39,0),at(0.51,0),at(0.74,1),at(0.62,1)],
+      [dark,dark,0x829eaa,0x829eaa],d+0.002,GLASS)
+    return at
+  }
+  const inner: Pane = [at(l,base), at(r,base), at(r,t), at(l,t)]
+  const open = detail && !!p.m.s.interior
+  if (open) innerGlass(p,corners,inner,d)
+  else {
+    p.poly(corners, 0x0a1119, d)
+    p.poly(inner, [dark,dark,top,top], d+0.002, GLASS)
+  }
   if (end || detail || !coach) {
-    const x = wind ? 0.46 : end ? 0.26 : 0.35
-    const a = end ? 0.218 : 0.383
-    const w = end ? 0.143 : 0.127
+    const x = open ? (end ? 0.698 : 0.128) : wind ? 0.46 : end ? 0.26 : 0.35
+    const a = open ? 0.156 : end ? 0.218 : 0.383
+    const w = open ? 0.033 : end ? 0.143 : 0.127
     p.poly([at(x,base),at(x+w,base),at(x+w+a,t),at(x+a,t)],
       [dark,dark,wind ? 0x98b8c5 : 0x657e8a,wind ? 0x98b8c5 : 0x657e8a],d+0.004,GLASS)
     if (detail) {
@@ -59,7 +72,8 @@ export function glass(p: Panel, corners: [UV, UV, UV, UV], kind: 'wind'|'side'|'
 
 export function cabin(m: Builder): Cabin {
   const [front, start, end, rear] = m.s.cabin
-  const y = m.s.deck[1], h = m.s.roof - y - (m.tall ? 0.103 : 0.052)
+  const roof = m.s.cabRoof ?? m.s.roof
+  const y = m.s.deck[1], h = roof - y - (m.tall ? 0.103 : 0.052)
   const w = cabinWidth(m), top = m.s.roofWidth/2
   const color = m.kind === 'bus' ? 0xe9e9dc : paint.sky
   const side = (sign: number) => new Panel(m, [sign,0,0],
@@ -67,7 +81,6 @@ export function cabin(m: Builder): Cabin {
   const ends = sides.map(sign => new Panel(m,[0,0,sign],
     (x,v,d) => [x,y+v,lerp(sign < 0 ? front : rear,sign < 0 ? start : end,v/h)+sign*d]))
 
-  const roof = m.s.roof
   const edge = m.tall ? 0.079 : 0.048
   const ring = (t: number): P[] => {
     const x = top - edge*t, a = start + edge*t, b = end - edge*t
@@ -86,10 +99,12 @@ export function cabin(m: Builder): Cabin {
   m.face(prev,color,up)
   for (const sign of sides) {
     const wall = side(sign)
-    wall.poly([[front,0],[rear,0],[end,h],[start,h]],m.kind === 'bus' ? color : paint.base,0,BODY)
-    ends[sign < 0 ? 0 : 1].poly([[-w,0],[w,0],[top,h],[-top,h]],color,0,BODY)
-    if (!m.tall) {
-      const bright = m.kind === 'classic' || m.kind === 'taxi'
+    if (!m.d || !m.s.interior) {
+      wall.poly([[front,0],[rear,0],[end,h],[start,h]],m.kind === 'bus' ? color : paint.base,0,BODY)
+      ends[sign < 0 ? 0 : 1].poly([[-w,0],[w,0],[top,h],[-top,h]],color,0,BODY)
+    }
+    if (!m.tall && !m.s.cabRoof) {
+      const bright = m.square || m.kind === 'taxi' || m.kind === 'executive'
       const x = sign*(top-0.057)
       m.top().rect(x,(start+end)/2,0.018,end-start-0.104,bright ? chrome : paint.lower,0.003,bright ? METAL : TRIM)
       if (m.d) m.top().rect(x-sign*0.015,(start+end)/2,0.008,end-start-0.106,paint.glint,0.004,BODY)
@@ -99,20 +114,26 @@ export function cabin(m: Builder): Cabin {
 }
 
 export function mirrors(m: Builder) {
-  const tall = m.tall, classic = m.kind === 'classic'
-  const color = classic ? chrome : tall || m.kind === 'hatch' ? rubber : paint.base
+  const tall = m.tall || m.kind === 'delivery', classic = m.square
+  const color = classic ? chrome : tall || m.kind === 'hatch' || m.kind === 'trail' || m.kind === 'compact' ? rubber : paint.base
   const w = m.s.mirror + (tall ? -0.057 : 0.036)
   const width = m.w + m.s.mirror
   const z = m.s.cabin[0] + (m.kind === 'bus' ? 0.135 : 0.222)
-  const h = tall ? 0.325 : classic ? 0.102 : 0.113
-  const y = m.s.deck[1] + (m.kind === 'bus' ? 0.784 : tall ? 0.254 : 0.091)
+  const h = m.kind === 'delivery' ? 0.214 : tall ? 0.325 : classic ? 0.102 : 0.113
+  const y = m.s.deck[1] + (m.kind === 'bus' ? 0.784 : m.kind === 'delivery' ? 0.123 : tall ? 0.254 : 0.091)
   for (const s of sides) {
     const x = s*(width-w/2)
     const length = tall ? 0.115 : 0.15
     const arm = width - w/2 - cabinWidth(m) + 0.05
+    if (m.light && !tall) {
+      const span = width-cabinWidth(m)+0.038
+      m.block(s*(width-span/2),y,z,span,h,length,color)
+      continue
+    }
     m.block(x-s*arm/2,y+(tall ? h*0.364 : -0.034),z-0.033,arm,0.043,0.05,classic ? chrome : black)
     m.block(x,y,z,w,h,length,color,classic ? METAL : tall ? TRIM : BODY,0.023,
       classic ? 0xeef5ff : tall ? steel : paint.edge)
+    if (m.light) continue
     const p = new Panel(m,[0,0,1],(u,v,d) =>
       [x+u,y+v,z+length/2-0.023*(v/h+0.5)+d])
     p.rect(0,0,w-0.044,h-0.021,black,0.003)
@@ -121,8 +142,59 @@ export function mirrors(m: Builder) {
   }
 }
 
+function fittedWindows(m: Builder, cab: Cabin, layout: Interior) {
+  const {pillar: b} = layout
+  const [front,start,end,rear] = m.s.cabin
+  const w = cabinWidth(m), top = m.s.roofWidth/2, h = cab.height
+  const formal = m.kind === 'executive', box = m.kind === 'delivery'
+  const bright = m.square || formal
+  if (m.d) seats(m,layout,h)
+  for (const sign of sides) {
+    const p = sign < 0 ? cab.front : cab.rear
+    const outline: Pane = [[-w,0],[w,0],[top,h],[-top,h]]
+    if (box && sign > 0) {
+      if (m.d) frame(p,outline,[])
+    } else {
+      const x = w - (formal && sign > 0 ? 0.135 : 0.071), u = top-0.065
+      const low = sign > 0 && !formal ? 0.064 : 0.018
+      const pane: Pane = [[-x,low],[x,low],[u,h-0.027],[-u,h-0.027]]
+      if (m.d) frame(p,outline,[pane])
+      const at = glass(p,pane,sign < 0 ? 'wind' : 'rear')
+      if (m.d && sign > 0 && !formal) {
+        p.line(at(0.52,0),at(0.38,0.167),0.018,black,0.017)
+        p.line(at(0.214,0.215),at(0.634,0.122),0.016,rubber,0.018)
+      }
+      if (m.d && sign > 0) {
+        const brake = formal ? low+0.046 : h-0.063
+        p.rect(0,brake,0.281,0.043,black,0.02)
+        p.rect(0,brake,0.237,0.019,0xe83232,0.022,LENS)
+      }
+    }
+    const side = cab.side(sign)
+    const l = front+0.116, r = rear-(formal ? 0.277 : 0.136), hi = h-0.036, lo = 0.027
+    const gap = formal ? 0.058 : 0.037
+    const panes: Pane[] = [[[l,lo],[b-gap,lo],[b-gap+0.018,hi],[start+0.08,hi]]]
+    if (!box) {
+      const quarter = m.kind === 'wagon' || formal
+      const split = formal ? 1.333 : 1.014, upper = formal ? 1.123 : 0.984
+      panes.push([[b+gap,lo],[quarter ? split : r,lo],[quarter ? upper : end-0.097,hi],[b+gap+0.018,hi]])
+      if (quarter) panes.push([[split+0.055,lo],[r,lo],[end-0.097,hi],[upper+0.055,hi]])
+    }
+    if (m.d) frame(side,[[front,0],[rear,0],[end,h],[start,h]],panes)
+    for (const pane of panes) glass(side,pane,'side')
+    if (m.d || bright) {
+      side.line([l,lo],[box ? b-gap : r,lo],0.017,bright ? chrome : rubber,0.015,bright ? METAL : TRIM)
+      if (m.d && bright) side.line([start+0.08,hi],[end-0.097,hi],0.012,steel,0.013,METAL)
+    }
+    if (m.d && (m.square || m.kind === 'trail'))
+      side.line([start+0.032,lo],[start+0.104,hi],0.021,m.square ? chrome : rubber,0.018)
+  }
+  return b
+}
+
 /** Легковые кузова. Размер стоек и задняя форточка зависят от формы крыши. */
 export function windows(m: Builder, cab: Cabin) {
+  if (m.s.interior) return fittedWindows(m,cab,m.s.interior)
   const [front,start,end,rear] = m.s.cabin
   const h = cab.height, top = m.s.roofWidth/2
   const w = cabinWidth(m), suv = m.kind === 'suv', hatch = m.kind === 'hatch'
