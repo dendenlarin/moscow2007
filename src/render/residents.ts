@@ -58,7 +58,7 @@ export class Residents {
 
   // Пересортировка кварталов меняет место в пуле, но сохраняет сам WalkerLine.
   // У пары две независимые реакции. До конца подъёма и возврата повторный удар исключён.
-  private contact(line:WalkerLine,slot:number,x:number,z:number,rotation:number,
+  private contact(stage:Stage,line:WalkerLine,slot:number,x:number,z:number,rotation:number,
     vx:number,vz:number,dt:number,limit:number){
     for(let i=0;i<this.reactions.length;i++){
       const state=this.reactions[i]
@@ -76,13 +76,14 @@ export class Residents {
       const span='vx' in car?dt+1/120:dt
       const hit=pedestrianImpact(x,z,line.y??.04,vx,vz,car,span)
       if(!hit)continue
+      if(stage.city.world&&Math.abs(line.y??0)<.45)hit.limitTravel(stage.city.world)
       hit.advance(0,x,z,rotation)
       this.reactions.push({line,slot,hit,elapsed:0})
       return hit
     }
   }
 
-  update(stage:Stage,at:Vec,time:number,shadows:Shadows,dt=0,car?:ImpactCar,traffic?:readonly ImpactDriver[]){
+  update(stage:Stage,at:Vec,time:number,shadows:Shadows,dt=0,car?:ImpactCar,traffic?:readonly ImpactDriver[],friends?:readonly ImpactCar[]){
     for(const obj of this.active)obj.visible=false
     this.active.length=0
     this.used.fill(0)
@@ -97,6 +98,7 @@ export class Residents {
     this.nearby.length=0
     if(dt>0){
       if(car&&movingCar(car))this.nearby.push(car)
+      if(friends)for(const c of friends)if(movingCar(c)&&dist2(c,at)<(radius+13)**2)this.nearby.push(c)
       if(traffic)for(const c of traffic){
         if(movingCar(c)&&dist2(c,at)<(radius+13)**2)this.nearby.push(c)
       }
@@ -142,7 +144,7 @@ export class Residents {
         const px=x-dz*side/len,pz=z+dx*side/len
         const rotation=-yaw+(pair?.08*Math.sin(time+j+id):0)
         const hit=this.nearby.length||this.reactions.length?
-          this.contact(line,j,px,pz,rotation,dx*velocity,dz*velocity,dt,limit):undefined
+          this.contact(stage,line,j,px,pz,rotation,dx*velocity,dz*velocity,dt,limit):undefined
         const obj=this.take(stage,id)
         if(waiting)poseWaitingPerson(obj,time,phase)
         else posePerson(obj,time*pace*4.06+id+phase*6,speed)

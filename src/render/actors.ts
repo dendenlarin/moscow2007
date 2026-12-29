@@ -4,6 +4,7 @@ import {grade,crossingPose} from '../world/grade.ts'
 import { CAR_SIZE, CAR_LIGHTS, makeCar, type CarKind } from '../models/cars.ts'
 import { makePerson, posePerson } from '../models/street.ts'
 import {Residents} from './residents.ts'
+import type {ImpactCar} from '../game/pedestrian-impact.ts'
 import {Trams} from './trams.ts'
 import { clamp, dist2, TAU, type Vec } from '../math.ts'
 import type { Player } from '../game/player.ts'
@@ -90,6 +91,7 @@ export class Actors {
   private friends:{car?:T.Group;key?:string;body?:T.Group;step:number;fx?:CarEffects}[]=[]
   private autos=new Map<string,T.InstancedMesh>()
   private residents=new Residents()
+  private friendCars:ImpactCar[]=[]
   private trams=new Trams()
   private shadows:Decals
   private halo:Decals
@@ -257,6 +259,7 @@ export class Actors {
       if(o.car)o.car.visible=false
       if(o.body)o.body.visible=false
     }
+    this.friendCars.length=0
     for(const f of net.friends.values()){
       if(f.id===net.driver||dist2(f,m)>185**2)continue
       const {x,y,z,h,k,c,f:flags,vx,vz}=f.pose
@@ -274,7 +277,9 @@ export class Actors {
         posePerson(o.body,o.step,speed)
         this.shadows.add(x,y+.01,z,h,.79,.98,0x282426)
       }else {
-        this.car({x,y,z,heading:h,kind:k,color:c},false,!!(flags&bitBrake),!!(flags&bitSiren),0,0,f.slot)
+        const vehicle={x,y,z,heading:h,kind:k,color:c,vx,vz}
+        this.friendCars.push(vehicle)
+        this.car(vehicle,false,!!(flags&bitBrake),!!(flags&bitSiren),0,0,f.slot)
         o.fx!.update(k,dt,vx*Math.sin(h)-vz*Math.cos(h),0,stage.night,!!(flags&bitBrake))
       }
     }
@@ -292,7 +297,9 @@ export class Actors {
       }
     }
     this.trams.update(stage,m,traffic.trams.cars,this.shadows)
-    this.residents.update(stage,m,net.active?net.time*.001:this.clock,this.shadows)
+    this.residents.update(stage,m,net.active?net.time*.001:this.clock,this.shadows,dt,
+      hero.walking?undefined:{x:m.x,y:m.y,z:m.z,heading:m.heading,kind:hero.vehicle.kind,vx:m.vx,vz:m.vz},
+      traffic.cars,this.friendCars)
     const signalClock=net.active?net.tick:stage.clock
     for(const light of city.signals){
       if(dist2(light,m)>visible**2)continue

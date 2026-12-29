@@ -181,3 +181,17 @@ test('Ночью и в дождь пропускаются скрытые мар
     close(s.scene.children[0].position.y,.04)
   }
 })
+
+test('Удар машины друга. Приземление перед стеной, затем возврат к остановке',()=>{
+  const s=stage([wait(0)]),pool=new Residents()
+  let probes=0,furthest=0
+  Object.assign(s.city,{world:{blocked(x:number,z:number,r:number){probes++;return z-r< -3}}})
+  for(let i=0;i<200;i++){
+    pool.update(s,at,i*.05,shadows,.05,undefined,[],i?[]:[car])
+    const z=s.scene.children[0].position.z
+    furthest=Math.max(furthest,-z)
+    if(i===199)close(z,0)
+  }
+  assert.ok(furthest>.85&&furthest<1.6)
+  assert.ok(probes>0&&probes<=12,'Стена проверяется только при начале реакции')
+})

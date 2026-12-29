@@ -86,6 +86,7 @@ export class PedestrianImpact {
   private readonly turn:number
   private from?:number
   private age:number
+  private travel=Infinity
 
   constructor(x:number,z:number,readonly dx:number,readonly dz:number,closing:number,elapsed:number){
     this.x=this.startX=x
@@ -94,6 +95,19 @@ export class PedestrianImpact {
     this.flight=closing<3.4?0:2*Math.min(4.85,1.52+.16*closing)/gravity
     this.pushSpeed=this.flight?Math.min(8.4,1.3+.5*closing):(.34+.16*closing)/stepTime
     this.age=elapsed
+  }
+
+  // Проверка только в момент удара. Оставляем место для корпуса на земле
+  // и не переносим точку приземления внутрь здания или за кромку набережной.
+  limitTravel(world:{blocked(x:number,z:number,padding:number):boolean}){
+    const range=this.pushSpeed*(this.flight?this.flight+slideTime*.5:1)
+    const clearance=this.flight?1.27:.32
+    for(let d=.28;d<range+clearance+.28;d+=.28){
+      if(world.blocked(this.startX+this.dx*d,this.startZ+this.dz*d,.23)){
+        this.travel=Math.max(0,d-clearance-.28)
+        break
+      }
+    }
   }
 
   advance(dt:number,x:number,z:number,rotation:number){
@@ -115,6 +129,7 @@ export class PedestrianImpact {
         this.step=progress
         distance=this.pushSpeed*stepTime*smooth(progress)
       }
+      distance=Math.min(distance,this.travel)
       this.x=this.startX+this.dx*distance
       this.z=this.startZ+this.dz*distance
       const turn=angleDiff(this.from,this.turn)
