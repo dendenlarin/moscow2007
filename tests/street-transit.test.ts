@@ -10,6 +10,9 @@ import {startTram,trainCount,tramSchedule,tramInterval,tramWait} from '../src/ga
 import {carriage,loopLength,platforms,wrapTrack} from '../src/world/tram-route.ts'
 import {ground} from '../src/world/relief.ts'
 import {clearOfRoads} from '../src/render/streets.ts'
+import {transitMap} from '../src/world/transit-map.ts'
+import {Online} from '../src/net/client.ts'
+import type {Settings} from '../src/game/save.ts'
 
 const station=platforms.findIndex(s=>s.seed===35920)
 
@@ -121,4 +124,87 @@ test('У прямой ссылки двери уже открыты при пе�
     assert.ok(clearOfRoads(roads,hero.motion.x,hero.motion.z,.39))
     if(!density)assert.equal(traffic.cars.length,0)
   }
+})
+
+test('Трамвай до Черёмушек проходит Кржижановского при двух рядах машин, сворачивающих налево',async()=>{
+  const {world,hero}=fixture(),trip=new Commute(hero),traffic=new Traffic(roads),m=hero.motion
+  const stop=transitMap(roads,trip.metro,traffic.buses.lines).find(l=>l.number==='26')!.stops[station+3]
+  hero.teleport(places.tram.target)
+  await world.load(m,170)
+  await world.load(stop.berth!,120)
+  const street=trip.street=new StreetTransit(hero,world,{parked:[],obstacles:[]},traffic)
+  traffic.density=1.3
+  traffic.trams.start(true)
+  assert.ok(street.start())
+  traffic.reset(m)
+  trip.update(0)
+  assert.ok(trip.interact()&&trip.ride.chooseStop(stop))
+  let count=0,open=true
+  for(let i=1;i<=6400&&hero.riding;i++){
+    traffic.update(m,.05,i*.05,0,undefined,true)
+    const car=traffic.trams.cars.find(c=>c.trainId===trip.ride.id&&!c.tail)!
+    if(car.doors>=.85&&!open)count++
+    open=car.doors>=.85
+    trip.update(.05)
+  }
+  assert.equal(count,3)
+  assert.ok(!hero.riding&&!trip.ride.stop)
+  assert.ok(Math.hypot(m.x-stop.x,m.z-stop.z)<18)
+  assert.ok(clearOfRoads(roads,m.x,m.z,.39)&&!world.blocked(m.x,m.z,.4))
+})
+
+test('Сетевой трамвай сохраняется при посадке, паузе всей комнаты и движении с открытой картой',async t=>{
+  for(const [key,value] of [['location',{hash:''}],['document',{hidden:false}]] as const){
+    const original=Object.getOwnPropertyDescriptor(globalThis,key)
+    Object.defineProperty(globalThis,key,{value,configurable:true})
+    t.after(()=>{if(original)Object.defineProperty(globalThis,key,original)
+      else Reflect.deleteProperty(globalThis,key)})
+  }
+  const {world,hero}=fixture(),trip=new Commute(hero),traffic=new Traffic(roads)
+  hero.teleport(places.tram.target)
+  await world.load(hero.motion,170)
+  const street=trip.street=new StreetTransit(hero,world,{parked:[],obstacles:[]},traffic)
+  assert.ok(street.start())
+  const net=new Online(hero,traffic,{} as Settings)
+  net.code='ABCDEF'
+  net.status='online'
+  net.send=()=>true
+  let now=1000
+  Object.defineProperty(net,'time',{get:()=>now})
+  const receive=(s:number,doors:number)=>{
+    net['receive']({type:'frame',tick:1,time:now,poses:[],cars:[],trams:[[0,Math.round(s*100),0,doors]]},now)
+    net.update(now,.05,true)
+    trip.update(.05)
+  }
+  const first=platforms[station].s
+  receive(first,100)
+  assert.ok(trip.interact()&&hero.riding)
+  net.transmit(true)
+  trip.update(.05)
+  assert.ok(hero.riding)
+  now+=2000
+  net.update(now,.05,true)
+  const stop=transitMap(roads,trip.metro,traffic.buses.lines).find(l=>l.number==='26')!.stops[station+3]
+  assert.ok(trip.ride.chooseStop(stop))
+  trip.update(.05)
+  assert.ok(hero.riding)
+  now+=100
+  receive(first+25,0)
+  net.transmit()
+  trip.update(.05)
+  assert.ok(hero.riding&&trip.ride.stop===stop)
+  assert.ok(Math.hypot(hero.motion.x-stop.x,hero.motion.z-stop.z)>100)
+  const next=platforms[station+1].s
+  await world.load(carriage(next),70)
+  now+=100
+  receive(next,100)
+  // После обновления пакета створки всё ещё открываются плавно.
+  assert.ok(traffic.trams.cars[0].doors<.85)
+  assert.ok(trip.interact()&&hero.riding&&trip.ride.exitRequested)
+  now+=50
+  net.update(now,.05,false)
+  trip.update(.05)
+  assert.ok(!hero.riding&&!trip.ride.stop)
+  net.transmit(true)
+  assert.equal(traffic.trams.cars.length,0)
 })

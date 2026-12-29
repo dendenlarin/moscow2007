@@ -1,4 +1,5 @@
 import type {MetroRide} from '../world/metro.ts'
+import type {StopPin} from '../world/transit-map.ts'
 
 /** Абсолютная высота ног или основания кузова. Оси и heading совпадают с Motion. */
 export type TransitPose={x:number;y:number;z:number;heading:number}
@@ -120,7 +121,7 @@ export function waitingPoint(v:Car,sidewalk:TransitFrame['sidewalk']){
 
 type StreetRide={
   kind:keyof typeof cabins;id:string|number;tail?:boolean;door:Door
-  start:TransitPose;lastStop:Car;wasOpen:boolean
+  start:TransitPose;lastStop:Car;wasOpen:boolean;goal?:StopPin
 }
 
 /** Один пассажир. Не владеет игроком, транспортом или часами симуляции. */
@@ -139,6 +140,19 @@ export class TransitRide{
   get kind(){return this.metroRide?'metro':this.street?.kind}
   get id(){return this.metroRide?.id??this.street?.id}
   get tail(){return this.street?.tail}
+  get route(){
+    const v=this.street?.lastStop
+    if(v)return 'trainId' in v?'26':v.route?.toString()
+  }
+  get stop(){return this.street?.goal}
+
+  chooseStop(stop:StopPin){
+    if(!this.street||!stop.berth||this.route!==stop.number)return false
+    this.street.goal=stop
+    this.exitRequested=false
+    this.retry=0
+    return true
+  }
 
   reset(){
     this.street=this.metroRide=this.boarding=this.pose=undefined
@@ -244,7 +258,15 @@ export class TransitRide{
     s.wasOpen=stopped
     this.pose=seat(v,s.door)
     this.hint=label(v)
+    // У одноимённых остановок в разных направлениях разные места стоянки.
+    // Для заднего вагона сверяем головной, но выходим только из своих дверей.
+    const goal=s.goal?.berth
+    if(stopped&&goal){
+      const front=s.tail?p.trams?.find(c=>c.trainId===s.id&&!c.tail):v
+      if(front&&(front.x-goal.x)**2+(front.z-goal.z)**2<1)this.exitRequested=true
+    }
     if(press)this.exitRequested=true
+    if(this.exitRequested)s.goal=undefined
     this.retry=stopped?Math.max(0,this.retry-dt):0
     if(stopped&&this.exitRequested&&(press||!this.retry)){
       const point=landing(v,s.door,p.sidewalk)
