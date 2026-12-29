@@ -4,7 +4,8 @@ import {CELL} from '../world/roads.ts'
 import {Elevation} from './architecture.ts'
 import {ASPHALT,Batch,GRAIN,SLABS} from './batch.ts'
 import {boarding} from './petro-station.ts'
-import {nurseryGate} from './petro-courts.ts'
+import {courtDetails} from './petro-courts.ts'
+import {filling,fuelStop} from './petro-fuel.ts'
 import {terminusBus} from './ikarus.ts'
 import type {Address} from './plates.ts'
 import type {Decor,Prop} from './streets.ts'
@@ -14,6 +15,9 @@ const cell=(x:number,z:number)=>gridKey(Math.floor(x/CELL),Math.floor(z/CELL))
 const stand=cell(bus672.x,bus672.z)
 const court=cell(-2780,-9644)
 const grocery=cell(-2907.25,-9461.05)
+const dorms=cell(-3069.8,-9529.8)
+const alley=cell(-3070.35,-9644.55)
+const fuel=cell(filling.x,filling.z)
 type Detail={decor:Decor;plates:Address[]}
 
 function place(d:Decor,a:Elevation,kind:Prop['kind'],x:number,z:number,turn=0,stopName?:string){
@@ -30,7 +34,26 @@ function apron(a:Elevation,x:number,z:number,w:number,d:number,y:number,color:nu
 }
 
 export function terminus(b:Batch,key:number,detail?:Detail){
-  if(detail)nurseryGate(b,key,detail.decor,detail.plates)
+  if(key===fuel)fuelStop(b,detail?.decor,detail?.plates)
+  if(detail)courtDetails(b,key,detail.decor,detail.plates)
+  if(detail&&key===alley){
+    detail.decor.walks.push({a:{x:-3058.61,z:-9612.27},b:{x:-3072.31,z:-9649.93},
+      style:2,phase:.54,kind:'walk',y:-.013})
+  }
+  if(detail&&key===dorms){
+    // У 47 с3 оставляем дорожку шириной 1,88 м перед скамьями.
+    const a=new Elevation(b,-3069.8,-9529.8,-2.813994)
+    b.level=null
+    for(const x of [-18,3.5]){
+      apron(a,x-.52,4.61,3.62,1.66,-.036,0xcac1ac,SLABS)
+      const p=a.at(x,4.52)
+      detail.decor.props.push({x:p.x,z:p.z,y:-.036,heading:-a.turn,kind:'bench'})
+    }
+    const p=a.at(2,4.52)
+    detail.decor.props.push({x:p.x,z:p.z,y:-.036,heading:-a.turn,kind:'bin'})
+    detail.decor.walks.push({a:{x:-3043.07,z:-9545.45},b:{x:-3079.29,z:-9533.14},
+      style:4,phase:.39,kind:'walk',y:-.013})
+  }
   if(detail&&key===grocery){
     // Вдоль витрин Дмитровского, 24А, по дорожке 56707.
     detail.decor.walks.push({a:{x:-2894.4,z:-9498.1},b:{x:-2937.87,z:-9432.11},

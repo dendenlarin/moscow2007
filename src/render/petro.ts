@@ -1,6 +1,8 @@
 import type {Feature} from '../world/tiles.ts'
 import {bazaar,groceries,stopHall} from './petro-market.ts'
 import {petroCourts} from './petro-courts.ts'
+import {campus} from './petro-campus.ts'
+import {workshop} from './petro-workshop.ts'
 import {railStation} from './petro-station.ts'
 import {komsomolets} from './komsomolets.ts'
 import {ground} from '../world/relief.ts'
@@ -143,8 +145,10 @@ function complex(b:Batch,f:Feature,plates?:Address[]){
 }
 
 export function petroBuilding(b:Batch,f:Feature,plates?:Address[]){
-  if(f.x< -3340||f.x> -2650||f.z< -10310||f.z> -9340)return false
+  if(f.x< -3350||f.x> -2540||f.z< -10310||f.z> -9340)return false
   switch(f.seed){
+    case 29430:return workshop(b,f,plates)
+    case 21594:case 21663:case 21664:case 23290:case 23291:case 23301:return campus(b,f,plates)
     case 31978:case 31979:return groceries(b,f,plates)
     case 18364:case 18259:case 18365:case 18367:case 31980:bazaar(b,f,plates);break
     case 2877:case 19442:case 19443:case 61045:return railStation(b,f,plates)
