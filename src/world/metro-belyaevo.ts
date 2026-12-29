@@ -30,7 +30,7 @@ export const belyaevoNodes=[...beNorth,...beSouth,...koNorth,...koSouth]
 
 // При поперечном уклоне отсчитываем заглубление перехода от низкой
 // стороны улицы. Для каждой верхней ступени остаётся её собственный Y.
-function crossing(s:MetroStation,line:number,nodes:Node[],height:Height){
+export function crossing(s:MetroStation,line:number,nodes:Node[],height:Height){
   const entries=doors(nodes),axis=metroPoint(s,0,line)
   const low=Math.min(height(axis.x,axis.z),...entries.map(p=>height(p.x,p.z)))
   concourse(s,line,entries,(x,z)=>x===axis.x&&z===axis.z?low:height(x,z))

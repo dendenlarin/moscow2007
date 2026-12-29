@@ -1,6 +1,6 @@
 import {clamp,dist2,ease,mix,type Vec} from '../math.ts'
 import {carriage,loopLength,onRails,platforms,tramLimit,wrapTrack,type Carriage} from '../world/tram-route.ts'
-import {ground} from '../world/relief.ts'
+import {ground,relief,type Relief} from '../world/relief.ts'
 import {CAR_SIZE} from '../models/cars/spec.ts'
 import type {Driver,Focus} from './traffic.ts'
 import type {TramFrame} from '../net/protocol.ts'
@@ -8,6 +8,17 @@ import type {TramFrame} from '../net/protocol.ts'
 import {startTram,trainCount,tramSchedule,tramInterval,tramWait,type RunTime as Train} from './tram-time.ts'
 export type Coach=Carriage&{trainId:number,speed:number,tail:boolean,w:number,d:number,doors:number}
 const range=400
+// Соседние такты проверяют одни и те же точки через 2 м. Для всех комнат
+// храним не больше 1024 поз на рельеф. Дробный конец участка не округляем.
+const samples=new WeakMap<Relief,{s:number;pose:Carriage}[]>()
+function approachAt(s:number){
+  if(!relief||s%2!==0)return carriage(s)
+  let grid=samples.get(relief)
+  if(!grid){grid=[];samples.set(relief,grid)}
+  const slot=(s>>1)&1023
+  if(grid[slot]?.s!==s)grid[slot]={s,pose:carriage(s)}
+  return grid[slot].pose
+}
 const from=(s:number,at:number)=>s>=at?s-at:s+loopLength-at
 function opening(t:Train){
   if(t.dwell<=0)return 0
@@ -48,6 +59,14 @@ export class TramService{
     this.approach.length=this.cars.length=this.visible.length=0
     this.remote=[]
     this.received.clear()
+  }
+
+  stopName(id:number){
+    const t=this.received.get(id)??this.visible.find(train=>train.id===id)
+    if(!t)return
+    const open='doors' in t?t.doors>0:opening(t)>0
+    const next=platforms.find(stop=>stop.s>=t.s+(open?-.25:.01))??platforms[0]
+    return (open?'':'→ ')+next.name
   }
 
   private show(trainId:number,s:number,speed:number,doors=0){
@@ -113,9 +132,9 @@ export class TramService{
           // точку ожидания, пока к перекрёстку подходит трамвай.
           const first=Math.ceil(t.s*.5)*2
           const end=t.s+Math.min(stop,48)
-          for(let s=first-16;s<first;s+=4)this.approach.push(carriage(s))
+          for(let s=first-16;s<first;s+=4)this.approach.push(approachAt(s))
           const start=this.approach.length
-          for(let s=first;s<end+2;s+=2)this.approach.push(carriage(Math.min(s,end)))
+          for(let s=first;s<end+2;s+=2)this.approach.push(approachAt(Math.min(s,end)))
           const block=(p:Focus,width:number,length:number,margin:number)=>{
             if(dist2(p,at)>62**2)return
             const u=Math.sin(p.heading),v=-Math.cos(p.heading)

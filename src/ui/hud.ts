@@ -75,7 +75,7 @@ function content(){
     </button>
     <div id="bottom-left">
       <button data-do="map" id="location" title="Карта Москвы · M">
-        <span class="street-info"><span id="road">Тверская улица</span><span class="map-link">${icon('map',16)} Карта <kbd>M</kbd><span id="altimeter" title="Высота дороги над уровнем моря">${icon('relief',15)} <span id="meters-high"></span></span></span></span>
+        <span class="street-info"><span id="road">Тверская улица</span><span id="rail-goal"></span><span class="map-link">${icon('map',16)} Карта <kbd>M</kbd><span id="altimeter" title="Высота дороги над уровнем моря">${icon('relief',15)} <span id="meters-high"></span></span></span></span>
         <span class="mini"><canvas id="mini" aria-label="Мини-карта"></canvas></span>
       </button>
       <button data-do="map" id="guidance" hidden>
@@ -192,6 +192,8 @@ export class Hud {
     }
     const street=trip?.title??hero.street
     label('road',street)
+    const goal=hero.inMetro&&trip?.alight
+    label('rail-goal',goal?'Выход · '+goal.name:'')
     label('meters-high',Math.round(elevation(p.x,p.z)+p.y)+' м')
     show('guidance',!!j.target&&!hero.inMetro)
     if(j.target&&!hero.inMetro){

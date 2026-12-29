@@ -1,12 +1,14 @@
 import {clamp,dist2,mix,type Vec} from '../math.ts'
 import {portals} from './academic.ts'
+import {yasenevoStations,yasenevoTunnels} from './metro-yasenevo.ts'
+import {bitzaStation,bitzaTunnel} from './metro-bitza.ts'
 import {tretyakovStation,tretyakovTunnel,tretyakovDeparture,transverseLevel} from './metro-tretyakov.ts'
 import {belyaevoStations,belyaevoTunnels} from './metro-belyaevo.ts'
 import {northRail,northStations,northTunnels} from './metro-north.ts'
 import {southStations,southTunnels} from './metro-south.ts'
 import {ground} from './relief.ts'
 
-export type MetroId='tretyakovskaya'|'oktyabrskaya'|'shabolovskaya'|'leninsky'|'akademicheskaya'|'profsoyuznaya'|'cheryomushki'|'kaluzhskaya'|'belyaevo'|'konkovo'
+export type MetroId='tretyakovskaya'|'oktyabrskaya'|'shabolovskaya'|'leninsky'|'akademicheskaya'|'profsoyuznaya'|'cheryomushki'|'kaluzhskaya'|'belyaevo'|'konkovo'|'teplystan'|'yasenevo'|'novoyasenevskaya'
 export type MetroPoint=Vec & {y:number}
 export type MetroPose=MetroPoint & {heading:number}
 type Height=(x:number,z:number)=>number
@@ -165,7 +167,8 @@ function stationsFor(height:Height){
   concourse(len,121,[door(6969,-2200.2,4812.1)],height,14.45)
   const stations=[len,ak,prof]
   for(const s of stations)walls(s)
-  return [tretyakovStation(height),...northStations(height),...stations,...southStations(height),...belyaevoStations(height)]
+  return [tretyakovStation(height),...northStations(height),...stations,...southStations(height),...belyaevoStations(height),
+    ...yasenevoStations(height),bitzaStation(height)]
 }
 
 // У павильонов Ленинского проспекта и лестниц Профсоюзной перенос
@@ -306,11 +309,11 @@ function boardingPoints(t:MetroTrain):MetroRide[] {
 }
 
 /** Проходы за Обручева и Островитянова уходят за обычную границу вестибюля. */
-export const metroExtent=(s:MetroStation)=>s.id==='kaluzhskaya'||s.id==='konkovo'?225:160
+export const metroExtent=(s:MetroStation)=>s.id==='kaluzhskaya'||s.id==='konkovo'||s.id==='teplystan'?225:160
 
 /** Нужен уже загруженный рельеф. Высоты вычисляются один раз при создании плана. */
 export function createMetro(height:Height=ground){
-  const stations=stationsFor(height),[tr,ok,sh,len,ak,prof,ch,ka,be,ko]=stations
+  const stations=stationsFor(height),[tr,ok,sh,len,ak,prof,ch,ka,be,ko,ts,ya,bi]=stations
   const entrances=stations.flatMap(s=>s.entrances)
   const tunnels=[
     tretyakovTunnel(tr,ok),
@@ -319,10 +322,14 @@ export function createMetro(height:Height=ground){
       [-2732,5929],[-2750,6023],[-2809,6674],[-2821,6721],[-2838,6765],[-2856,6802]]),
     tunnel(ak,prof,[[-3011,7067],[-3112,7244],[-3346,7629],[-3537.5,7932.1]]),
     ...southTunnels(prof,ch,ka),
-    ...belyaevoTunnels(ka,be,ko)
+    ...belyaevoTunnels(ka,be,ko),
+    ...yasenevoTunnels(ko,ts,ya),bitzaTunnel(ya,bi)
   ]
   const trains=tunnels.flatMap(link=>sides.map(side=>train(link,side)))
   const rides=trains.flatMap(boardingPoints)
+  const doors=new Map(stations.map(s=>[s.id,[] as MetroRide[]]))
+  for(const ride of rides)doors.get(ride.from)!.push(ride)
+  const platformDoors=(station:MetroId):readonly MetroRide[]=>doors.get(station)!
   function nearest(x:number,z:number,radius:number,inside:boolean){
     let best:MetroEntrance|undefined,limit=radius*radius
     const p={x,z}
@@ -342,16 +349,17 @@ export function createMetro(height:Height=ground){
     }
   }
   function board(x:number,z:number,radius=1.65){
-    if(floor(x,z)?.zone!=='platform')return
+    const platform=floor(x,z)
+    if(platform?.zone!=='platform')return
     let best:MetroRide|undefined,limit=radius*radius
     const p={x,z}
-    for(const ride of rides){
+    for(const ride of platformDoors(platform.station)){
       const d=dist2(ride.departure,p)
       if(d<=limit){limit=d;best=ride}
     }
     return best
   }
-  return {stations,entrances,tunnels,trains,rides,floor,board,
+  return {stations,entrances,tunnels,trains,rides,floor,board,platformDoors,
     entrance:(x:number,z:number,radius=4)=>nearest(x,z,radius,false),
     exit:(x:number,z:number,radius=2.4)=>nearest(x,z,radius,true)}
 }

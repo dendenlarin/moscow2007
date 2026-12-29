@@ -1,3 +1,5 @@
+import {transitMap,type MapLine} from '../world/transit-map.ts'
+import type {BusService} from '../game/buses.ts'
 import type {Commute} from '../game/commute.ts'
 import {bitMetro} from '../net/protocol.ts'
 import {paintRelief} from './topography.ts'
@@ -72,7 +74,9 @@ export class Atlas {
   private heights=false
   get relief(){return this.heights}
   set relief(v:boolean){this.heights=v;this.background=undefined}
-  constructor(g:Roads,world:CityData,j:Journey,net:Online) {
+  private transit?:MapLine[]
+  get lines(){return this.transit??=transitMap(this.roads,this.trip.metro,this.buses.lines)}
+  constructor(g:Roads,world:CityData,j:Journey,net:Online,readonly trip:Commute,private buses:BusService) {
     this.net=net
     this.world=world
     this.districts=world.forMap()
@@ -325,8 +329,13 @@ export class Mini {
       c.fillRect(b.x-b.w*.5,b.z-b.d*.5,b.w,b.d)
     }
     c.restore()
-    for(const r of trip.metro.rides)if(r.from===s.id&&dist2(p,r.departure)<850)
-      dot(c,r.departure.x-p.x,r.departure.z-p.z,.88,'#ffb03f',.22)
+    const toward=trip.toward
+    for(const r of trip.metro.platformDoors(s.id)){
+      if(dist2(p,r.departure)>=850)continue
+      const x=r.departure.x-p.x,z=r.departure.z-p.z
+      if(toward&&toward!==r.train.to)dot(c,x,z,.56,'#424e57')
+      else dot(c,x,z,toward?1.12:.88,'#ffb03f',.22)
+    }
     for(const e of s.entrances)dot(c,e.inside.x-p.x,e.inside.z-p.z,1.52,'#67ffb1',.46)
     for(const f of this.atlas.net.friends.values())if(f.pose.f&bitMetro)
       dot(c,f.x-p.x,f.z-p.z,1.4,f.color,.5)

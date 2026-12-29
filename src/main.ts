@@ -14,6 +14,7 @@ import { Stage } from './render/stage.ts'
 import { Actors } from './render/actors.ts'
 import { Guide,Rain } from './render/guide.ts'
 import { StreetTransit } from './game/street-transit.ts'
+import { metroTrees } from './render/metro-trees.ts'
 import { registerMouths } from './world/metro-south.ts'
 import { Commute } from './game/commute.ts'
 import { MetroActors } from './render/metro-actors.ts'
@@ -92,7 +93,8 @@ async function start(){
   const spawn=arrival??home
   if(spawn)hero.teleport(spawn.target)
   const trip=new Commute(hero)
-  registerMouths(model,trip.metro.stations)
+  const mouths=registerMouths(model,trip.metro.stations)
+  stage.city.blocksMetroView=metroTrees(trip.metro.entrances,mouths)
   const metroStart=!invited&&!spawn&&trip.start(query.get('metro')??'',query.get('to'),Number(query.get('entrance')))
   let underground:MetroActors|undefined
   const traffic=new Traffic(roads)
@@ -113,7 +115,7 @@ async function start(){
   const actors=new Actors(stage),guide=new Guide(stage,roads),rain=new Rain(stage)
   const net=new Online(hero,traffic,s)
   const tags=new FriendLabels()
-  const atlas=new Atlas(roads,world,j,net)
+  const atlas=new Atlas(roads,world,j,net,trip,traffic.buses)
   const hud=new Hud(atlas)
   const menu=new Menu(stage,hero,atlas,j,save)
   const sound=new Sound(s)
@@ -144,6 +146,7 @@ async function start(){
       stage.carKind=hero.riding?trip.ride.kind==='van'?'van':'bus':hero.vehicle.kind
       // Ракурс с правой стороны: из точки строго за первым вагоном виден только второй.
       const focus=hero.riding?{x:p.x,z:p.z,y:p.y,heading:p.heading-.72,speed:p.speed}:p
+      stage.chase.traffic=hero.riding?undefined:traffic
       stage.frame(focus,dt,hero.walking&&!hero.riding,snap,rear)
       actors.update(hero,traffic,dt,net)
       fleet.update(p,net.active?net.time*.001:stage.clock)
@@ -283,6 +286,10 @@ async function start(){
       case 'route':{
         const place=menu.map?.selected
         if(place){
+          if(hero.inMetro&&place.stop?.station){
+            if(trip.chooseStation(place.stop.station))screen(null)
+            return
+          }
           j.mark(place.target,place.title)
           screen(null)
           if(!j.route)hud.message('Связного пути нет. Отметка осталась на карте')
@@ -463,7 +470,7 @@ async function start(){
     if(stage.mode==='chase')stage.chase.inspect(p,home.house,undefined,stage.city.viewTrees(home.house))
     hud.message(home.title,3)
   }else if(address)hud.message('Не удалось открыть этот адрес. Проверь улицу и корпус на карте.',4)
-  if(arrival?.view&&(arrival.target.court!==undefined||arrival.key==='tram')&&stage.mode==='chase'){
+  if(arrival?.view&&(arrival.target.court!==undefined||arrival.key==='tram'||arrival.key==='inion'||arrival.key==='das')&&stage.mode==='chase'){
     const hidden=arrival.key==='tram'&&!traffic.density
     if(!hidden)stage.chase.inspect(p,arrival.view,arrival.view.height)
     hud.message(hidden?'Трамвай № 26 · Включите трафик в настройках':arrival.title,2.4)

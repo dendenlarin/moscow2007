@@ -22,11 +22,13 @@
 
 **[Сесть на 26-й](https://moscow2007.dendenlarin.online/?transit=tram)** можно с правого тротуара на Кржижановского. У открытых дверей нажми **E** или коснись подсказки. В пути повторное нажатие заказывает выход на следующей остановке.
 
+**Ищи остановки на карте.** Открой **M → Транспорт**, выбери линию или введи название. Цветная точка отмечает остановку или вход, флажок показывает, куда подъехать. Приблизь карту, чтобы разглядеть отдельные выходы метро. [Как найти нужное направление](docs/ride.md#транспорт-на-карте).
+
 **У «Академической»** садись на [автобус № 196](https://moscow2007.dendenlarin.online/?transit=bus) вдоль Профсоюзной или на [жёлтую маршрутку № 329м](https://moscow2007.dendenlarin.online/?transit=van) по Дмитрия Ульянова. На коротких игровых кругах 12 и 8 остановок. В комнате рейсы общие.
 
-**Прокатись в метро** от «Академической» [к «Профсоюзной»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=profsoyuznaya) или [к «Ленинскому проспекту»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=leninsky). Нажми **E** у двери. В пути **C** переключает салон и вид из кабины. [Начать у входа с улицы](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&entrance=18820).
+**Прокатись в метро** от «Академической» [к «Профсоюзной»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=profsoyuznaya) или [к «Ленинскому проспекту»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=leninsky). На платформе нажми **M**, выбери станцию и «Доехать». Садись по **E**. В пути можно поменять станцию высадки на карте. **C** переключает салон и вид из кабины. [Начать у входа с улицы](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&entrance=18820).
 
-**Ехать дальше** можно без пересадки. Открой [четыре перегона до «Третьяковской»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=tretyakovskaya) или [пять до «Конькова»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=konkovo). По пути **E** меняет решение об остановке. [Станции, входы и подробности](docs/metro.md).
+**Ехать дальше** можно без пересадки. Открой [четыре перегона до «Третьяковской»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=tretyakovskaya) или [восемь до «Новоясеневской»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=novoyasenevskaya). По пути **E** меняет решение об остановке. [Станции, входы и подробности](docs/metro.md).
 
 **Для встречи с другом** откройте [игру](https://moscow2007.dendenlarin.online/) на двух устройствах. Нажми **L → Создать комнату**, отправь другу ссылку или шестизначный код. В одной комнате можно ехать вчетвером. Чтобы сесть к другу пассажиром, выйди из своей машины, подойди к его машине и нажми **E** или коснись подсказки. [Как ехать вдвоём](docs/ride.md#поездка-на-двоих).
 

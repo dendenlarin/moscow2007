@@ -71,16 +71,18 @@ const line=course.flatMap(way).filter((p,i,a)=>!i||dist(a[i-1],p)>.1)
 if(dist(line[0],line.at(-1)!)>.01)throw Error('Не замкнут круг')
 let length=0
 const along=line.map((p,i)=>length+=i?dist(line[i-1],p):0)
+const names:string[]=[]
 const stops=stations.flatMap((ids,side)=>ids.map(id=>{
-  let best=4,at=0
+  let best=4,at=0,name:string|undefined
   for(const f of platforms)if(f.seed===id)for(let i=1;i<line.length;i++){
     if((along[i]<length*.5?0:1)!==side)continue
     const a=line[i-1],b=line[i],u=b.x-a.x,v=b.z-a.z
     const t=Math.max(0,Math.min(1,((f.p[0]-a.x)*u+(f.p[1]-a.z)*v)/(u*u+v*v)))
     const d=Math.hypot(f.p[0]-a.x-t*u,f.p[1]-a.z-t*v)
-    if(d<best){best=d;at=along[i-1]+dist(a,b)*t}
+    if(d<best){best=d;at=along[i-1]+dist(a,b)*t;name=f.stopName}
   }
-  if(!at)throw Error('Посадка вне пути '+id)
+  if(!at||!name)throw Error('Проверить путь и название остановки '+id)
+  names.push(name)
   // На Загородном метка пути оказывается напротив глухой стены.
   // Доводим оба вагона до открытой стороны квартала, не меняя ось пути.
   if(id===3865)at+=49
@@ -89,5 +91,5 @@ const stops=stations.flatMap((ids,side)=>ids.map(id=>{
 for(let i=1;i<stops.length;i++)if(stops[i][1]-stops[i-1][1]<900)
   throw Error('Проверить порядок посадок '+stops[i][0])
 const path=line.map(({x,z})=>[Math.round(x*100),Math.round(z*100)])
-writeFileSync('src/world/line26.json',JSON.stringify({path,stops})+'\n')
+writeFileSync('src/world/line26.json',JSON.stringify({path,stops,names})+'\n')
 console.log('Линия 26',Math.round(length),'м, точек',line.length,'остановок',stops.length)

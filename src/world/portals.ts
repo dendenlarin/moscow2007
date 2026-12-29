@@ -5,6 +5,22 @@ export const HEADROOM=4.94
 export const lip=1.03
 export type Opening={ring:number[];stairs?:boolean;minX:number;minZ:number;maxX:number;maxZ:number}
 
+// Как в excavate, проём справа от каждого ребра. Сдвигаем рёбра наружу
+// на r и пересекаем интервалы вдоль отрезка. Для точки оба конца совпадают.
+function meetsOpening(ring:number[],ax:number,az:number,bx:number,bz:number,r:number){
+  let from=0,to=1
+  for(let i=0,k=ring.length-2;i<ring.length;k=i,i+=2){
+    const x=ring[k],z=ring[k+1],dx=ring[i]-x,dz=ring[i+1]-z
+    const pad=r*Math.hypot(dx,dz)
+    const a=dx*(az-z)-dz*(ax-x)-pad,b=dx*(bz-z)-dz*(bx-x)-pad
+    if(a>0&&b>0)return false
+    if(a>0)from=Math.max(from,a/(a-b))
+    if(b>0)to=Math.min(to,a/(a-b))
+    if(from>to)return false
+  }
+  return true
+}
+
 /** Край двух смежных дорожных сегментов сходится по биссектрисе
  * поворота. Разрез грунта и укладка покрытия опираются на один скос. */
 export function joint(g:Roads,i:number,n:number){
@@ -36,6 +52,17 @@ export class Entrances {
   byCell=new Map<number,Opening[]>()
   readonly size:number
   constructor(size:number){this.size=size}
+  nearStairs(ax:number,az:number,bx:number,bz:number,r:number){
+    const minX=Math.min(ax,bx)-r,maxX=Math.max(ax,bx)+r,minZ=Math.min(az,bz)-r,maxZ=Math.max(az,bz)+r
+    for(let i=Math.floor(minX/this.size);i<=Math.floor(maxX/this.size);i++){
+      for(let j=Math.floor(minZ/this.size);j<=Math.floor(maxZ/this.size);j++){
+        const cuts=this.byCell.get(gridKey(i,j))
+        if(cuts)for(const c of cuts)if(c.stairs&&c.minX<=maxX&&c.maxX>=minX&&c.minZ<=maxZ&&c.maxZ>=minZ&&
+          meetsOpening(c.ring,ax,az,bx,bz,r))return true
+      }
+    }
+    return false
+  }
   blocked(x:number,z:number){
     const cuts=this.byCell.get(gridKey(Math.floor(x/this.size),Math.floor(z/this.size)))
     if(cuts)for(const cut of cuts)if(x>=cut.minX&&x<=cut.maxX&&z>=cut.minZ&&z<=cut.maxZ&&inside(x,z,cut.ring))return true

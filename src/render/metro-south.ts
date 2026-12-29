@@ -1,6 +1,7 @@
 // Дополнения к существующим Batch и Signs. Новых сцен и текстур нет.
 import {distance,mix} from '../math.ts'
 import {trackOffset,type Metro,type MetroBlock,type MetroRoom,type MetroStation} from '../world/metro.ts'
+import {bitzaPavilion} from './metro-bitza.ts'
 import {southEscalator,type southPortals} from '../world/metro-south.ts'
 import {Elevation} from './architecture.ts'
 import {Batch,LIT,PLAIN,tint,type P3} from './batch.ts'
@@ -149,6 +150,7 @@ export function southMouth(b:Batch,p:Portal,decor:Pick<Decor,'props'>){
     a.beam(x,.93,0,x,.93-drop,-run,.077,0xa6a7a5)
     for(let i=0;i<count;i+=5)a.box(x,-i*step-.1,-i*tread,.062,1.03,.062,0x777878)
   }
+  bitzaPavilion(b,p)
   b.level=level
   const [x,,z]=a.pt(0,0,-run-.09)
   decor.props.push({x,z,heading:e.inside.heading,kind:'metro',y:.94})

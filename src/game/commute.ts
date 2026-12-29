@@ -34,24 +34,72 @@ export class Commute {
   }
   get title(){
     const {id,kind,metroRide:r}=this.ride
-    if((kind==='bus'||kind==='van')&&typeof id==='number')return this.street?.stopName(id)
+    if((kind==='bus'||kind==='van'||kind==='tram')&&typeof id==='number')return this.street?.stopName(id,kind==='tram')
     return r?r.train.from.name+' → '+r.name:this.floor?.name
   }
   private get onward(){
     const train=this.ride.metroRide?.train
     return train&&this.metro.trains.find(t=>t.from===train.to&&t.side===train.side)
   }
+  /** Карта не переносит игрока между платформами и не разворачивает поезд. */
+  stationChoice(id:MetroId){
+    if(!this.hero.inMetro)return
+    const {stations}=this.metro,ride=this.ride.metroRide
+    const from=ride?.train.from??this.station
+    if(!from)return
+    const a=stations.indexOf(from),b=stations.findIndex(s=>s.id===id)
+    if(a<0||b<0)return
+    const via=stations[a+Math.sign(b-a)]
+    if(!ride&&a===b)return {ok:false,facts:'Ты на этой станции',note:'Выбери другую станцию на линии.'}
+    if(ride&&(a===b||via!==ride.train.to))return {
+      ok:false,facts:'Поезд идёт в другую сторону',
+      note:this.ride.elapsed<0?'Нажми E на стоянке и перейди на другой путь.':'Выйди на следующей станции и перейди на другой путь.'
+    }
+    const facts=ride?'Выйти на станции «'+stations[b].name+'»':'Сесть в сторону «'+via.name+'»'
+    const note=(ride?'Оставайся в вагоне. ':'У двери нажми E. ')+
+      (Math.abs(b-a)===1?'Выход на следующей станции.':'Промежуточных остановок до выхода — '+(Math.abs(b-a)-1)+'.')
+    return {ok:true,facts,note}
+  }
+  chooseStation(id:MetroId){
+    const plan=this.stationChoice(id)
+    if(!plan?.ok)return false
+    this.destination=id
+    this.hero.events.message(plan.facts)
+    return true
+  }
+  get alight(){
+    const id=this.destination
+    return id&&this.metro.stations.find(s=>s.id===id)
+  }
+  /** У мини-карты и подсказки у двери всегда одна и та же сторона. */
+  get toward(){
+    const end=this.alight
+    if(!end)return
+    const here=this.station
+    if(!here||end===here)return
+    const {stations}=this.metro,from=stations.indexOf(here)
+    return stations[from+Math.sign(stations.indexOf(end)-from)]
+  }
+  private get otherPlatform(){
+    const train=this.ride.boarding?.train
+    if(!train)return
+    const via=this.toward
+    if(via&&via!==train.to)return 'Другой путь · в сторону «'+via.name+'»'
+  }
+  private get through(){
+    return !!this.destination&&this.destination!==this.ride.metroRide?.to
+  }
   get nextAction(){
     if(!this.ride.metroRide)return ''
     if(this.ride.elapsed<0)return 'Выйти здесь'
     if(!this.onward)return ''
-    return this.destination?'Выйти на следующей':'Ехать дальше'
+    return this.through?'Выйти на следующей':'Ехать дальше'
   }
   toggleThrough(){
     if(this.ride.leavePlatform()){this.follow();return}
     const next=this.onward
     if(!next)return
-    this.destination=this.destination?undefined:
+    this.destination=this.through?undefined:
       (next.side<0?this.metro.stations.at(-1)!:this.metro.stations[0]).id
   }
   get hint(){
@@ -65,8 +113,10 @@ export class Commute {
     if(e)return 'E · В метро  /  '+e.name
     if(this.exit)return 'E · Выход в город'
     if(hero.inMetro&&ride.action){
-      const target=this.metro.stations.find(s=>s.id===this.destination)
-      return 'E · Сесть до станции «'+(target?.name??this.metro.board(hero.motion.x,hero.motion.z)?.name)+'»'
+      const other=this.otherPlatform
+      if(other)return other
+      const target=this.alight
+      return 'E · Сесть до станции «'+(target?.name??ride.boarding?.name)+'»'
     }
     if(ride.hint)return (ride.action?'E · '+ride.action+'  /  ':'')+ride.hint
     if(hero.inMetro&&this.floor){
@@ -76,7 +126,8 @@ export class Commute {
       const deep=(station?.depth??0)>40
       if(deep&&this.floor.zone==='stairs')return 'Эскалатор  ·  Середина для прохода пешком'
       if(deep&&this.floor.zone==='platform')return 'К открытым дверям  ·  Выход через эскалатор'
-      if(this.floor.zone==='platform')return 'К открытым дверям  ·  Выходы в торцах'
+      if(this.floor.zone==='platform')return station?.id==='novoyasenevskaya'?
+        'К открытым дверям  ·  Выход со стороны Ясенева':'К открытым дверям  ·  Выходы в торцах'
       if(this.floor.zone==='passage')return 'К поездам через турникеты'
       if(this.floor.zone==='lobby')return 'Вниз к поездам  ·  Наверх в город'
       return 'Лестница  ·  Shift для бега'
@@ -99,9 +150,9 @@ export class Commute {
     const e=station.entrances.find(e=>e.seed===door)??station.entrances[0]
     const index=this.metro.stations.indexOf(station),end=this.metro.stations.findIndex(s=>s.id===to)
     const next=end>=0&&end!==index?this.metro.stations[index+Math.sign(end-index)]:undefined
-    const r=next&&this.metro.rides.filter(r=>r.from===from&&r.to===next.id)[12]
+    const r=next&&this.metro.platformDoors(station.id).filter(r=>r.to===next.id)[12]
     const hero=this.hero
-    const road=hero.roads.stop(e.outside,160,0)
+    const road=hero.roads.byStop(e.outside,true)
     if(!road)return false
     this.reset()
     hero.teleport(road)
@@ -121,7 +172,7 @@ export class Commute {
   leave(e:MetroEntrance){
     this.reset()
     this.place(e.outside)
-    this.hero.road=this.hero.roads.stop(e.outside,160,0)??this.hero.road
+    this.hero.road=this.hero.roads.byStop(e.outside,true)??this.hero.road
   }
   reset(){
     this.hero.inMetro=this.hero.riding=this.cab=false
@@ -139,7 +190,7 @@ export class Commute {
     const p:TransitFrame={x:m.x,y:this.y,z:m.z,heading:m.heading,walking:hero.walking}
     if(hero.inMetro){
       p.metro=this.metro
-      p.through=!!this.destination&&this.destination!==this.ride.metroRide?.to
+      p.through=this.through
     }
     else this.street?.frame(p)
     return p
@@ -147,6 +198,7 @@ export class Commute {
   interact(){
     const entrance=this.entrance
     if(entrance){this.enter(entrance);return true}
+    if(this.otherPlatform)return true
     if(!this.ride.interact(this.frame()))return this.hero.inMetro
     this.follow()
     return true

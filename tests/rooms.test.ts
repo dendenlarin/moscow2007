@@ -6,7 +6,7 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {WebSocket} from 'ws'
 import {attachRooms,type RoomOptions} from '../server/rooms.ts'
 import {snapshot,Friend} from '../src/net/client.ts'
-import {bitAway,bitFoot,bitMetro,bitTransit,parkingKey,parkingSpot,seatDistance,seatRange,version,type Update,type Message} from '../src/net/protocol.ts'
+import {bitAway,bitFoot,bitMetro,bitTransit,parkingKey,parkingSpot,seatDistance,seatRange,moving,version,type Update,type Message} from '../src/net/protocol.ts'
 import {distance} from '../src/math.ts'
 import {fixture,places,roads} from './fixture.ts'
 import {BusService} from '../src/game/buses.ts'
@@ -288,6 +288,16 @@ test('Одна машина на двоих. Сервер отдаёт мест�
   a.send({type:'move',pose:{...start,x:start.x+2,vx:8}})
   const frame=await b.read('frame',f=>f.poses.some(([id,p])=>id===a.id&&p.vx===8))
   assert.equal(frame.poses.length,2,'пассажир не создаёт вторую машину')
+  // При долгом кадре окно водителя ещё не отправило новую позицию.
+  // Сервер запрещает выход даже после того, как перестал передвигать модель.
+  const stale=await b.read('frame',f=>f.poses.some(([id,p])=>id===a.id&&p.x===start.x+2&&!!(p.f&bitAway)))
+  const paused=stale.poses.find(([id])=>id===a.id)![1]
+  assert.equal(paused.vx,8,'задержка кадра не означает торможение')
+  const driver=new Friend({id:a.id,name:'Миша',slot:0,online:true},paused)
+  driver.add(paused,stale.time)
+  driver.sample(stale.time+550)
+  assert.equal(driver.x,paused.x,'на задержанном кадре не едем вперёд без водителя')
+  assert.ok(moving(driver.pose))
   b.send({type:'move',pose:{...start,x:1000},warp:true})
   b.send({type:'seat',driver:0})
   assert.match((await b.read('error')).text,/остановки/)

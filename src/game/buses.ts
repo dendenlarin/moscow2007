@@ -79,11 +79,14 @@ export class BusService {
   readonly bodies:Focus[]=[]
   constructor(private roads:Roads){}
 
-  private init(){
-    if(this.runs.length)return
+  get lines(){
     let lines=plans.get(this.roads)
     if(!lines){lines=busLines(this.roads);plans.set(this.roads,lines)}
-    for(const line of lines)for(let i=0;i<perLine;i++)this.runs.push(start(line,this.runs.length))
+    return lines
+  }
+  private init(){
+    if(this.runs.length)return
+    for(const line of this.lines)for(let i=0;i<perLine;i++)this.runs.push(start(line,this.runs.length))
   }
 
   reset(keepRuns=false){
