@@ -46,15 +46,20 @@ FORECOURTS={
 
 # Для дворов без внутренней сети восстановлены короткие подходы от
 # свободного края здания к ближайшей дорожке. У офиса на Гримау, 6,
-# у учебного корпуса 6А и на Ивана Бабушкина, 15 к5 учитываются узлы
-# ворот. Остальные калитки предполагаемые. Ключ — seed корпуса.
+# у учебного корпуса 6А, на Ивана Бабушкина, 15 к5 и у подписанных ниже
+# проходов есть точки ворот. Остальные калитки предполагаемые. Ключ —
+# seed корпуса для основного входа, номер узла для отдельной калитки.
 SCHOOL_WALKS={
     10:[(-3041.5,6534.9),(-3057.1,6493.3)],
     17473:[(-2510.7,6245.7),(-2506.5,6256.5)],
     17482:[(-2948.8,6240.5),(-2939.8,6218)],
     17485:[(-2885.4,6164.4),(-2901.2,6176.4)],
+    # Вавилова, 51. Общие ворота 13049517749 школы и ограды 218839299.
+    17987:[(-3414.6,6409.6),(-3428.8,6395.7),(-3431.4,6393.2)],
     24191:[(-3479.5,7333.2),(-3446.1,7353),(-3444.1,7354.2)],
     24192:[(-3388.5,7389.8),(-3362.8,7405.6)],
+    # Новочерёмушкинская, 39 к3. От западных ворот 3614945794 к тротуару.
+    24349:[(-2757,8351.5),(-2760.7,8347.1),(-2766,8344.4),(-2780.9,8343.8)],
     28615:[(-2452.3,7056.8),(-2447.6,7067.1)],
     28620:[(-2507.3,7007.5),(-2508.8,6995.8)],
     28622:[(-2230.1,6628.9),(-2230.9,6620.7)],
@@ -67,6 +72,11 @@ SCHOOL_WALKS={
     39099:[(-2785.2,7708.1),(-2791.1,7717.9)],
     40574:[(-3481.2,6833.4),(-3474.9,6837.1)],
     42523:[(-1686.6,6587.9),(-1670.4,6565.4)],
+    # Винокурова, 13А. Ворота 1710194095 напротив крыльца.
+    42538:[(-1773.4,6922.9),(-1776.8,6913.8),(-1781.7,6910.8)],
+    # От боковой калитки до стыка 100006375 и 158895380. Иначе низкая
+    # газонная ограда встаёт сразу за проёмом в основном заборе.
+    1710194093:[(-1746.9,6927.1),(-1744.6,6923)],
     42540:[(-1856.7,6717.5),(-1867.1,6711.1)],
     57904:[(-2549.6,6500.8),(-2590.2,6512),(-2591.4,6511.2)],
     57906:[(-2487.6,6537.6),(-2494.0,6534.1),(-2500.4,6546.2)],
@@ -208,13 +218,21 @@ def decorate(store,src):
     asphalt=list(shp.buffer(road_tree.geometries,widths,quad_segs=3))
     paths=[]
     lanes=[]
+    clearance=[]
     courts=[]
-    for kind,style,_,p in features(zone,store):
+    for kind,style,seed,p,size in features(zone,store):
         if kind==PATH and style in (5,6):
             # Это беговая дорожка, без кустов и дворовых ламп вдоль бровки.
             courts.append(p.buffer(1.65))
-        elif kind==PATH:
-            (lanes if style==2 else paths).append(p)
+        elif kind==PATH and style==2:
+            lanes.append(p)
+            # У 23 к4 на Новочерёмушкинской ограда 111093381 идёт вдоль
+            # проезда в 2,35 м от оси. С учётом 0,24 м в fence оставляем
+            # 2,30 м, иначе пропадает вся секция между двумя поворотами.
+            if size:clearance.append(size/20)
+            elif seed==35036203%65536 and p.distance(Point(-2492,7724))<1:clearance.append(2.06)
+            else:clearance.append(2.64)
+        elif kind==PATH:paths.append(p)
         elif kind in (PITCH,LOT,WATER):courts.append(p)
         elif kind in (RAIL,TRAM):asphalt.append(p.buffer(2.7))
     for seed,loop in FORECOURTS.items():
@@ -263,9 +281,13 @@ def decorate(store,src):
     for oid,x,z,t in src['nodes']:
         if not shp.contains_xy(zone,x,z):continue
         p=Point(x,z)
-        if t.get('barrier') in ('gate','lift_gate','entrance','wicket_gate','sliding_beam'):
-            gaps.append(p.buffer(2.15 if t.get('barrier')=='wicket_gate' else 3.1))
-            if t['barrier'] in ('lift_gate','gate'):gates.append((p,oid,t['barrier']))
+        barrier=t.get('barrier')
+        if barrier in ('gate','lift_gate','entrance','wicket_gate','kissing_gate','sliding_beam'):
+            # У школы на Новочерёмушкинской обе точки помечены gate,
+            # но проход 10265134485, в отличие от 2983674654, пешеходный.
+            foot=barrier in ('wicket_gate','kissing_gate') or t.get('motor_vehicle',t.get('vehicle'))=='no'
+            gaps.append(p.buffer(2.15 if foot else 3.1))
+            if not foot and barrier in ('lift_gate','gate'):gates.append((p,oid,barrier))
         if t.get('entrance'):gaps.append(p.buffer(2.45))
         typ=FURNITURE.get('lamp' if t.get('highway')=='street_lamp' else t.get('amenity'))
         if not typ:continue
@@ -291,7 +313,7 @@ def decorate(store,src):
         if typ==LAMP:lamps.append(p)
     # Не запираем ворота. Даже при отсутствии отдельной точки калитки
     # дорожка или проезд проходят сквозь ограду.
-    strips=shp.buffer(np.array(lanes,dtype=object),2.64,quad_segs=3).tolist()
+    strips=shp.buffer(np.array(lanes,dtype=object),clearance,quad_segs=3).tolist()
     pathsides=shp.buffer(np.array(paths,dtype=object),1.26,quad_segs=2).tolist()
     fences=[]
     unsafe=STRtree([*gaps,*strips,*pathsides,*asphalt,*furniture,*walls])
@@ -331,8 +353,15 @@ def decorate(store,src):
     # Открытые створки или поднятая стрела в местах реальных въездов.
     posts=STRtree([*walls,*asphalt,*furniture,*courts])
     for p,oid,kind in gates:
-        if not area.contains(p) or not touches(drives,p,1.65):continue
-        line=drives.geometries[drives.nearest(p)]
+        if not area.contains(p):continue
+        if touches(drives,p,1.65):
+            line=drives.geometries[drives.nearest(p)]
+        else:
+            # Подходы к аркам уже входят в граф улиц. Для них нужна
+            # точная привязка узла ворот и место под обе стойки.
+            i=road_tree.nearest(p)
+            line=road_tree.geometries[i]
+            if widths[i]>2.4 or line.distance(p)>.08:continue
         s=line.project(p)
         for ds in (0,-.85,.85,-1.75,1.75):
             if not 0<=s+ds<=line.length:continue

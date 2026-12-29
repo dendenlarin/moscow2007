@@ -58,6 +58,20 @@ jobs:
           retention-days: 1
           include-hidden-files: true
           if-no-files-found: ignore
+      - name: Проверить дворы и карту в Chrome
+        if: github.event_name == 'pull_request' && (endsWith(github.head_ref, '-academic') || endsWith(github.head_ref, '-petro'))
+        run: node scripts/district-check.mjs "$GITHUB_HEAD_REF"
+        env:
+          MSK_BROWSER: chrome
+          MSK_TIMEOUT: 150000
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.event_name == 'pull_request' && (endsWith(github.head_ref, '-academic') || endsWith(github.head_ref, '-petro'))
+        with:
+          name: tour
+          path: .cache/screen-tour-*.jpg
+          retention-days: 1
+          include-hidden-files: true
+          if-no-files-found: ignore
       - name: Проверить чистую установку с 12 локальными комнатами
         run: |
           printf '{"version":"%s"}' "$GITHUB_SHA" > dist/version.json

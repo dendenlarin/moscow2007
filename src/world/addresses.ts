@@ -1,7 +1,7 @@
 import {readData} from '../assets.ts'
 import {dist2, type Vec} from '../math.ts'
 import {drivable, LINK, ONE, TUNNEL, type Roads} from './roads.ts'
-import {AGES_YEAR,AGES_FLOORS,APPROX,CITY_YEAR, DISPUTED, HAS_HEIGHT, STUDY, WORKSITE, outlineYear,type DesignInfo} from './houses.ts'
+import {AGES_YEAR,AGES_FLOORS,APPROX,CITY_YEAR, DISPUTED, EDUCATION, HAS_HEIGHT, STUDY, WORKSITE, outlineYear,type DesignInfo} from './houses.ts'
 
 type AddressRow=[string,number,number,number,number,number,number,string?,number?,number?,number?]
 type Source=[street:string,rows:AddressRow[]][]
@@ -88,10 +88,11 @@ export function approach(g:Roads,info:AddressInfo){
   const p=g.nearest(from,150,(i,flags)=>road(i,flags)&&g.name(i)===info.street)||
     g.nearest(info,380,road)||g.nearest(info,1400,drivable)
   if(!p)return
-  // Во втором ряду домов удобнее подъехать со двора. Если у улицы
-  // есть близкая точка остановки, сохраняем знакомый вид на главный фасад.
-  const yard=p.distance>33?g.courts?.address(info):null
-  const target=yard&&dist2(info,yard)<(p.distance-6)**2?yard:g.point(p.id,p.t,g.attr[p.id]&ONE?0:g.width[p.id]*.24)
+  // У школы проход к крыльцу важнее расстояния до центра корпуса.
+  // У остальных зданий сохраняем вид с улицы, если двор не ближе.
+  const yard=p.distance>33||info.flags&EDUCATION?g.courts?.address(info):null
+  const target=yard&&(yard.byGate||p.distance>33&&dist2(info,yard)<(p.distance-6)**2)
+    ?yard:g.point(p.id,p.t,g.attr[p.id]&ONE?0:g.width[p.id]*.24)
   return {title:info.street+', '+info.no,target,house:info}
 }
 

@@ -6,7 +6,7 @@ from collections import Counter
 import orjson
 import shapely as shp
 from shapely import Point,Polygon,LineString
-from academic_era import YARDS_2016
+from academic_era import LANE_WIDTH_DM,YARDS_2016
 from academic_survey import regions
 from current_roads import DRIVES
 from courtyard_detail import AREA,lines,avoid,touches
@@ -176,12 +176,10 @@ def build(store,types,obstacles,streets,kept,lengths,src):
                 # соединения и общие узлы, в том числе у парковочных рядов.
                 # 3,16 м между стенами достаточно для одиночной машины.
                 # Иначе обрывается досягаемый последний ряд у «Горняка».
-                # У спортзала школы № 625 проезд идёт вдоль стены в 1,49 м.
-                # Сохраняем исходную ось с проверкой габарита узкого проезда.
-                margin=1.48 if oid==294747459 else 1.58
-                for run in lines(avoid(obstacles,path,margin if drive else .33)):
+                for run in lines(avoid(obstacles,path,1.58 if drive else .33)):
                     if run.length<.51:continue
-                    store.line(PATH,list(run.coords),oid,types[key][1])
+                    width=LANE_WIDTH_DM.get(oid,0) if drive else 0
+                    store.line(PATH,list(run.coords),oid,types[key][1],width_dm=width)
                     if drive and t.get('surface')=='concrete:plates':
                         # На Большой Черёмушкинской настил виден и водителю,
                         # и построителю маршрута поверх обособленных рельсов.

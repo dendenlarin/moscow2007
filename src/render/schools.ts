@@ -2,7 +2,7 @@ import porches from '../world/academic-porches.json'
 import {along,area,clamp,gridKey,inside} from '../math.ts'
 import {ground} from '../world/relief.ts'
 import {CELL} from '../world/roads.ts'
-import {HOUSE,LOT,PATH,PAVING,PITCH,TREE,WATER,YARD,type CityData,type Feature} from '../world/tiles.ts'
+import {HOUSE,LOT,PATH,PAVING,PITCH,TREE,WATER,YARD,laneWidth,type CityData,type Feature} from '../world/tiles.ts'
 import {eachWall,type Elevation} from './architecture.ts'
 import {BARE,BARE_BRICK,type Batch,CURTAIN,FELT,GRAIN,OFFICE,PANE,SASH,SLABS,tint} from './batch.ts'
 import type {Address} from './plates.ts'
@@ -37,7 +37,7 @@ function surroundings(f:Feature,world:CityData){
 type Yard=ReturnType<typeof surroundings>
 
 function clearance(o:Feature){
-  if(o.kind===PATH)return 2.16 // Половина ширины дворового проезда.
+  if(o.kind===PATH)return laneWidth(o)*.5
   if(o.kind===TREE)return o.style>=8?.85:.45
   if(o.kind!==YARD)return 0
   if(o.style===5||o.style===6)return 1.44 // Парковочный карман.
@@ -77,7 +77,7 @@ function approach(a:Elevation,w:number,yard:Yard){
     if(o.maxX<x-score-3||o.minX>x+score+3||o.maxZ<z-score-3||o.minZ>z+score+3)continue
     const p=o.p,line=o.kind===PATH
     if(!line&&inside(x,z,p))return
-    const r=!line?0:o.style===2?2.16:o.style===3?.66:o.style===4?.94:o.style===1?1.075:.775
+    const r=!line?0:o.style===2?laneWidth(o)*.5:o.style===3?.66:o.style===4?.94:o.style===1?1.075:.775
     for(let i=line?2:0;i<p.length;i+=2){
       const j=i?i-2:p.length-2,dx=p[i]-p[j],dz=p[i+1]-p[j+1]
       const t=along(x,z,p[j],p[j+1],dx,dz),lengthOnMap=Math.hypot(dx,dz)||1

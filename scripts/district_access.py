@@ -16,7 +16,7 @@ from academic_survey import buildings, regions
 from academic import bounds
 from elevation import roads
 from housing import INDUSTRIAL
-from current_blocks import GARAGE
+from current_blocks import EDUCATION,GARAGE
 from scenery import RAIL, TRAM, LOT, PATH, PITCH, WATER, PAVING
 from roads import TUNNEL, BRIDGE, NO_TRAFFIC
 from quays import half_width
@@ -24,6 +24,14 @@ from markings import street_paint
 from profiles import read
 from volumes import decode
 from osm09 import OUT, CACHE, pack
+
+SCHOOLS=sum(EDUCATION.values())
+# У этих учреждений от двери идут несколько дорожек. Указываем только
+# последний участок от калитки до проезда, с любым порядком вершин.
+GATE_WALKS={
+    ('Новочерёмушкинская улица','3'):(1153207998,(-1957.6,6691.8)),  # 10265134485
+    ('Большая Черёмушкинская улица','14А'):(1297162394,(-1977.2,7249.7)),  # 10287264443
+}
 
 
 def main_roads(area,archways=False):
@@ -60,13 +68,13 @@ def features(area,store=None):
     for i,j,key in regions(area):
         for layer in ('archive','infill','grounds'):
             rows=store.tiles.get((i,j),[]) if store and layer=='grounds' else read(layer+'/'+key+'.bin')
-            for kind,style,_,seed,*loop in rows:
+            for kind,style,size,seed,*loop in rows:
                 if kind not in (PATH,PITCH,WATER,RAIL,TRAM,LOT) and not (kind==PAVING and style==1):continue
                 points=decode(loop,i,j)
                 geom=LineString(points) if kind in (PATH,RAIL,TRAM) else Polygon(points)
                 if not area.contains(geom.centroid):continue
                 if not geom.is_valid:geom=geom.buffer(0)
-                yield kind,style,seed,geom
+                yield kind,style,seed,geom,size
 
 
 def crossing_ramps(lines,decks,tracks,streets):
@@ -94,10 +102,22 @@ def survey(store=None):
     homes=list(buildings(area.buffer(120),solid=True))
     solids=[g for _,g,_,_ in homes]
     lines=[]
+    narrow_ends={}
     tracks=[]
     decks=[]
-    for kind,style,seed,p in features(area,store):
-        if kind==PATH and style==2:lines.append((seed,p))
+    # Подходы от крыльца записаны с ключом корпуса. Отбираем их при
+    # чтении покрытия, вместе с проходами через размеченные ворота.
+    walks={key[3]:[] for key,_,row,_ in homes if row[7]&SCHOOLS}
+    for oid,_ in GATE_WALKS.values():walks[oid%65536]=[]
+    for kind,style,seed,p,size in features(area,store):
+        if kind==PATH and style==2:
+            lines.append((seed,p))
+            if size:
+                # У тротуара раструб должен сходиться к ширине двора.
+                # Ключ в той же сетке дециметров, что и узлы графа.
+                for x,z in (p.coords[0],p.coords[-1]):
+                    narrow_ends[round(x*10),round(z*10)]=size/20
+        if kind==PATH and style==4 and seed in walks:walks[seed].append(p)
         if kind in (WATER,PITCH):solids.append(p)
         if kind==RAIL:solids.append(p.buffer(1.7))
         if kind==TRAM:tracks.append(p)
@@ -109,7 +129,7 @@ def survey(store=None):
         # это оставляет на переезде коридор ±0,63 м для оси машины.
         openings=shp.union_all([p for _,p in decks]).buffer(1.05)
         tracks=[p.difference(openings) if p.intersects(openings) else p for p in tracks]
-    return area,[p for _,p in lines],STRtree(solids),STRtree(tracks),ramps
+    return area,[p for _,p in lines],STRtree(solids),STRtree(tracks),ramps,walks,narrow_ends
 
 
 def segments(lines):
@@ -214,7 +234,7 @@ def make_graph(area,lanes,solids,tracks):
     return dict(nodes=nodes,edges=routes,gates=exits),lost
 
 
-def entrances_at_curb(data,area):
+def entrances_at_curb(data,area,narrow_ends):
     """Проекция дворового проезда на край проезжей части. Общая ось
     нужна и для плавного раструба во дворе, и для выреза в бордюре.
     """
@@ -259,7 +279,9 @@ def entrances_at_curb(data,area):
     ports={k for k,_,_ in data['gates']}
     for k,i,_ in data['gates']:
         if flags[i]&TUNNEL:continue
-        for other in ways[k]:add(i,np.array(nodes[k]),nodes[other],2.16,k,other)
+        x,z,_=data['nodes'][k]
+        half=narrow_ends.get((x,z),2.16)
+        for other in ways[k]:add(i,np.array(nodes[k]),nodes[other],half,k,other)
     # Часть проездов входит непосредственно в граф улиц, включая въезд
     # напротив Ферсмана. Их нет среди конечных точек дворового графа.
     ids,_,_=main_roads(area.buffer(25))
@@ -313,7 +335,7 @@ def entrances_at_curb(data,area):
     print('Въезды',len(unique),'прерывания бордюра',len(cuts))
     return unique,sorted(cuts)
 
-def address_stops(data,area,solids):
+def address_stops(data,area,solids,walks):
     # За ключ берём целочисленные координаты из справочника игры.
     by_address=defaultdict(list)
     for street,rows in read('addresses.bin'):
@@ -321,6 +343,24 @@ def address_stops(data,area,solids):
             if -4400<x<-1180 and 4600<z<8750:by_address[street,no].append((x,z))
     points=[(x/10,z/10) for x,z,_ in data['nodes']]
     lanes=STRtree([LineString([points[a],points[b]]) for a,b in data['edges']])
+    def school_stop(geom,row):
+        # Поиск от ближайшей стены уводит за глухую ограду. Берём конец
+        # прохода только на доступной оси. Ключ проверяем по положению.
+        oid,gate=GATE_WALKS.get((row[12],row[13]),(row[2],None))
+        for path in walks.get(oid%65536,()):
+            start=Point(path.coords[0])
+            tip=Point(path.coords[-1])
+            if gate:
+                marker=Point(gate)
+                if tip.distance(marker)<=.1:tip=start
+                elif start.distance(marker)>.1:continue
+            elif geom.distance(start)>3.6:continue
+            if len(solids.query(tip,predicate='dwithin',distance=2.4)):continue
+            line=lanes.geometries[lanes.nearest(tip)]
+            if line.distance(tip)<.08:
+                # Последний флаг отличает подход к калитке от обычной
+                # проекции на ближайший к центру дома проезд.
+                return [round(tip.x*10),round(tip.y*10),1]
     entrances={}
     for i,j,file in regions(area):
         houses=read('housing/'+file+'.bin')
@@ -342,6 +382,12 @@ def address_stops(data,area,solids):
         center=geom.centroid
         house=min(by_address[row[12],row[13]],key=lambda v:center.distance(Point(v)),default=None)
         if not house or center.distance(Point(house))>12:continue
+        if row[7]&SCHOOLS:
+            stop=school_stop(geom,row)
+            if stop:
+                result[house]=stop
+                identified+=int(key in entrances)
+                continue
         # Сначала берём выход в полуплоскости реального подъезда. Если
         # дверей нет, ищем короткий свободный подход от края дома.
         candidates=[]
@@ -370,11 +416,11 @@ def address_stops(data,area,solids):
 
 
 def bake(store=None):
-    area,lanes,solids,tracks,ramps=survey(store)
+    area,lanes,solids,tracks,ramps,walks,narrow_ends=survey(store)
     data,lost=make_graph(area,lanes,solids,tracks)
     data['ramps']=ramps
-    data['houses']=address_stops(data,area,solids)
-    data['entries'],data['curbs']=entrances_at_curb(data,area)
+    data['houses']=address_stops(data,area,solids,walks)
+    data['entries'],data['curbs']=entrances_at_curb(data,area,narrow_ends)
     data['paint'],data['fills']=street_paint()
     pack(OUT/'access.bin',orjson.dumps(data))
     (CACHE/'access-lost.json').write_bytes(orjson.dumps(lost))

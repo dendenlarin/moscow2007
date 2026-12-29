@@ -1,6 +1,7 @@
 import type {Feature} from './tiles.ts'
 import {cheryomushkiYards} from './cheremushkinskaya.ts'
 import {parkingWalk} from './cheremushki-walk.ts'
+import {rinkYards} from './rink-courts.ts'
 import {inside} from '../math.ts'
 
 /** Два младших бита задают год контура, остальные — происхождение сведений.
@@ -8,7 +9,7 @@ import {inside} from '../math.ts'
  * год из перечня 2014 г. Различаем неизвестный год (0) и годы со спорами. */
 export const CITY_YEAR=4, HAS_HEIGHT=8, LATER=16, STUDY=32, DISPUTED=64, RESIDENTIAL=128, INDUSTRIAL=256
 export const AGES=512,APPROX=1024,AGES_YEAR=2048,AGES_FLOORS=4096,TOWER=8192,WORKSITE=16384,CURRENT=32768
-export const GARAGE=65536,SCHOOL=131072,NURSERY=262144,COLLEGE=524288,RETAIL=1048576
+export const GARAGE=65536,SCHOOL=131072,NURSERY=262144,COLLEGE=524288,RETAIL=1048576,SKYBRIDGE=2097152
 export const EDUCATION=SCHOOL|NURSERY|COLLEGE
 export const outlineYear=(flags:number)=>[2009,2016,2026,2023][flags&3]
 export type DesignInfo = { design?:string;designYear?:number;entranceCount?:number;entranceYear?:number }
@@ -89,6 +90,7 @@ export function patchHouses(data:Housing,layers:(Feature|undefined)[][],x:number
       return {x:(x0+x1)*.05,z:(z0+z1)*.05,half:r*.1,length:d*.1,c:dz/d,s:dx/d}
     })}
   }
+  if(x===-4096&&z===6144&&layers[2])rinkYards(layers[2],layers[3])
 }
 
 export function inFeature(f:Feature,x:number,z:number){

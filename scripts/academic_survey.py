@@ -11,7 +11,7 @@ from quays import half_width
 from shapely import Polygon, Point, LineString
 from shapely.strtree import STRtree
 from academic import bounds
-from current_blocks import GARAGE,SCHOOL,NURSERY,COLLEGE
+from current_blocks import GARAGE,SCHOOL,NURSERY,COLLEGE,open_below
 from profiles import read
 from scenery import STOP
 from house_keys import key as address,register
@@ -40,7 +40,7 @@ def buildings(p,solid=False):
                 if kind:continue
                 k=(layer,index)
                 row=lookup.get(k)
-                if row and len(row)==3:continue
+                if row and (len(row)==3 or solid and open_below(row)):continue
                 geom=Polygon(decode(loop,i,j))
                 if not p.contains(geom.centroid):continue
                 if row and len(row)>14:

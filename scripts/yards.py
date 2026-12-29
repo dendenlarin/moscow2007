@@ -14,6 +14,7 @@ from elevation import roads,TUNNEL,BRIDGE
 from profiles import read
 from volumes import decode
 from housing import DISPUTED,RESIDENTIAL
+from current_blocks import open_below
 from courtyard_detail import AREA,compile_detail
 from academic_era import yard_items,YARDS_2016
 import current_grounds
@@ -59,7 +60,7 @@ def survey(catalog):
                 k=row[0]
                 if k==HOUSE:
                     r=home.get((l,i))
-                    if r is not None and len(r)==3:continue
+                    if r is not None and (len(r)==3 or open_below(r)):continue
                     holes=[decode(q,x,z) for q in r[14]] if r and len(r)>14 else None
                     p=Polygon(decode(row[4:],x,z),holes)
                     if not p.is_valid:p=p.buffer(0)

@@ -7,7 +7,8 @@ export type AccessData={
   nodes:[number,number,number][]
   edges:[number,number][]
   gates:[number,number,number][]
-  houses:[number,number,number,number][]
+  // Пятый элемент записи отмечает остановку у прохода к крыльцу.
+  houses:[number,number,number,number,number?][]
   entries?:[number,number,number,number,number,number,number?][]
   curbs?:[number,number,number,number][]
   paint?:[number,number,number,number,number,number?,number?][]
@@ -38,7 +39,7 @@ export class Courtyards {
   readonly ramps=new Map<number,Ramp>()
   readonly entries=new Map<number,Driveway[]>()
   readonly curbs=new Map<number,{side:number;lo:number;hi:number}[]>()
-  private houses=new Map<string,Vec>()
+  private houses=new Map<string,Vec & {byGate:boolean}>()
   constructor(roads:Roads,data:AccessData){
     // Сантиметры. Между торцом плиты и началом спуска ещё могут идти рельсы.
     for(const [id,a,b,u,v,x,z,w] of data.ramps??[]){
@@ -48,7 +49,7 @@ export class Courtyards {
     }
     this.nodes=data.nodes.map(([x,z,exit])=>({x:x*.1,z:z*.1,exit,links:[]}))
     this.gates=data.gates.map(([node,id,t])=>this.nodes[node].gate=roads.point(id,t))
-    for(const [x,z,u,v] of data.houses)this.houses.set(x+','+z,{x:u*.1,z:v*.1})
+    for(const [x,z,u,v,gate] of data.houses)this.houses.set(x+','+z,{x:u*.1,z:v*.1,byGate:!!gate})
     for(const [id,side,t,r,w,depth,paired] of data.entries??[]){
       const list=this.entries.get(id)??[],at=t*.1,slope=r*.01
       const half=w*.1*Math.hypot(1,slope)
@@ -107,7 +108,9 @@ export class Courtyards {
   }
   address(p:Vec){
     const stop=this.houses.get(p.x+','+p.z)
-    return stop?this.nearest(stop,.2):null
+    if(!stop)return null
+    const point=this.nearest(stop,.2)
+    return point&&{...point,byGate:stop.byGate}
   }
   rampAt(x:number,z:number){
     for(const r of this.ramps.values()){
