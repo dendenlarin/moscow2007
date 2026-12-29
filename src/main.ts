@@ -115,7 +115,7 @@ async function start(){
   const actors=new Actors(stage),guide=new Guide(stage,roads),rain=new Rain(stage)
   const net=new Online(hero,traffic,s)
   const tags=new FriendLabels()
-  const atlas=new Atlas(roads,world,j,net,trip.metro,traffic.buses)
+  const atlas=new Atlas(roads,world,j,net,trip,traffic.buses)
   const hud=new Hud(atlas)
   const menu=new Menu(stage,hero,atlas,j,save)
   const sound=new Sound(s)
@@ -286,6 +286,10 @@ async function start(){
       case 'route':{
         const place=menu.map?.selected
         if(place){
+          if(hero.inMetro&&place.stop?.station){
+            if(trip.chooseStation(place.stop.station))screen(null)
+            return
+          }
           j.mark(place.target,place.title)
           screen(null)
           if(!j.route)hud.message('Связного пути нет. Отметка осталась на карте')

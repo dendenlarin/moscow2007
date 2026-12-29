@@ -130,7 +130,8 @@ export class BigMap {
     this.resize()
     this.list()
     if(compact())show('map-list',false)
-    if(j.target && j.job<0){
+    if(hero.inMetro&&!this.atlas.relief)this.setLines(true,atlas.lines.findIndex(l=>l.stops[0]?.station))
+    else if(j.target && j.job<0){
       const road=this.atlas.roads.stop(j.target,100,j.target.y)
       if(road)this.choose({target:road,title:j.label})
     }
@@ -340,10 +341,11 @@ export class BigMap {
     const name=place.target.court!==undefined?'Дворовый проезд':g.name(place.target.id)
     const house=place.house
     const d=place.stop&&distance(place.target,place.stop)
-    const about=house?evidence(house):place.stop?{
+    const ride=place.stop?.station&&this.atlas.trip.stationChoice(place.stop.station)
+    const about=ride??(house?evidence(house):place.stop?{
       facts:d&&d>=5?'От дороги до точки около '+formatDistance(d):'У обочины',
       note:place.stop.note
-    }:place.view
+    }:place.view)
     $('destination').innerHTML=`
       <div class="destination-title">
         ${icon('pin',22)}
@@ -352,9 +354,9 @@ export class BigMap {
       </div>
       ${about?'<div class="history"><b>'+escapeText(about.facts)+'</b><small>'+escapeText(about.note)+'</small></div>':''}
       <div id="road-profile" hidden></div>
-      ${where.job>=0?'<p class="warning">При смене цели текущий заказ прервётся</p>':''}
+      ${!ride&&where.job>=0?'<p class="warning">При смене цели текущий заказ прервётся</p>':''}
       ${this.atlas.net.racing?'<p class="warning">Во время заезда следуй к золотым отметкам</p>':`
-      <div class="map-actions"><button data-do="route" class="primary">${icon('go',18)} Маршрут</button>
+      <div class="map-actions"><button data-do="route" class="primary" ${ride&&!ride.ok?'disabled':''}>${icon('go',18)} ${ride?'Доехать':'Маршрут'}</button>
       <button data-do="teleport" class="secondary">${icon('bolt',16)} Перенестись</button></div>
       ${this.atlas.net.connected?'<button data-do="pin" class="secondary">'+icon('friends',17)+' Точка встречи для всех</button>':''}
       ${where.target&&where.job<0?'<button data-do="cancel" class="plain">Убрать маршрут</button>':''}`}`

@@ -148,3 +148,51 @@ test('По умолчанию один перегон. Можно остатьс
     assert.equal(trip.floor?.zone,'platform')
   }
 })
+
+test('Из карты выбираем любую станцию и едем в обе стороны без переноса между залами',()=>{
+  const {hero}=fixture(),trip=new Commute(hero),all=trip.metro.stations
+  assert.equal(trip.stationChoice('teplystan'),undefined)
+  for(const [a,from] of all.entries())for(const [b,to] of all.entries()){
+    if(a===b)continue
+    const direction=Math.sign(b-a)
+    assert.ok(trip.start(from.id,all[a+direction].id,0))
+    assert.ok(!trip.chooseStation(from.id))
+    const p=snapshot(hero,false)
+    assert.ok(trip.chooseStation(to.id))
+    assert.deepEqual(snapshot(hero,false),p)
+    assert.ok(trip.hint.includes(to.name))
+    trip.interact()
+    for(let i=a;i!==b;i+=direction){
+      const r=trip.ride.metroRide!
+      assert.equal(r.from,all[i].id)
+      assert.equal(r.to,all[i+direction].id)
+      assert.ok(!trip.chooseStation(from.id))
+      if(trip.ride.elapsed<0)trip.update(3)
+      trip.update(r.duration)
+    }
+    assert.equal(trip.station?.id,to.id)
+    assert.ok(hero.walking&&!hero.riding)
+  }
+})
+
+test('У другого пути подсказка, а в пути можно сменить цель и выйти на ближайшей',()=>{
+  const {hero}=fixture(),trip=new Commute(hero)
+  trip.start('akademicheskaya','profsoyuznaya',0)
+  assert.ok(trip.chooseStation('shabolovskaya'))
+  assert.match(trip.hint,/Другой путь.*Ленинский проспект/)
+  assert.ok(trip.interact()&&!trip.ride.active)
+  assert.ok(trip.chooseStation('konkovo'))
+  trip.interact()
+  assert.ok(!trip.chooseStation('shabolovskaya'))
+  assert.equal(trip.nextAction,'Выйти на следующей')
+  assert.ok(trip.chooseStation('profsoyuznaya'))
+  assert.equal(trip.nextAction,'Ехать дальше')
+  trip.toggleThrough()
+  trip.update(trip.ride.metroRide!.duration)
+  assert.equal(trip.nextAction,'Выйти здесь')
+  assert.ok(trip.chooseStation('cheryomushki'))
+  trip.update(3)
+  trip.update(trip.ride.metroRide!.duration)
+  assert.equal(trip.station?.id,'cheryomushki')
+  assert.ok(!trip.ride.active)
+})

@@ -41,17 +41,54 @@ export class Commute {
     const train=this.ride.metroRide?.train
     return train&&this.metro.trains.find(t=>t.from===train.to&&t.side===train.side)
   }
+  /** Карта не переносит игрока между платформами и не разворачивает поезд. */
+  stationChoice(id:MetroId){
+    if(!this.hero.inMetro)return
+    const {stations}=this.metro,ride=this.ride.metroRide
+    const from=ride?.train.from??this.station
+    if(!from)return
+    const a=stations.indexOf(from),b=stations.findIndex(s=>s.id===id)
+    if(a<0||b<0)return
+    const via=stations[a+Math.sign(b-a)]
+    if(!ride&&a===b)return {ok:false,facts:'Ты на этой станции',note:'Выбери другую станцию на линии.'}
+    if(ride&&(a===b||via!==ride.train.to))return {
+      ok:false,facts:'Поезд идёт в другую сторону',
+      note:this.ride.elapsed<0?'Нажми E на стоянке и перейди на другой путь.':'Выйди на следующей станции и перейди на другой путь.'
+    }
+    const facts=ride?'Выйти на станции «'+stations[b].name+'»':'Сесть в сторону «'+via.name+'»'
+    const note=(ride?'Оставайся в вагоне. ':'У двери нажми E. ')+
+      (Math.abs(b-a)===1?'Выход на следующей станции.':'Промежуточных остановок до выхода — '+(Math.abs(b-a)-1)+'.')
+    return {ok:true,facts,note}
+  }
+  chooseStation(id:MetroId){
+    const plan=this.stationChoice(id)
+    if(!plan?.ok)return false
+    this.destination=id
+    this.hero.events.message(plan.facts)
+    return true
+  }
+  private get otherPlatform(){
+    const train=this.ride.boarding?.train
+    if(!this.destination||!train)return
+    const {stations}=this.metro,from=stations.indexOf(train.from)
+    const end=stations.findIndex(s=>s.id===this.destination)
+    const via=stations[from+Math.sign(end-from)]
+    if(via!==train.to)return 'Другой путь · в сторону «'+via.name+'»'
+  }
+  private get through(){
+    return !!this.destination&&this.destination!==this.ride.metroRide?.to
+  }
   get nextAction(){
     if(!this.ride.metroRide)return ''
     if(this.ride.elapsed<0)return 'Выйти здесь'
     if(!this.onward)return ''
-    return this.destination?'Выйти на следующей':'Ехать дальше'
+    return this.through?'Выйти на следующей':'Ехать дальше'
   }
   toggleThrough(){
     if(this.ride.leavePlatform()){this.follow();return}
     const next=this.onward
     if(!next)return
-    this.destination=this.destination?undefined:
+    this.destination=this.through?undefined:
       (next.side<0?this.metro.stations.at(-1)!:this.metro.stations[0]).id
   }
   get hint(){
@@ -65,8 +102,10 @@ export class Commute {
     if(e)return 'E · В метро  /  '+e.name
     if(this.exit)return 'E · Выход в город'
     if(hero.inMetro&&ride.action){
+      const other=this.otherPlatform
+      if(other)return other
       const target=this.metro.stations.find(s=>s.id===this.destination)
-      return 'E · Сесть до станции «'+(target?.name??this.metro.board(hero.motion.x,hero.motion.z)?.name)+'»'
+      return 'E · Сесть до станции «'+(target?.name??ride.boarding?.name)+'»'
     }
     if(ride.hint)return (ride.action?'E · '+ride.action+'  /  ':'')+ride.hint
     if(hero.inMetro&&this.floor){
@@ -140,7 +179,7 @@ export class Commute {
     const p:TransitFrame={x:m.x,y:this.y,z:m.z,heading:m.heading,walking:hero.walking}
     if(hero.inMetro){
       p.metro=this.metro
-      p.through=!!this.destination&&this.destination!==this.ride.metroRide?.to
+      p.through=this.through
     }
     else this.street?.frame(p)
     return p
@@ -148,6 +187,7 @@ export class Commute {
   interact(){
     const entrance=this.entrance
     if(entrance){this.enter(entrance);return true}
+    if(this.otherPlatform)return true
     if(!this.ride.interact(this.frame()))return this.hero.inMetro
     this.follow()
     return true

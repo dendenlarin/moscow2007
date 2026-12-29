@@ -26,7 +26,7 @@
 
 **У «Академической»** садись на [автобус № 196](https://moscow2007.dendenlarin.online/?transit=bus) вдоль Профсоюзной или на [жёлтую маршрутку № 329м](https://moscow2007.dendenlarin.online/?transit=van) по Дмитрия Ульянова. На коротких игровых кругах 12 и 8 остановок. В комнате рейсы общие.
 
-**Прокатись в метро** от «Академической» [к «Профсоюзной»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=profsoyuznaya) или [к «Ленинскому проспекту»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=leninsky). Нажми **E** у двери. В пути **C** переключает салон и вид из кабины. [Начать у входа с улицы](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&entrance=18820).
+**Прокатись в метро** от «Академической» [к «Профсоюзной»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=profsoyuznaya) или [к «Ленинскому проспекту»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=leninsky). На платформе нажми **M**, выбери станцию и «Доехать». Садись по **E**. В пути можно поменять станцию высадки на карте. **C** переключает салон и вид из кабины. [Начать у входа с улицы](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&entrance=18820).
 
 **Ехать дальше** можно без пересадки. Открой [четыре перегона до «Третьяковской»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=tretyakovskaya) или [восемь до «Новоясеневской»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=novoyasenevskaya). По пути **E** меняет решение об остановке. [Станции, входы и подробности](docs/metro.md).
 
