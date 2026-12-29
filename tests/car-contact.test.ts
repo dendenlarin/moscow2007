@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {carMass,collideBox,collidePolygon,idle,Motion,SurfaceContacts} from '../src/game/physics'
 import {collideCar,contactMotion,laneBlend,stepDriverContact,stepParkedContact} from '../src/game/car-contact'
+import {hitPair,hitTraffic,trafficFrame,chainContacts} from '../server/impacts'
+import {bitAway,bitFoot,type Bump,type Pose} from '../src/net/protocol'
 import {Player,type Street} from '../src/game/player'
 import {Traffic,type Driver} from '../src/game/traffic'
 import {shapes,type CarKind} from '../src/models/cars/spec'
@@ -305,4 +307,71 @@ test('Удар в середину двери сдвигает вторую ма
     }
     assert.ok(target.x>3.1,'Сдвиг за секунду '+target.x)
   }
+})
+
+test('Комната повторяет измеренный удар на сервере и передаёт поперечную скорость только при скольжении',()=>{
+  const {hero,g}=road()
+  const b={...driver(0),x:0,z:0,done:25}, c={...b}
+  const msg:Bump[]=[]
+  hero.onBump=hit=>msg.push(hit)
+  const p:Pose={x:-3.265,z:0,vx:11,vz:0,h:Math.PI/2,k:'sedan',f:0,c:0,y:.09}
+  hero.motion.snap({...p,heading:p.h})
+  hero.motion.vx=p.vx
+  for(let i=0;i<5;i++)hero.update(dt,idle,0,0,{parked:[],obstacles:[]},[b])
+  assert.equal(msg.length,1)
+  const request=msg[0]
+  assert.equal(trafficFrame(c).length,9)
+  for(const other of [{...p,x:-40},{...p,y:5.09},{...p,f:bitFoot},{...p,f:bitAway},{...p,vx:-10}]){
+    assert.equal(hitTraffic(other,c,request,42),false)
+    close(c.x,0)
+  }
+  for(const bad of [{yaw:10},{dx:NaN},{id:900},{vx:Infinity},{dz:56},{vx:41},{h:3.1}])
+    assert.equal(hitTraffic(p,c,{...request,...bad},42),false)
+  assert.equal(hitTraffic(p,c,request,510),false)
+  assert.ok(hitTraffic(p,c,request,42))
+  close(contactMotion(b)!.vx,contactMotion(c)!.vx,.001)
+  const frame=trafficFrame(c)
+  assert.equal(frame.length,12)
+  assert.ok(frame[9]!>120)
+  for(let i=1;i<=20;i++){
+    stepDriverContact(c,.05,g)
+    if(i===2)assert.ok(c.x>.5)
+    if(i===10)assert.ok(c.x>2)
+  }
+  assert.ok(c.x>3.1)
+  for(let i=0;i<40;i++)stepDriverContact(c,.05,g)
+  assert.equal(trafficFrame(c).length,9)
+})
+
+test('Удар друзей учитывает уровень, смещает второй кузов и не меняет курс ведущего при центральном контакте',()=>{
+  const a:Pose={x:-3.1,z:0,y:.09,h:Math.PI/2,k:'sedan',vx:11,vz:0,c:1,f:0}
+  const b:Pose={...a,h:0,vx:0,x:0}
+  for(const other of [{...b,f:bitFoot},{...b,f:bitAway},{...b,x:5},{...b,y:5}])
+    assert.equal(hitPair(a,other),undefined)
+  const [first,second]=hitPair(a,b)!
+  close(first.dvx+second.dvx,0)
+  close(first.yaw,0)
+  assert.ok(first.contact.z< -2&&second.contact.x< -.7)
+  const {hero}=road()
+  hero.motion.snap({x:0,z:0,heading:0})
+  hero.roomImpact(second)
+  assert.ok(hero.damage>5)
+  for(let n=0;n<120;n++){
+    hero.update(dt,idle,0,0,{parked:[],obstacles:[]},[])
+    if(n===11)assert.ok(hero.motion.x>.45)
+    if(n===59)assert.ok(hero.motion.x>1.8,String(hero.motion.x))
+  }
+  assert.ok(hero.motion.x>1.9)
+  hero.motion.snap({x:35,z:0,heading:0})
+  hero.roomImpact(second)
+  close(hero.motion.vx,0)
+})
+
+test('Комната не теряет вторичный удар от первой машины к следующей',()=>{
+  const a=new Motion(),b={...driver(0),heading:0},c={...b,id:2,z:-9.37}
+  a.vz=-20
+  collideCar(a,b)
+  stepDriverContact(b,.02,road().g)
+  chainContacts([b,c])
+  assert.ok(contactMotion(c)!.vz< -5)
 })

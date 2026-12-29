@@ -6,6 +6,7 @@ import {dirname,join} from 'node:path'
 import {Relief,setRelief} from '../src/world/relief.ts'
 import {WebSocket,WebSocketServer} from 'ws'
 import {clamp,dist2,type Vec} from '../src/math.ts'
+import {chainContacts,hitPair,hitTraffic,trafficFrame} from './impacts.ts'
 import {Traffic,TRAFFIC_SNAPSHOT} from '../src/game/traffic.ts'
 import {colors,vehicles} from '../src/game/save.ts'
 import {paints} from '../src/models/cars/spec.ts'
@@ -17,6 +18,7 @@ import {bitAway,bitFoot,cleanCode,cleanName,defaultPath,netKinds,parkingSpot,roo
 
 type Peer={
   id:number;slot:number;name:string;token:string;socket?:WebSocket
+  readyForImpact:number;bumpAt:number
   pose:Pose;last:number;until:number;ready:boolean;gateAt:number;refresh:boolean;driver?:number
 }
 type Packet=Extract<Message,{type:'hello'}>
@@ -43,6 +45,34 @@ function pose({x,z,y,h,vx,vz,k,c,f}:Pose):Pose{
 }
 function weather(w:Weather) {
   return {minutes:Number.isFinite(w?.minutes)?clamp(w.minutes,0,1439.999):1052,automatic:!!w?.automatic,rain:!!w?.rain}
+}
+
+type Layout={start:Vec;gates:Race['gates']}
+const courseCache=new WeakMap<Roads,Partial<Record<Course,Layout>>>()
+
+// Граф один на процесс. Створы маршрута неизменны, а результаты и
+// пройденные створы по-прежнему живут только в конкретной комнате.
+function layout(g:Roads,course:Course):Layout{
+  let cache=courseCache.get(g)
+  if(!cache){cache={};courseCache.set(g,cache)}
+  const saved=cache[course]
+  if(saved)return saved
+  const places=findPlaces(g),{from,to}=courses[course]
+  const start=places[from].target
+  const finish=places[to].target
+  const route=new Router(g).navigate(start,finish)!
+  const gates:Race['gates']=[]
+  for(const p of route.points){
+    if(p.left<42)continue
+    const last=gates.at(-1),d=dist2(p,last??start)
+    const point={x:p.x,z:p.z,y:p.y}
+    if(d>93**2)gates.push(point)
+    // Если створ попал на въезд, смещаем к пролёту. На нижнем
+    // уровне или на путях проезд через этот створ не засчитается.
+    else if(last&&d<38**2&&Math.abs(last.y)<4.5&&Math.abs(p.y)>4.5)gates[gates.length-1]=point
+  }
+  gates.push({x:finish.x,z:finish.z,y:finish.y})
+  return cache[course]={start,gates}
 }
 
 class Room {
@@ -92,7 +122,7 @@ class Room {
       peer.socket?.close(4002,'replaced')
       peer.socket=socket
       peer.pose=pose(msg.pose)
-      peer.last=now;peer.until=Infinity;peer.refresh=true
+      peer.last=now;peer.until=Infinity;peer.refresh=true;peer.readyForImpact=now+800
     }else{
       if(msg.token)return 'Время возврата истекло. Введи код ещё раз'
       if(this.members.size>=roomSize)return 'В комнате уже четыре игрока'
@@ -101,7 +131,7 @@ class Room {
       const slot=[0,1,2,3].find(k=>![...this.members.values()].some(p=>p.slot===k))!
       const name=cleanName(msg.name)||'Водитель '+(slot+1)
       peer={id,slot,name,token:randomBytes(24).toString('base64url'),socket,pose:pose(msg.pose),last:now,until:Infinity,
-        ready:false,gateAt:0,refresh:true}
+        ready:false,gateAt:0,refresh:true,readyForImpact:now+800,bumpAt:0}
       this.members.set(id,peer)
       if(!this.host){
         this.host=id
@@ -125,21 +155,8 @@ class Room {
   private syncRace(time:number){this.broadcast({type:'race',time,race:this.race})}
 
   private prepareRace(now:number,course:Course) {
-    const places=findPlaces(this.g),{from,to}=courses[course]
-    const start=this.startSpot=places[from].target
-    const finish=places[to].target
-    const route=new Router(this.g).navigate(start,finish)!
-    const gates:Race['gates']=[]
-    for(const p of route.points){
-      if(p.left<42)continue
-      const last=gates.at(-1),d=dist2(p,last??start)
-      const point={x:p.x,z:p.z,y:p.y}
-      if(d>93**2)gates.push(point)
-      // Если створ попал на въезд, смещаем к пролёту. На нижнем
-      // уровне или на путях проезд через этот створ не засчитается.
-      else if(last&&d<38**2&&Math.abs(last.y)<4.5&&Math.abs(p.y)>4.5)gates[gates.length-1]=point
-    }
-    gates.push({x:finish.x,z:finish.z,y:finish.y})
+    const {start,gates}=layout(this.g,course)
+    this.startSpot=start
     const race:Race={course,phase:'loading',start:0,finish:{},gate:{},gates,participants:[]}
     for(const peer of this.members.values())if(peer.socket){
       peer.ready=false
@@ -191,6 +208,15 @@ class Room {
       return
     }
     if(peer.driver&&(msg.type==='move'||msg.type==='take'||msg.type==='parked'))return
+    if(msg.type==='bump'){
+      if(peer.driver||this.race&&this.race.phase!=='result'||now<peer.readyForImpact||now-peer.bumpAt<105)return
+      const car=this.traffic.cars.find(c=>c.id===msg.id)
+      if(car&&hitTraffic(peer.pose,car,msg,now-peer.last)){
+        peer.bumpAt=now
+        this.syncAt=0
+      }
+      return
+    }
     if(msg.type==='move'){
       if(!validPose(msg.pose))return
       // Резкий перенос допускается при смене района. Зачёт всегда требует
@@ -205,6 +231,7 @@ class Room {
           break
         }
       }
+      if(msg.warp||peer.pose.k!==msg.pose.k||(msg.pose.f^peer.pose.f)&bitFoot)peer.readyForImpact=now+800
       peer.pose=pose(msg.pose)
       if(msg.warp)peer.refresh=true
       peer.last=now
@@ -303,6 +330,15 @@ class Room {
     if(driving&&!idle){
       const centers=movers.map(({pose:p})=>({x:p.x,z:p.z,y:p.y,speed:p.vx*Math.sin(p.h)-p.vz*Math.cos(p.h),heading:p.h,kind:p.f&bitFoot?undefined:p.k}))
       this.traffic.simulate(centers,dt,this.seconds)
+      chainContacts(this.traffic.cars)
+      for(let i=0;i<movers.length;i++)for(let j=i+1;j<movers.length;j++){
+        const a=movers[i],b=movers[j]
+        if(now<a.readyForImpact||now<b.readyForImpact||now-a.last>420||now-b.last>420)continue
+        const hits=hitPair(a.pose,b.pose)
+        if(!hits)continue
+        send(a.socket,hits[0]);send(b.socket,hits[1])
+        a.readyForImpact=b.readyForImpact=now+225
+      }
     }
     const poses=movers.map((peer):[number,Pose]=>{
       const p=peer.pose
@@ -319,8 +355,7 @@ class Room {
         peer.refresh=false
         if(driving)for(const car of this.traffic.cars) {
           if(!car.active||dist2(peer.pose,car)>TRAFFIC_SNAPSHOT**2)continue
-          cars.push([car.id,Math.round(car.x*20),Math.round(car.z*20),Math.round(car.y*100),Math.round(car.heading*1000),
-            Math.round(car.speed*20),netKinds.indexOf(car.kind),car.color,Number(car.brake)])
+          cars.push(trafficFrame(car))
         }
       }
       const trams=withCars&&driving?this.traffic.trams.snapshot(peer.pose):undefined

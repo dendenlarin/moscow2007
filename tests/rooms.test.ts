@@ -355,3 +355,23 @@ test('Стоящая машина остаётся доступна, когда 
   guest.send({type:'seat',driver:host.id})
   await guest.read('roster',r=>r.members.some(m=>m.id===guest.id&&m.driver===host.id))
 })
+
+test('Два водителя получают один общий боковой удар после выхода из зоны переноса',async t=>{
+  const {join}=await harness(t)
+  const a=await join(),b=await join(a.code)
+  const car={...start,k:'sedan' as const,vx:0,vz:0,h:0}
+  const side={...car,x:car.x-3.1,h:Math.PI/2,vx:11}
+  a.send({type:'move',pose:side,warp:true})
+  b.send({type:'move',pose:car,warp:true})
+  await delay(910)
+  assert.equal(a.received.some(r=>r.type==='impact'),false)
+  a.send({type:'move',pose:side})
+  b.send({type:'move',pose:car})
+  const [front,door]=await Promise.all([a.read('impact'),b.read('impact')])
+  assert.ok(Math.abs(front.dvx+door.dvx)<.001&&door.dvx>5)
+  assert.ok(door.contact.x< -.7)
+  a.send({type:'move',pose:{...side,vx:side.vx+front.dvx}})
+  b.send({type:'move',pose:{...car,x:car.x+2,vx:door.dvx}})
+  await a.read('frame',f=>f.poses.some(([id,p])=>id===b.id&&p.x>car.x+1))
+  assert.equal(b.received.filter(m=>m.type==='impact').length,0)
+})

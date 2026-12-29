@@ -11,7 +11,7 @@ import {driveway} from '../world/access.ts'
 import { drivingOffset } from '../world/route.ts'
 import { CityData, HOUSE, WATER, yardAsphalt } from '../world/tiles.ts'
 import type { Parked, Block } from '../render/streets.ts'
-import {bitBrake,bitBoost,type Pose} from '../net/protocol.ts'
+import {bitBrake,bitBoost,type Bump,type Impact,type Pose} from '../net/protocol.ts'
 import type { Driver } from './traffic.ts'
 import type { Coach } from './trams.ts'
 import { collideBox, collidePolygon, type Control, Motion, SurfaceContacts } from './physics.ts'
@@ -54,6 +54,7 @@ export class Player {
   private screenRoad=''
   private readonly city:CityData
   readonly roads:Roads
+  onBump?:(msg:Bump)=>void
   events: {message:(s:string)=>void;hit:(strength:number)=>void;reward:()=>void}={message:()=>{},hit:()=>{},reward:()=>{}}
 
   constructor(roads:Roads,world:CityData,p:RoadPoint){
@@ -239,7 +240,11 @@ export class Player {
   }
 
   private bump(m:Motion,other:FreeCar){
+    const x=m.x-other.x,z=m.z-other.z,vx=m.vx,vz=m.vz,yaw=m.yaw
     const hit=collideCar(m,other)
+    if(hit>.2&&m===this.motion&&this.onBump&&'active' in other){
+      this.onBump({type:'bump',id:other.id,dx:x,dz:z,h:Math.atan2(Math.sin(m.heading),Math.cos(m.heading)),vx,vz,yaw})
+    }
     if(hit>0&&!this.moving.includes(other))this.moving.push(other)
     return hit
   }
@@ -295,12 +300,30 @@ export class Player {
       writeContactPose(car,body)
     }
     this.collideWorld(m,street,trams)
+    this.acceptImpact(carImpact)
+  }
+
+  private acceptImpact(carImpact:number){
+    const m=this.motion
     if(!this.walking && m.lastImpact>3 && this.impactTime<=0) {
       this.impactTime=.37
       this.events.hit(m.lastImpact)
       this.damage=clamp(this.damage+Math.min(32,(m.lastImpact-2)*1.12),0,100)
       if(carImpact>8)this.wanted=clamp(this.wanted+14,0,55)
     }
+  }
+
+  roomImpact(u:Impact){
+    const m=this.motion
+    if(this.walking||this.passenger||this.car.kind!==u.k||dist2(m,u)>14**2)return
+    m.x+=u.dx;m.z+=u.dz
+    m.vx+=u.dvx;m.vz+=u.dvz;m.yaw=clamp(m.yaw+u.yaw,-3.6,3.6)
+    const limit=86/Math.max(86,Math.hypot(m.vx,m.vz))
+    m.vx*=limit;m.vz*=limit
+    const {x,z,nx,nz}=u.contact,c=Math.cos(m.heading),s=Math.sin(m.heading)
+    m.lastImpact=0
+    m.afterImpact(u.speed,x*c-z*s,z*c+x*s,nx*c-nz*s,nz*c+nx*s)
+    this.acceptImpact(u.speed)
   }
 
   update(dt:number,input:Control,camYaw:number,wet:number,street:Street,traffic:Driver[],trams?:Coach[]){
