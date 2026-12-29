@@ -1,24 +1,27 @@
 import type * as T from 'three'
 import {angleDiff,clamp,dist2,mix,segmentDistance2,type Vec} from '../math.ts'
-import {ground} from '../world/relief.ts'
+import {ground,relief} from '../world/relief.ts'
 import {makePerson,poseImpactPerson,posePerson,poseWaitingPerson} from '../models/street.ts'
 import {makeYardBall,poseYardBall} from '../models/yard-ball.ts'
 import {movingCar,pedestrianImpact,type PedestrianImpact,type ImpactCar,type ImpactDriver} from '../game/pedestrian-impact.ts'
 import type {WalkerLine,Prop,Parked,Plant} from './streets.ts'
 import type {Stage} from './stage.ts'
 
-/** Ограды и контуры проверены при сборке карты. При обновлении видимых
- * кварталов остаются только фактически выбранные машины, деревья и киоски. */
+/** Ограды и контуры проверены при сборке карты. Проёмы лестниц зависят
+ * от рельефа и регистрируются уже при загрузке города. */
 export function localWalks(lines:WalkerLine[],at:Vec,cars:Parked[],props:Prop[],trees:Plant[]){
   let n=0
   for(const line of lines){
     const {a,b,kind}=line
     if(dist2(a,at)>144**2&&dist2(b,at)>144**2)continue
+    const end=kind==='wait'?a:b,radius=kind==='pair'?.83:.35
+    // Уличные линии без kind тоже проходят мимо спусков. Парапет выступает
+    // за край выреза до 30,5 см (15 см порога и 15,5 см навершия).
+    if(kind!=='game'&&Math.abs(line.y??0)<.45&&relief?.cuts.nearStairs(a.x,a.z,end.x,end.z,radius+.31))continue
     if(kind&&kind!=='game'){
-      const end=kind==='wait'?a:b
       const hit=(p:Vec,r:number)=>{
         if(Math.abs(p.x-a.x)>52||Math.abs(p.z-a.z)>52)return false
-        return segmentDistance2(p.x,p.z,a.x,a.z,end.x,end.z)<(r+(kind==='pair'?.83:.35))**2
+        return segmentDistance2(p.x,p.z,a.x,a.z,end.x,end.z)<(r+radius)**2
       }
       if(cars.some(c=>hit(c,2.52))||trees.some(t=>hit(t,t.type===8?.42:.21)))continue
       if(props.some(p=>hit(p,p.kind==='stop'?(kind==='wait'?.55:2.55):

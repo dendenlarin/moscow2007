@@ -46,12 +46,14 @@ test('Вход с улицы. Обычным шагом через все пер
     const hall=s.rooms.filter(r=>r.half>3&&r.zone==='passage'&&r.a.z*z>0)
       .reduce((a,b)=>Math.abs(a.a.z-z)<Math.abs(b.a.z-z)?a:b)
     const cross=(hall.a.z+hall.b.z)/2
-    const a=metroPoint(s,x,cross),b=metroPoint(s,0,cross)
-    for(const to of [a,b,s])walk(trip,to)
+    const foot=s.id==='novoyasenevskaya'?s.rooms.find(r=>r.zone==='stairs'&&distance(r.a,{x,z})<.01)?.b:undefined
+    const path=foot?[metroPoint(s,foot.x,foot.z),metroPoint(s,foot.x,cross)]:[metroPoint(s,x,cross)]
+    path.push(metroPoint(s,0,cross))
+    for(const to of [...path,s])walk(trip,to)
     assert.equal(trip.floor?.zone,'platform')
     assert.ok(Math.abs(trip.y-s.y)<.01)
     assert.equal(trip.exit,undefined)
-    for(const to of [b,a,e.inside])walk(trip,to)
+    for(const to of [...path.reverse(),e.inside])walk(trip,to)
     assert.equal(trip.exit,e)
     trip.leave(e)
     assert.equal(m.y,0)

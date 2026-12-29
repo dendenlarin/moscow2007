@@ -13,7 +13,7 @@ export const belyaevoFinish={
   konkovo:{marble:0xd9d8c9,floor:0x898c8b,inlay:0x63696a,wall:0xdfdfd2,band:0x915c43,base:0x724532}
 }
 
-function exitBoard(b:Batch,signs:Signs,s:MetroStation,side:number,label:string){
+export function exitBoard(b:Batch,signs:Signs,s:MetroStation,side:number,label:string){
   const z=side*(s.halfLength-.18)
   b.box(0,s.y+2.73,z,5.48,.54,.12,0x193d5e)
   signs.put(0,s.y+2.78,z-side*.069,side>0?Math.PI:0,5.38,.44,label)

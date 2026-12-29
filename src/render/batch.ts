@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {ground} from '../world/relief.ts'
+import {ground,relief} from '../world/relief.ts'
 import {drape,type Point} from './surface.ts'
 import { area, type Ring } from '../math.ts'
 
@@ -100,7 +100,8 @@ export class Batch {
   }
   disk(x: number,y: number,z: number, r: number,col: Paint,tile=PLAIN, scale=12,n=16) {
     const base=this.size
-    if(this.level===null && r>1){
+    // Малые стыки дорожек тоже нужно обрезать у кромки лестницы.
+    if(this.level===null && (r>1||y<.035&&relief?.cuts.nearStairs(x,z,x,z,r))){
       const loop:Point[]=[]
       for(let i=0;i<n;i++){
         const theta=i*Math.PI*2/n
