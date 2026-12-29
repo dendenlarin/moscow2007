@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto'
-import {readdirSync,readFileSync} from 'node:fs'
+import {copyFileSync,existsSync,readdirSync,readFileSync} from 'node:fs'
 import {Server} from 'node:http'
 import {sep} from 'node:path'
 import {defineConfig,type PreviewServer,type ViteDevServer} from 'vite'
@@ -21,11 +21,20 @@ function versions(){
   return files
 }
 
+const localRadio=existsSync('music/radio2007.mp3')
 export default defineConfig(({isSsrBuild,command})=>({
-  define:{__MSK_FILES__:command==='build'&&!isSsrBuild?versions():{}},
+  define:{
+    __MSK_FILES__:command==='build'&&!isSsrBuild?versions():{},
+    __MSK_RADIO__:JSON.stringify(localRadio?
+      (command==='serve'?'./music/radio2007.mp3':'./audio/radio2007.mp3'):process.env.MSK_RADIO_PATH||'')
+  },
   base:'./',
   server:{watch:{ignored:['**/.cache/**','**/dist-server/**','**/Moscow-09.html']}},
-  plugins:[{name:'moscow-rooms',configureServer:connect,configurePreviewServer:connect}],
+  plugins:[{name:'moscow-rooms',configureServer:connect,configurePreviewServer:connect,
+    writeBundle(){
+      if(localRadio&&!isSsrBuild)copyFileSync('music/radio2007.mp3','dist/audio/radio2007.mp3')
+    }
+  }],
   build:isSsrBuild?{outDir:'dist-server',copyPublicDir:false}:{
     assetsInlineLimit:32000,
     // Включает Three.js. Браузер и автономная версия используют один вход.

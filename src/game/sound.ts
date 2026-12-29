@@ -1,4 +1,5 @@
-import { audioSource, binary } from '../assets.ts'
+import {tune} from './radio.ts'
+import { binary } from '../assets.ts'
 import { clamp, distance } from '../math.ts'
 import type { Player } from './player.ts'
 import type { Traffic } from './traffic.ts'
@@ -26,7 +27,8 @@ export class Sound {
   private lastTick=-1
   private settings:Settings
   private _paused=false
-  private changing=false
+  private position=0
+  private inCar=true
   private loaded=false
   get active(){return this.ctx?.state==='running' && !this._paused}
   get ready(){return this.loaded}
@@ -63,8 +65,12 @@ export class Sound {
     this.skid=this.tone('triangle',1100)
     this.music=new Audio()
     this.music.loop=true
-    this.music.preload='auto'
+    this.music.preload='none'
     this.music.setAttribute('playsinline','')
+    this.music.addEventListener('loadedmetadata',()=>{
+      if(this.station===3&&this.music&&this.position>0&&this.position<this.music.duration)
+        this.music.currentTime=this.position
+    })
     this.music.addEventListener('timeupdate',()=>{
       if(this.station===2 && this.music && this.music.currentTime>=124.09)this.music.currentTime=0
     })
@@ -131,18 +137,20 @@ export class Sound {
     if(s.muted||this._paused||!s.volume)this.stopRail()
     set(this.master.gain,s.muted||this._paused?0:s.volume,t,.018)
     if(s.station!==this.station){
+      if(this.station===3&&this.music.readyState)this.position=this.music.currentTime
       this.station=s.station
       this.music.pause()
-      if(this.station){
-        this.music.src=audioSource(this.station===1?'kontur':'impuls')
+      const src=tune(this.station)
+      if(src){
+        this.music.src=src
         if(t>0)this.pop(.14,2500,.16)
+      }else{
+        this.music.removeAttribute('src')
+        this.music.load()
       }
     }
-    if(!s.station||this._paused||s.muted)this.music.pause()
-    else if(this.music.paused && !this.changing) {
-      this.changing=true
-      void this.music.play().catch(()=>{}).finally(()=>{this.changing=false})
-    }
+    if(!s.station||this._paused||s.muted||!s.volume||!this.inCar)this.music.pause()
+    else if(this.music.paused)void this.music.play().catch(()=>{})
   }
   private pop(amount:number,freq:number,decay:number){
     const t=this.ctx!.currentTime
@@ -219,7 +227,12 @@ export class Sound {
     if(this.rail||traffic.trams.cars.length)this.passing(hero,traffic,yaw,t)
     const m=hero.motion
     const v=Math.min(1,Math.abs(m.speed)*.022)
-    const on=hero.walking?0:1
+    const driving=!hero.walking
+    if(this.inCar!==driving){
+      this.inCar=driving
+      this.configure()
+    }
+    const on=driving?1:0
     if(this.engine){
       const size=hero.vehicle.kind==='bus'||hero.vehicle.kind==='suv'||hero.vehicle.kind==='van'?.78:1
       set(this.engine.gain.gain,on*(.165+m.throttle*.245+v*.097+(m.boosting?.09:0)),t)
