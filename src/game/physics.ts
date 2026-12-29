@@ -1,7 +1,7 @@
 import { shapes, type CarKind } from '../models/cars/spec.ts'
 import { area, clamp, ease, inside, mix, along, type Ring, type Vec } from '../math.ts'
 
-export type Vehicle = Vec & {y:number;heading:number;kind:CarKind;color:number}
+export type Vehicle = Vec & {y:number;heading:number;kind:CarKind;color:number;dents?:number;damage?:number}
 export type Control = { steer:number;gas:number;handbrake:boolean;boost:boolean }
 export const idle:Control={steer:0,gas:0,handbrake:false,boost:false}
 export const power:Record<CarKind,[number,number,number]>={
@@ -35,6 +35,7 @@ export class Motion {
   pitch=0
   roll=0
   lastImpact=0
+  contact={x:0,z:0,nx:0,nz:0}
   brake=false
   drift=false
   boosting=false
@@ -91,7 +92,8 @@ export class Motion {
     if(input.gas<0)speed=Math.max(speed,-11.8)
     speed=Math.min(speed,maxSpeed*1.17)
     this.skid=Math.max(0,this.skid-dt)
-    const grip=drift?1.22:mix(13.6,3.8,Math.min(1,this.skid*6))*traction
+    // После бокового толчка шины набирают сцепление постепенно.
+    const grip=drift?1.22:mix(13.6,1.58,Math.min(1,this.skid*6))*traction
     const side=lateral*Math.exp(-dt*grip)
     // На ручнике траектория сохраняет инерцию, кузов доворачивается независимо.
     const blend=drift?.18:.61
@@ -124,12 +126,16 @@ export class Motion {
     this.steps+=this.speed*dt*3.59
   }
 
-  private afterImpact(speed:number) {
+  afterImpact(speed:number,dx:number,dz:number,nx:number,nz:number) {
     const s=Math.sin(this.heading),c=Math.cos(this.heading)
     this.speed=s*this.vx-c*this.vz
     this.slip=c*this.vx+s*this.vz
-    this.skid=Math.max(this.skid,clamp((speed-2)*.028,0,.52))
-    if(speed>.2)this.lastImpact=Math.max(this.lastImpact,speed)
+    this.skid=Math.max(this.skid,clamp((speed-2)*.048,0,.62))
+    if(speed>.2&&speed>this.lastImpact){
+      this.lastImpact=speed
+      this.contact.x=dx*c+dz*s;this.contact.z=dz*c-dx*s
+      this.contact.nx=nx*c+nz*s;this.contact.nz=nz*c-nx*s
+    }
   }
 
   // Нормаль направлена от второго тела к этому. Для стены и вагона
@@ -156,10 +162,10 @@ export class Motion {
     normal=Math.max(normal,(closing*(1+restitution)-turnA*an+turnB*bn)/(ma+mb))
     const ix=normal*nx-tangent*nz,iz=normal*nz+tangent*nx
     this.vx+=ix*ma;this.vz+=iz*ma;this.yaw+=turnA
-    this.afterImpact(closing)
+    this.afterImpact(closing,ax,az,nx,nz)
     if(b){
       b.vx-=ix*mb;b.vz-=iz*mb;b.yaw+=turnB
-      b.afterImpact(closing)
+      b.afterImpact(closing,bx,bz,-nx,-nz)
     }
     return closing
   }

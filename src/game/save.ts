@@ -1,3 +1,4 @@
+import {readDents} from './car-damage.ts'
 import {hasRadio} from './radio.ts'
 import { clamp } from '../math.ts'
 import type { CarKind } from '../models/cars.ts'
@@ -82,7 +83,7 @@ export class Save {
     const d=this.data
     if(Array.isArray(d.owned))for(const car of d.owned)if(isCar(car))this.owned.add(car)
     for(const k of kinds)if(Number.isInteger(d.paints?.[k]))this.paints[k]=d.paints?.[k]
-    if(isCar(d.car?.kind)&&Number.isInteger(d.car?.color))hero.car={...d.car!}
+    if(isCar(d.car?.kind)&&Number.isInteger(d.car?.color))hero.car={kind:d.car!.kind,color:d.car!.color,dents:readDents(d.car?.dents)}
     if(Number.isFinite(d.cash))hero.cash=Math.max(0,d.cash!)
     if(Number.isFinite(d.damage))hero.damage=clamp(d.damage!,0,100)
     if(Number.isFinite(d.distance))hero.distance=Math.max(0,d.distance!)
@@ -92,7 +93,7 @@ export class Save {
   }
   write(hero:Player,j:Journey,soloWeather?:Pick<Settings,'minutes'|'rain'|'automatic'>) {
     this.data={
-      viewVersion:1,settings:{...this.settings,...soloWeather},cash:hero.cash,car:hero.car,owned:[...this.owned],paints:this.paints,
+      viewVersion:1,settings:{...this.settings,...soloWeather},cash:hero.cash,car:{...hero.car},owned:[...this.owned],paints:this.paints,
       place:{id:hero.road.id,t:hero.road.t,yard:hero.road.court===undefined?undefined:{x:hero.road.x,z:hero.road.z}},
       damage:hero.damage,distance:hero.distance,
       record:hero.speedRecord,jobs:j.records,finished:j.finishCount
@@ -113,7 +114,7 @@ export class Save {
     this.paints[k]=color
     hero.cash-=cost
     if(hero.car.kind!==k)hero.damage=0
-    hero.car={kind:k,color}
+    hero.car={kind:k,color,dents:hero.car.kind===k?hero.car.dents:0}
     hero.reset()
     return true
   }

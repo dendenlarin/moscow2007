@@ -2,6 +2,7 @@ import {clamp,dist2,type Vec} from '../math.ts'
 import {shapes} from '../models/cars/spec.ts'
 import {ground} from '../world/relief.ts'
 import type {Roads} from '../world/roads.ts'
+import {addDent} from './car-damage.ts'
 import {carMass,Motion,type Vehicle} from './physics.ts'
 import type {Driver} from './traffic.ts'
 
@@ -36,7 +37,7 @@ export function writeContactPose(car:Vehicle|Driver,m:Motion){
 /** Нормаль по четырём осям кузовов. На плоскости посередине
  * перекрытия отсекаем лишнюю часть обоих бамперов и бортов.
  * Один импульс в середине общего отрезка даёт плечо для каждого кузова. */
-export function collideCar(a:Motion,car:Vehicle|Driver){
+export function collideCar(a:Motion,car:Vehicle|Driver|Motion){
   if('active' in car&&!car.active)return 0
   const sa=shapes[a.kind],sb=shapes[car.kind]
   const aw=sa.body*.5,al=sa.length*.5,bw=sb.body*.5,bl=sb.length*.5
@@ -70,8 +71,8 @@ export function collideCar(a:Motion,car:Vehicle|Driver){
   clip((px-car.x)*bc+(pz-car.z)*bs,nx*bs-nz*bc,bw)
   clip((pz-car.z)*bc-(px-car.x)*bs,nx*bc+nz*bs,bl)
   const q=(lo+hi)*.5
-  let b=contactMotion(car)
-  if(!b){
+  let b=car instanceof Motion?car:contactMotion(car)
+  if(!b&&!(car instanceof Motion)){
     b=new Motion()
     b.snap(car)
     if('active' in car){
@@ -79,13 +80,20 @@ export function collideCar(a:Motion,car:Vehicle|Driver){
       b.vz=-Math.cos(car.heading)*car.speed
     }
   }
+  if(!b)return 0
   const hit=a.impact(nx,nz,px-nz*q,pz+nx*q,b)
   // Устранение пересечения не меняет скорости и не считается новым ударом.
   const correction=Math.min(.55,depth+.00001)
   const da=correction*carMass[car.kind]/(carMass[a.kind]+carMass[car.kind])
   a.x+=nx*da;a.z+=nz*da
   b.x-=nx*(correction-da);b.z-=nz*(correction-da)
+  if(car instanceof Motion)return hit
   if(hit>0)sliding.set(car,b)
+  if(hit>3){
+    const x=px-nz*q-car.x,z=pz+nx*q-car.z
+    car.dents=addDent(car.dents??0,car.kind,hit,x*bc+z*bs,z*bc-x*bs,-nx*bc-nz*bs,-nz*bc+nx*bs)
+    car.damage=Math.min(100,(car.damage??0)+Math.min(32,(hit-2)*1.12))
+  }
   if('active' in car){
     returning.add(car)
     if(hit>1.5){
@@ -114,6 +122,24 @@ function coast(m:Motion,dt:number,parked:boolean){
   m.heading+=m.yaw*(1-decay)/4.2
   m.yaw*=decay
   return next<.04&&Math.abs(m.yaw)<.015
+}
+
+/** Пока летит подтверждение комнаты, задетая машина катится с тем
+ * же замедлением. После подтверждения направление задаёт общий снимок. */
+export function predictDriverContact(car:Driver,dt:number){
+  const m=contactMotion(car)
+  if(!m)return false
+  coast(m,dt,false)
+  writeContactPose(car,m)
+  return true
+}
+
+export function followDriverContact(car:Driver,vx:number,vz:number,yaw:number){
+  let m=sliding.get(car)
+  if(!m){m=new Motion();sliding.set(car,m)}
+  m.snap(car)
+  m.vx=vx;m.vz=vz;m.yaw=yaw
+  writeContactPose(car,m)
 }
 
 export function stepParkedContact(car:Vehicle,dt:number){

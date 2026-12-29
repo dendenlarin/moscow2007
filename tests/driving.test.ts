@@ -140,3 +140,29 @@ test('Габариты всех подробных и упрощённых мо�
     assert.ok(Number.isFinite(s.y)&&s.y>5 && s.x>1,sight.name)
   }
 })
+
+test('Урон принадлежит автомобилю при выходе, перекраске, записи и ручном ремонте',()=>{
+  const {hero}=fixture(),save=new Save()
+  hero.damage=71
+  hero.car.dents=0xc022eab3
+  hero.interact(street,[])
+  assert.equal(hero.emptyCars[0].dents,0xc022eab3)
+  hero.interact(street,[])
+  assert.equal(hero.car.dents,0xc022eab3)
+  assert.equal(hero.damage,71)
+  assert.ok(save.pick(hero,'sedan',0x1e6099))
+  assert.equal(hero.car.dents,0xc022eab3)
+  save.write(hero,new Journey(hero))
+  hero.repair()
+  assert.equal(hero.car.dents,0)
+  assert.equal(hero.damage,0)
+  save.restore(hero,new Journey(hero))
+  assert.equal(hero.car.dents,0xc022eab3)
+  hero.interact(street,[])
+  hero.repair()
+  hero.interact(street,[])
+  assert.equal(hero.damage,0)
+  assert.equal(hero.car.dents,0)
+  assert.ok(save.pick(hero,'classic',0xf3ddad))
+  assert.equal(hero.car.dents,0)
+})
