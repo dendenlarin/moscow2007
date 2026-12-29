@@ -262,3 +262,74 @@ test('В пустующем окне общий трафик засыпает и
   a.send({type:'move',pose:{...start,f:0}})
   await a.read('frame',m=>!!m.cars?.length)
 })
+
+test('Одна машина на двоих. Сервер отдаёт место только пешему у двери, управление у водителя',async t=>{
+  const {join}=await harness(t)
+  const a=await join(),b=await join(a.code,'Лена'),c=await join(a.code,'Саша')
+  const ride:Message={type:'seat',driver:a.id}
+  const walk={...start,x:start.x+1.6*Math.cos(start.h),z:start.z+1.6*Math.sin(start.h),f:bitFoot}
+  b.send(ride)
+  assert.match((await b.read('error')).text,/двери/)
+  for(const p of [{...walk,y:walk.y+5},{...walk,x:walk.x+10}]){
+    b.send({type:'move',pose:p,warp:true})
+    b.send(ride)
+    assert.match((await b.read('error')).text,/двери/)
+  }
+  b.send({type:'move',pose:walk,warp:true})
+  b.send(ride)
+  const aboard=await a.read('roster',r=>r.members.some(m=>m.id===b.id&&m.driver===a.id))
+  assert.equal(aboard.members.length,3)
+  c.send({type:'move',pose:walk})
+  c.send(ride)
+  assert.match((await c.read('error')).text,/занято/)
+  a.send({type:'race'})
+  assert.match((await a.read('error')).text,/пассажир/)
+  a.send({type:'move',pose:{...start,x:start.x+2,vx:8}})
+  const frame=await b.read('frame',f=>f.poses.some(([id,p])=>id===a.id&&p.vx===8))
+  assert.equal(frame.poses.length,2,'пассажир не создаёт вторую машину')
+  b.send({type:'move',pose:{...start,x:1000},warp:true})
+  b.send({type:'seat',driver:0})
+  assert.match((await b.read('error')).text,/остановки/)
+  a.send({type:'move',pose:{...start,x:start.x+2}})
+  await b.read('frame',f=>f.poses.some(([id,p])=>id===a.id&&p.x===start.x+2&&!p.vx))
+  b.send({type:'seat',driver:0})
+  await b.read('frame',f=>f.poses.some(([id,p])=>id===b.id&&!!(p.f&bitFoot)&&p.x===start.x+2))
+  c.send(ride)
+  await c.read('roster',r=>r.members.some(m=>m.id===c.id&&m.driver===a.id))
+  a.socket.terminate()
+  await c.read('roster',r=>r.members.some(m=>m.id===a.id&&!m.online)&&r.members.every(m=>!m.driver))
+  await c.read('frame',f=>f.poses.some(([id,p])=>id===c.id&&!!(p.f&bitFoot)))
+})
+
+test('Высадка перед переносом водителя и при его выходе. Пассажир не телепортируется за ним',async t=>{
+  const {join}=await harness(t)
+  const a=await join(),b=await join(a.code)
+  const foot={...start,f:bitFoot}
+  for(const exit of [{type:'move',pose:foot},{type:'move',pose:{...start,x:start.x+1200},warp:true}] as Message[]){
+    a.send({type:'move',pose:start,warp:true})
+    await b.read('frame',f=>f.poses.some(([id,p])=>id===a.id&&p.x===start.x&&!(p.f&bitFoot)))
+    b.send({type:'move',pose:foot})
+    b.send({type:'seat',driver:a.id})
+    await b.read('roster',r=>r.members.some(m=>m.driver===a.id))
+    a.send(exit)
+    await b.read('roster',r=>r.members.every(m=>!m.driver))
+    await b.read('frame',f=>f.poses.some(([id,p])=>id===b.id&&p.x===start.x&&!!(p.f&bitFoot)))
+  }
+})
+
+test('Пассажир видит скорость и модель друга, после высадки остаётся пешком со своим гаражом',()=>{
+  const {hero}=fixture()
+  const own=hero.car
+  hero.walking=true
+  const p={...start,k:'taxi' as const,vx:8,vz:-6,c:0xffaa11}
+  hero.ride(p,.02)
+  assert.equal(hero.speedKmh,36)
+  assert.equal(hero.vehicle.kind,'taxi')
+  assert.equal(hero.walking,false)
+  assert.equal(hero.car,own)
+  hero.leaveSeat()
+  assert.equal(hero.vehicle,own)
+  assert.equal(hero.speedKmh,0)
+  assert.ok(hero.walking&&distance(hero.motion,p)>1)
+  assert.equal(hero.emptyCars.length,0,'дубликат автомобиля друга не создаётся')
+})

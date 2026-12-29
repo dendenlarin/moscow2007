@@ -12,12 +12,12 @@ import {paints} from '../src/models/cars/spec.ts'
 import {Roads} from '../src/world/roads.ts'
 import {findPlaces} from '../src/world/places.ts'
 import {Router} from '../src/world/route.ts'
-import {bitAway,bitFoot,cleanCode,cleanName,defaultPath,netKinds,parkingSpot,roomSize,version,
+import {bitAway,bitFoot,cleanCode,cleanName,defaultPath,netKinds,parkingSpot,roomSize,seatDistance,version,
   courses,type Course,type Destination,type Message,type Pose,type Race,type TrafficFrame,type Update,type Weather} from '../src/net/protocol.ts'
 
 type Peer={
   id:number;slot:number;name:string;token:string;socket?:WebSocket
-  pose:Pose;last:number;until:number;ready:boolean;gateAt:number;refresh:boolean
+  pose:Pose;last:number;until:number;ready:boolean;gateAt:number;refresh:boolean;driver?:number
 }
 type Packet=Extract<Message,{type:'hello'}>
 export type RoomOptions={file?:string;graceMs?:number;maxRooms?:number;maxClients?:number;origin?:string;invite?:string}
@@ -73,8 +73,15 @@ class Room {
   broadcast(msg:Update){
     for(const peer of this.members.values())send(peer.socket,msg)
   }
+  private disembark(peer:Peer){
+    peer.driver=undefined
+    peer.pose={...peer.pose,f:bitFoot,vx:0,vz:0}
+    peer.refresh=true
+  }
   roster(){
-    const members=[...this.members.values()].map(({id,slot,name,socket})=>({id,slot,name,online:!!socket}))
+    for(const rider of this.members.values())if(rider.driver&&(!rider.socket||!this.members.get(rider.driver)?.socket))
+      this.disembark(rider)
+    const members=[...this.members.values()].map(({id,slot,name,socket,driver})=>({id,slot,name,online:!!socket,driver}))
     if(!this.members.has(this.host))this.host=members.find(p=>p.online)?.id??members[0]?.id??0
     this.broadcast({type:'roster',host:this.host,members})
   }
@@ -163,12 +170,39 @@ class Room {
   receive(peer:Peer,msg:Message,now:number){
     const fail=(text:string)=>send(peer.socket,{type:'error',text,fatal:false})
     if(msg.type==='ping'&&Number.isFinite(msg.t))return send(peer.socket,{type:'pong',t:msg.t,time:now})
+    if(msg.type==='seat'){
+      if(this.race&&this.race.phase!=='result')return fail('Сначала завершите заезд')
+      if(msg.driver===0){
+        if(!peer.driver)return
+        const car=this.members.get(peer.driver)?.pose
+        if(car&&car.vx*car.vx+car.vz*car.vz>2.7**2)return fail('Подожди остановки')
+        this.disembark(peer)
+      }else{
+        const car=this.members.get(msg.driver)
+        if(!car?.socket||car===peer||car.driver||peer.driver||!(peer.pose.f&bitFoot)||
+          now-car.last>2500||seatDistance(peer.pose,car.pose)>3.6**2)return fail('Подойди к двери остановившейся машины друга')
+        for(const rider of this.members.values())if(rider.driver===car.id)return fail('Место уже занято')
+        peer.driver=car.id
+        peer.pose=car.pose
+      }
+      this.roster()
+      return
+    }
+    if(peer.driver&&(msg.type==='move'||msg.type==='take'||msg.type==='parked'))return
     if(msg.type==='move'){
       if(!validPose(msg.pose))return
       // Резкий перенос допускается при смене района. Зачёт всегда требует
       // пройти створы по порядку и выждать минимальное время пути.
       const permitted=Math.max(.08,(now-peer.last)/1000)*94+5
       if(!msg.warp && dist2(msg.pose,peer.pose)>permitted**2)return
+      // При выходе, переносе или смене машины оставляем пассажира в последней общей точке.
+      if(msg.warp||msg.pose.f&bitFoot||peer.pose.k!==msg.pose.k){
+        for(const rider of this.members.values())if(rider.driver===peer.id){
+          this.disembark(rider)
+          this.roster()
+          break
+        }
+      }
       peer.pose=pose(msg.pose)
       if(msg.warp)peer.refresh=true
       peer.last=now
@@ -207,6 +241,7 @@ class Room {
       this.broadcast({type:'weather',weather:this.world})
     }else if(msg.type==='race'){
       if(this.race && this.race.phase!=='result')return
+      for(const rider of this.members.values())if(rider.driver)return fail('Для спринта выйдите из пассажирского места')
       if(this.members.size<2 || [...this.members.values()].some(p=>!p.socket))return fail('Дождись подключения друзей')
       if(now-this.lastRace<3500)return fail('Подожди пару секунд перед следующим стартом')
       const course=msg.course??'centre'
@@ -253,7 +288,10 @@ class Room {
     const driving=!race || race.phase==='result'
     // Во всех окнах открыто меню или вкладки свёрнуты. Не гоняем
     // транспорт с частотой 20 Гц, но оставляем связь и время комнаты.
-    const idle=driving&&peers.every(p=>(p.pose.f&bitAway)!==0||now-p.last>2500)
+    // У машины одна поза и одна область симуляции даже с пассажиром.
+    const movers=peers.filter(p=>!p.driver)
+    for(const peer of peers)if(peer.driver)peer.pose=this.members.get(peer.driver)!.pose
+    const idle=driving&&movers.every(p=>(p.pose.f&bitAway)!==0||now-p.last>2500)
     if(idle){
       if(now-this.idleAt<1000)return
       this.idleAt=now
@@ -261,10 +299,10 @@ class Room {
       this.idleAt=this.syncAt=0
     }
     if(driving&&!idle){
-      const centers=peers.map(({pose:p})=>({x:p.x,z:p.z,y:p.y,speed:Math.hypot(p.vx,p.vz),heading:p.h}))
+      const centers=movers.map(({pose:p})=>({x:p.x,z:p.z,y:p.y,speed:Math.hypot(p.vx,p.vz),heading:p.h}))
       this.traffic.simulate(centers,dt,this.seconds)
     }
-    const poses=peers.map((peer):[number,Pose]=>{
+    const poses=movers.map((peer):[number,Pose]=>{
       const p=peer.pose
       return [peer.id,now-peer.last<600?p:{...p,vx:0,vz:0,f:p.f|bitAway}]
     })

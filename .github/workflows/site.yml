@@ -7,7 +7,7 @@ jobs:
   browser:
     if: github.repository == 'dendenlarin/moscow2007' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 7
+    timeout-minutes: 10
     env:
       MSK_BROWSER: chrome
       MSK_TIMEOUT: 60000

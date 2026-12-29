@@ -1,4 +1,4 @@
-import type { CarKind } from '../models/cars.ts'
+import {CAR_SIZE, type CarKind} from '../models/cars/spec.ts'
 import type { Vec } from '../math.ts'
 
 // Все виды постоянных стоянок используют одно имя места с точностью
@@ -11,7 +11,7 @@ export function parkingSpot(key:string):Vec|undefined{
   if(parkingKey(x,z)===key)return {x,z}
 }
 
-export const version=5
+export const version=6
 export const roomSize=4
 export const peopleColors=['#60dcef','#f285b0','#99de7b','#bbadff']
 export const bitFoot=1,bitBrake=2,bitBoost=4,bitAway=8,bitSiren=16
@@ -21,7 +21,16 @@ export const cleanCode=(s:string)=>s.toUpperCase().replace(/[^A-Z0-9]/g,'').slic
 export const defaultPath='/play'
 export const netKinds:CarKind[]=['sedan','classic','hatch','taxi','police','van','suv','bus']
 export type Pose=Vec & {y:number;h:number;vx:number;vz:number;k:CarKind;c:number;f:number}
-export type Member={id:number;name:string;slot:number;online:boolean}
+export type Member={id:number;name:string;slot:number;online:boolean;driver?:number}
+// Меряем от ближней двери, иначе в автобус пришлось бы входить через середину.
+export function seatDistance(walker:Vec & {y:number},p:Pose){
+  if(p.f&bitFoot || Math.abs(walker.y-p.y)>1.65 || p.vx*p.vx+p.vz*p.vz>2.7**2)return Infinity
+  const dx=walker.x-p.x,dz=walker.z-p.z,ux=Math.sin(p.h),uz=-Math.cos(p.h)
+  const {width,length}=CAR_SIZE[p.k]
+  const x=Math.abs(dx*uz-dz*ux)-width*.5
+  const z=dx*ux+dz*uz-Math.max(.35,length*.5-1.85)
+  return x*x+z*z
+}
 export type Weather={minutes:number;automatic:boolean;rain:boolean}
 export type Destination=Vec&{name:string;y:number}
 export const courses={
@@ -47,6 +56,7 @@ export type Message=
   | {type:'pin';pin:(Vec&{y?:number})|null}
   | {type:'race';course?:Course}
   | {type:'ready'|'cancel'|'leave'}
+  | {type:'seat';driver:number} // Ноль — выйти из машины.
   | {type:'take';id:number}
   | {type:'parked';key:string}
   | {type:'ping';t:number}

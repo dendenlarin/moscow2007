@@ -35,19 +35,20 @@ function driverList(net:Online,hero:Player) {
   const players=net.members.slice().sort((a,b)=>((race?.finish[a.id]||Infinity)-(race?.finish[b.id]||Infinity))||a.slot-b.slot)
   return `<div class="room-roster">${players.map((m,i)=>{
     const f=net.friends.get(m.id)
+    const driver=m.driver&&net.members.find(d=>d.id===m.driver)
     const result=race?.finish[m.id]
     const score=result?(i+1)+' место · '+lap(result):race?.phase==='result'&&race.participants.includes(m.id)?'Не финишировал':''
     return `<div class="room-driver" style="--car:${peopleColors[m.slot]}">
       <span class="driver-mark">${icon(f&&(f.pose.f&bitFoot)?'walk':'wheel',21)}</span>
       <span class="driver-name">${escapeText(m.name)}${m.id===net.id?' · ты':''}
-        <small id="range-${m.id}">${!m.online?'Нет связи':score||(m.id===net.host?'Создатель':'В комнате')+(f?' · '+formatDistance(distance(f,hero.motion)):'')}</small>
+        <small id="range-${m.id}">${!m.online?'Нет связи':driver?'Пассажир · '+escapeText(driver.name):score||(m.id===net.host?'Создатель':'В комнате')+(f?' · '+formatDistance(distance(f,hero.motion)):'')}</small>
       </span>
-      ${m.online&&m.id!==net.id&&!net.racing?`<button data-do="nearby" data-i="${m.id}" class="nearby">К игроку ${icon('go',15)}</button>`:''}
+      ${m.online&&m.id!==net.id&&!net.racing&&!m.driver&&!net.driver?`<button data-do="nearby" data-i="${m.id}" class="nearby">К игроку ${icon('go',15)}</button>`:''}
     </div>`
   }).join('')}</div>`
 }
 function room(net:Online){
-  const canRace=net.connected&&net.members.filter(m=>m.online).length>1
+  const canRace=net.connected&&!net.members.some(m=>m.driver)&&net.members.filter(m=>m.online).length>1
   const invited=net.roomLink
   return `
     <p class="eyebrow">${net.status==='reconnecting'?'Восстанавливаем связь…':'Код комнаты'}</p>
@@ -78,6 +79,7 @@ export function drawLobby(net:Online,hero:Player){
       ${net.active?`
         <p class="eyebrow">${net.race?.phase==='result'?'Итоги спринта':'В комнате'} &nbsp; / &nbsp; ${net.members.length} из ${roomSize} <span id="latency"></span></p>
         ${driverList(net,hero)}
+        ${net.racing?'':'<p class="room-help">Чтобы ехать вместе, выйди из своей машины, подойди к передней двери друга и нажми E или коснись подсказки. Выйти можно на остановке.</p>'}
         ${net.pin?`<button data-do="follow-pin" class="secondary">${icon('pin',16)} ${escapeText(net.pin.name)}</button>
           <button data-do="clear-pin" class="plain">Снять общую метку</button>`:
           !net.racing?`<button data-do="map" class="secondary">${icon('map',17)} Назначить встречу на карте</button>`:''}
@@ -156,10 +158,11 @@ export class FriendLabels {
       const d=distance(f,hero.motion)
       const p=f.pose,tall=p.k==='bus'||p.k==='van'
       const point=projected.set(f.x,ground(f.x,f.z)+p.y+(p.f&bitFoot?2.16:tall?3.5:2.27),f.z).project(stage.camera)
-      const omit=d>175 || point.z>=1 || point.z< -1 || Math.abs(point.x)>.98 || Math.abs(point.y)>.97
+      const omit=f.id===net.driver || d>175 || point.z>=1 || point.z< -1 || Math.abs(point.x)>.98 || Math.abs(point.y)>.97
       tag.hidden=omit
       if(omit)continue
-      const title=f.name+(p.f&bitAway?' · пауза':'')+'  '+Math.round(d)+' м'
+      const rider=net.passengerOf(f.id)
+      const title=f.name+(rider?' + '+rider.name:'')+(p.f&bitAway?' · пауза':'')+'  '+Math.round(d)+' м'
       if(tag.textContent!==title)tag.textContent=title
       tag.style.transform='translate('+Math.round((1+point.x)*innerWidth/2)+'px,'+Math.round((1-point.y)*innerHeight/2)+'px) translate(-50%,-100%)'
     }
