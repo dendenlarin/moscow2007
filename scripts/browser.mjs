@@ -16,7 +16,7 @@ export async function withBrowser(test) {
   async function open(url,options={},init){
     const viewport={width:1440,height:900}
     const page=await browser.newPage({viewport,deviceScaleFactor:1,...options})
-    page.setDefaultTimeout(15000)
+    page.setDefaultTimeout(Number(process.env.MSK_TIMEOUT||15000))
     page.on('pageerror',err=>{errors.push(err.message);console.error(err.stack)})
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,350))})
     page.on('requestfailed',r=>{if(!r.failure()?.errorText?.includes('ABORTED'))errors.push(r.url().slice(0,100)+' '+r.failure()?.errorText)})
