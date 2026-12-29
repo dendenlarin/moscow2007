@@ -4,6 +4,7 @@ import {CELL} from '../world/roads.ts'
 import {Elevation} from './architecture.ts'
 import {ASPHALT,Batch,GRAIN,SLABS} from './batch.ts'
 import {boarding} from './petro-station.ts'
+import {nurseryGate} from './petro-courts.ts'
 import {terminusBus} from './ikarus.ts'
 import type {Address} from './plates.ts'
 import type {Decor,Prop} from './streets.ts'
@@ -12,6 +13,7 @@ export const bus672={x:-2808.76,z:-9687.96,turn:.8398}
 const cell=(x:number,z:number)=>gridKey(Math.floor(x/CELL),Math.floor(z/CELL))
 const stand=cell(bus672.x,bus672.z)
 const court=cell(-2780,-9644)
+const grocery=cell(-2907.25,-9461.05)
 type Detail={decor:Decor;plates:Address[]}
 
 function place(d:Decor,a:Elevation,kind:Prop['kind'],x:number,z:number,turn=0,stopName?:string){
@@ -28,6 +30,12 @@ function apron(a:Elevation,x:number,z:number,w:number,d:number,y:number,color:nu
 }
 
 export function terminus(b:Batch,key:number,detail?:Detail){
+  if(detail)nurseryGate(b,key,detail.decor,detail.plates)
+  if(detail&&key===grocery){
+    // Вдоль витрин Дмитровского, 24А, по дорожке 56707.
+    detail.decor.walks.push({a:{x:-2894.4,z:-9498.1},b:{x:-2937.87,z:-9432.11},
+      style:5,phase:.31,kind:'walk',y:-.026})
+  }
   if(key===garden)komsomolGarden(b,detail)
   trading(b,key,detail?.decor)
   boarding(b,key,detail?.decor,detail?.plates)
