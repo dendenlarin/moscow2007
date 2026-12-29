@@ -63,6 +63,7 @@ async function start(){
   const canvas=$<HTMLCanvasElement>('game')
   const stage=new Stage(canvas,world,roads,mat,towers)
   stage.mode=s.camera
+  stage.chase.invertMouseY=s.invertMouseY
   stage.zoom=s.zoom
   stage.daytime(s.minutes)
   stage.rain=Number(s.rain)
@@ -247,6 +248,7 @@ async function start(){
         traffic.density=s.traffic
         traffic.reset(p);draw()
         break
+      case 'invert-y':stage.chase.invertMouseY=s.invertMouseY=!s.invertMouseY;break
       case 'hints':s.hints=!s.hints;hud.resetHints();break
       case 'fps':s.fps=!s.fps;break
       case 'time':
