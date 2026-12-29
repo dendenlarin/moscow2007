@@ -34,7 +34,7 @@ export class Commute {
   }
   get title(){
     const {id,kind,metroRide:r}=this.ride
-    if((kind==='bus'||kind==='van')&&typeof id==='number')return this.street?.stopName(id)
+    if((kind==='bus'||kind==='van'||kind==='tram')&&typeof id==='number')return this.street?.stopName(id,kind==='tram')
     return r?r.train.from.name+' → '+r.name:this.floor?.name
   }
   private get onward(){
@@ -101,7 +101,7 @@ export class Commute {
     const next=end>=0&&end!==index?this.metro.stations[index+Math.sign(end-index)]:undefined
     const r=next&&this.metro.rides.filter(r=>r.from===from&&r.to===next.id)[12]
     const hero=this.hero
-    const road=hero.roads.stop(e.outside,160,0)
+    const road=hero.roads.byStop(e.outside,true)
     if(!road)return false
     this.reset()
     hero.teleport(road)
@@ -121,7 +121,7 @@ export class Commute {
   leave(e:MetroEntrance){
     this.reset()
     this.place(e.outside)
-    this.hero.road=this.hero.roads.stop(e.outside,160,0)??this.hero.road
+    this.hero.road=this.hero.roads.byStop(e.outside,true)??this.hero.road
   }
   reset(){
     this.hero.inMetro=this.hero.riding=this.cab=false

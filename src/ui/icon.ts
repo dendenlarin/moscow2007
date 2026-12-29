@@ -33,6 +33,7 @@ const icons={
   find:'<circle cx="10" cy="10" r="6.5"/><path d="m15 15 5.5 5.5"/>',
   minus:'<path d="M5 12h14"/>',
   plus:'<path d="M5 12h14M12 5v14"/>',
+  transit:'<rect x="4" y="3" width="16" height="16" rx="4"/><path d="M4 13h16M8 16h.1m7.9 0h.1M7 19v2m10-2v2M10 6h4"/>',
   relief:'<path d="m2 19 6-12 3.2 6.5 4.1-9L22 19H2zM5.2 13h5.5m2-3 2.8 1.8 2.2-1.7"/>',
   full:'<path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/>',
   exit:'<path d="M15 5V3H4v18h11v-2m-5-7h11m-5-5 5 5-5 5"/>',
