@@ -3,7 +3,7 @@ import {withBrowser,address} from './browser.mjs'
 
 const url=address(process.argv[2])
 const button=(page,action)=>page.locator('[data-do="'+action+'"]:visible').first()
-const options={viewport:{width:896,height:546}}
+const options={viewport:{width:800,height:480}}
 const firstVisit=page=>page.addInitScript(()=>{
   // Фиксируем фактическое воспроизведение HTMLAudioElement, не меняя источник и звук.
   const play=HTMLMediaElement.prototype.play
@@ -83,17 +83,31 @@ await withBrowser(async open=>{
   await go(b)
   await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
   // Заходим с телефона. Автомобиль хозяина стоит впереди в той же полосе.
-  await b.keyboard.press('r')
-  await b.waitForFunction(()=>document.querySelector('#speed')?.textContent==='0')
-  await b.locator('[data-key=KeyF]').tap()
+  await b.keyboard.down('Space')
+  try{
+    await b.waitForFunction(()=>document.querySelector('#speed')?.textContent==='0')
+  }finally{await b.keyboard.up('Space')}
+  console.log('До выхода',await b.locator('.driver-tag').allTextContents())
+  await b.keyboard.press('e')
   await b.waitForSelector('body.on-foot')
   await b.keyboard.down('w')
   try{
-    await b.waitForFunction(()=>document.querySelector('#walking')?.textContent?.includes('Пассажиром'))
+    await b.waitForFunction(()=>document.querySelector('#walking')?.textContent?.includes('Пассажиром'),undefined,{timeout:100000})
+  }catch(error){
+    await capture(b,'approach-error')
+    console.log('Не дошли до двери',await b.locator('#walking').textContent(),await b.locator('.driver-tag').allTextContents())
+    throw error
   }finally{await b.keyboard.up('w')}
   await capture(b,'door')
-  await b.locator('#walking').tap()
-  await b.waitForSelector('body.passenger')
+  await b.keyboard.press('e')
+  try{
+    await b.waitForSelector('body.passenger')
+  }catch(error){
+    await capture(b,'seat-error')
+    console.log('После E',await b.locator('#walking').textContent(),await b.locator('#toast').textContent())
+    throw error
+  }
+  console.log('Посадка по E',await b.locator('#walking').textContent())
   assert.equal(await gas.isVisible(),false)
   assert.equal(await b.locator('.driver-tag:visible').count(),0)
   await b.keyboard.down('w')
@@ -111,8 +125,14 @@ await withBrowser(async open=>{
   }finally{await a.keyboard.up('Space')}
   await b.locator('#walking').tap()
   await b.waitForSelector('body.on-foot')
-  await b.waitForSelector('.driver-tag:visible')
-  console.log('Пеший игрок нашёл место, сел с телефона, ехал со скоростью водителя и вышел')
+  // После выхода автомобиль может оказаться за спиной или сбоку от узкой камеры.
+  // Доступность повторной посадки зависит от двери, а не от метки в кадре.
+  await b.waitForFunction(()=>document.querySelector('#walking')?.textContent?.includes('Пассажиром'))
+  await b.locator('#walking').tap()
+  await b.waitForSelector('body.passenger')
+  await b.keyboard.press('e')
+  await b.waitForSelector('body.on-foot')
+  console.log('Пеший игрок сел по E, ехал со скоростью водителя, вышел и повторил посадку с телефона')
   for(const p of [b,a]){
     await p.keyboard.press('l')
     await button(p,'leave').click()

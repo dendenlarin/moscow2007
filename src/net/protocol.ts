@@ -22,14 +22,17 @@ export const defaultPath='/play'
 export const netKinds:CarKind[]=['sedan','classic','hatch','taxi','police','van','suv','bus']
 export type Pose=Vec & {y:number;h:number;vx:number;vz:number;k:CarKind;c:number;f:number}
 export type Member={id:number;name:string;slot:number;online:boolean;driver?:number}
-// Меряем от ближней двери, иначе в автобус пришлось бы входить через середину.
+// Пешком можно подойти к любой стороне кузова. На разных ярусах
+// моста машины рядом только на плане. Сервер оставляет запас на задержку.
+export const seatRange=3.7
+export const moving=(p:Pose)=>p.vx*p.vx+p.vz*p.vz>2.7**2
 export function seatDistance(walker:Vec & {y:number},p:Pose){
-  if(p.f&bitFoot || Math.abs(walker.y-p.y)>1.65 || p.vx*p.vx+p.vz*p.vz>2.7**2)return Infinity
+  if(p.f&bitFoot || Math.abs(walker.y-p.y)>1.8)return Infinity
   const dx=walker.x-p.x,dz=walker.z-p.z,ux=Math.sin(p.h),uz=-Math.cos(p.h)
   const {width,length}=CAR_SIZE[p.k]
-  const x=Math.abs(dx*uz-dz*ux)-width*.5
-  const z=dx*ux+dz*uz-Math.max(.35,length*.5-1.85)
-  return x*x+z*z
+  const x=Math.max(0,Math.abs(dx*uz-dz*ux)-width*.5)
+  const z=Math.max(0,Math.abs(dx*ux+dz*uz)-length*.5)
+  return Math.hypot(x,z)
 }
 export type Weather={minutes:number;automatic:boolean;rain:boolean}
 export type Destination=Vec&{name:string;y:number}
