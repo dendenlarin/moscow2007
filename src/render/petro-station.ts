@@ -5,7 +5,7 @@ import type {Decor} from './streets.ts'
 import type {Feature} from '../world/tiles.ts'
 import {ground} from '../world/relief.ts'
 import {eachWall,Elevation,shell} from './architecture.ts'
-import {Batch,GRAIN,MASONRY,METAL,SLABS} from './batch.ts'
+import {Batch,GRAIN,LIT,MASONRY,METAL,PARAPET,SLABS} from './batch.ts'
 import type {Address} from './plates.ts'
 
 const white=0xe6ddc7,brick=0x9b4431,dark=0x69402d,copper=0x416343
@@ -86,71 +86,137 @@ function station(b:Batch,f:Feature,detail:boolean){
 function ticketHall(b:Batch,f:Feature,plates?:Address[]){
   shell(b,f,0xcac1a3,blue,0x8b8880,GRAIN,2)
   eachWall(b,f.p,(a,w)=>{
-    const y=ground(a.x,a.z)-b.level!
-    a.panel(0,y-.48,.033,w,.99,0x787263)
-    a.ledge(0,f.height-.98,.31,w+.98,.89,1.11,blue)
-    if(w<10||!plates)return
-    const n=Math.max(2,Math.round(w/4.62)),t=w/n
-    for(let j=0;j<n;j++){
-      const x=(j+.5-n/2)*t,gate=j===Math.floor(n/2)
-      a.panel(x,y+(gate?.16:1.08),.042,t-.32,gate?3.29:2.22,white)
-      a.glass(x,y+(gate?.24:1.19),.064,t-.61,gate?3.06:1.99,4,2,0x445556)
+    // Поперечный корпус примыкает к северной стене продольного.
+    // Продают билеты с улицы. Название станции обращено к путям.
+    const street=f.seed===61045?a.turn< -2:f.seed===19442?a.turn>2:a.turn<0
+    const blank=f.seed===61045&&a.turn>0&&a.turn<1
+    const top=f.height-.98
+    a.panel(0,-.8,.025,w,1.27,0x787263)
+    if(!plates){
+      a.panel(0,top,.048,w,.89,blue)
+      if(w>10&&!blank)a.panel(0,1.14,.043,w-.72,1.99,0x445556)
+      return
     }
-    const sign=f.seed!==61045&&a.turn*(f.seed===19442?-1:1)>0&&w>19
-    if(sign)a.sign(plates,0,f.height-.89,.91,12.57,.79,'ПЕТРОВСКО-РАЗУМОВСКОЕ','#356a94','#dfe7d2')
+    a.ledge(0,top,.31,w+.47,.89,1.11,blue)
+    if(w<10||blank)return
+    const n=Math.round(w/4.62),t=w/n
+    for(let j=0;j<n;j++){
+      const p=a.at((j+.5-n/2)*t,0),gate=j===Math.floor(n/2)
+      const y=ground(p.x,p.z)-b.level!
+      const sill=y+(gate?.13:street?.94:1.09)
+      p.panel(0,y-.37,.034,t-.08,.93,0x787263)
+      p.panel(0,sill,.045,t-.32,top-.24-sill,white)
+      p.glass(0,sill+.09,.069,t-.55,top-.42-sill,4,2,0x445556)
+      if(gate){
+        p.box(0,y-.26,.32,t-.3,.4,.74,0x877d6a,0xb7af9d)
+        for(const s of [-1,1])p.box(s*.17,y+1.12,.131,.054,.51,.084,white)
+        p.box(0,top-.12,.79,t-.42,.13,.17,0x596568)
+        p.panel(0,top-.09,.89,t-.5,.067,0xffe6b6,LIT)
+      }else if(street){
+        p.panel(0,y+1.01,.087,1.63,1.31,blue)
+        p.panel(0,y+1.12,.101,1.43,1.09,0x233d47)
+        p.panel(0,y+1.43,.123,1.43,.058,white)
+        p.ledge(0,y+.97,.23,1.87,.11,.44,0x969187)
+        p.panel(.46,y+1.58,.128,.31,.45,white)
+        for(let i=0;i<4;i++)p.panel(.46,y+1.66+i*.095,.135,.262,.031,blue)
+      }
+    }
+    a.sign(plates,0,top+.08,.905,street?10.43:12.57,.74,
+      street?'ПРИГОРОДНЫЕ КАССЫ':'ПЕТРОВСКО-РАЗУМОВСКОЕ','#356a94','#fff6da')
   })
 }
 
+// В адресном слое кассы без номера, поэтому проверяем и центр контура.
+const halls=new Map<number,[number,number]>([
+  [19442,[-3189.5,-9978.8]],[19443,[-3222.85,-9960.2]],[61045,[-3199.5,-10002.5]]
+])
 export function railStation(b:Batch,f:Feature,plates?:Address[]){
   if(f.seed===2877)station(b,f,!!plates)
-  else ticketHall(b,f,plates)
+  else{
+    const loc=halls.get(f.seed)
+    if(!loc||Math.abs(loc[0]-f.x)>.2||Math.abs(loc[1]-f.z)>.2)return false
+    ticketHall(b,f,plates)
+  }
+  return true
 }
 
 // Общая ось платформ и перехода совпадает с линией Октябрьской дороги.
 const crossing=-727
 const frame=(b:Batch)=>new Elevation(b,ox,oz,Math.atan2(east,south))
 const platforms=[[-8.26,3.54],[4.3,4.21],[11.71,2.85]]
+// Конец дорожки 174869489 расположен на поперечной отметке +31,78 м.
+// Оставляем его снаружи марша. Внутренние сходы по центрам платформ.
+const outside=[-31,28.7],inside=platforms.map(([x])=>x)
 const parts=[-788,-705,-622].map(t=>{
   const mid=t+41.5
   return {mid,k:gridKey(Math.floor((ox+east*mid)/CELL),Math.floor((oz+south*mid)/CELL))}
 })
 
+function parapet(a:Elevation,h:number,w:number,detail:boolean){
+  a.box(0,h+1.12,0,w,.093,.083,green)
+  if(!detail)return
+  for(const angle of [0,Math.PI]){
+    a.at(0,0,angle).panel(0,h,.024,w,1.14,green,PARAPET,Math.round(w/.17),1,0,1)
+  }
+  const n=Math.ceil(w/2.5)
+  for(let i=0;i<=n;i++)a.box(w*(i/n-.5),h,0,.068,1.13,.074,green)
+}
+
 function stationBridge(a:Elevation,decor?:Decor){
   const b=a.b
   const h=ground(a.x,a.z)+8.53
   b.level=0
-  a.box(0,h-.84,0,66.4,.87,3.82,0x897e68,sand)
+  a.box(0,h-.84,0,66.4,.84,3.82,0x897e68,sand)
+  b.quad(a.pt(-33.2,h-.84,-1.91),a.pt(33.2,h-.84,-1.91),
+    a.pt(33.2,h-.84,1.91),a.pt(-33.2,h-.84,1.91),0x6a6255)
   for(const s of [-1,1]){
     a.box(0,h-.79,1.96*s,66.3,.21,.23,green)
-    a.box(0,h+1.12,1.86*s,66.4,.093,.083,0x6a6e5f)
-    if(!decor)continue
-    a.panel(0,h+.34,1.86*s,66,.054,green)
-    for(let i=-49;i<=49;i++)a.box(i*.665,h+.01,1.86*s,.058,1.13,.061,green)
+    parapet(a.at(s*33.15,0,Math.PI/2),h,3.72,!!decor)
+    let start=-33.15
+    const section=(end:number)=>{
+      parapet(a.at((start+end)/2,s*1.86),h,end-start,!!decor)
+    }
+    for(const side of s<0?outside:inside){
+      section(side-1.14)
+      start=side+1.14
+    }
+    section(33.15)
   }
-  for(const side of [-31,-8.26,4.3,11.98,31]){
-    const f=a.at(side,0),outside=Math.abs(side)>25
+  for(const side of [...outside,...inside]){
+    const f=a.at(side,0),street=outside.includes(side)
     const base=ground(f.x,f.z)
     f.box(0,base-.5,0,1.12,h-base-.49,1.38,0x948771)
     f.box(0,h-1.6,0,2.1,.81,3.62,0xa29680)
-    const s=outside?-1:1,depth=outside?16.1:14.26
+    const s=street?-1:1,depth=street?16.1:14.26
     const foot=f.at(0,s*(depth+1.91))
-    const y=ground(foot.x,foot.z)+(outside?.04:1.12)
-    for(const dir of [-1,1]){
-      const x=dir*1.14
-      f.beam(x,h-.16,1.86*s,x,y-.16,s*(depth+1.91),.37,0x817965)
-      f.beam(x,h+1.1,1.86*s,x,y+1.1,s*(depth+1.91),.088,green)
+    const y=ground(foot.x,foot.z)+(street?.04:1.134)
+    // Улица, перроны и настил на разных отметках. В середине каждого
+    // схода горизонтальная площадка, высота ступени не больше 19 см.
+    const mid=(h+y)/2,run=(depth-1.72)/2
+    const n=decor?Math.ceil((h-y)/.38):1
+    const flight=(start:number,length:number,top:number,bottom:number)=>{
+      const l=start*s,r=(start+length)*s
+      for(const x of [-1.14,1.14]){
+        f.beam(x,top-.16,l,x,bottom-.16,r,.37,0x817965)
+        f.beam(x,top+1.12,l,x,bottom+1.12,r,.088,green)
+      }
+      const steps=top===bottom?1:n
+      for(let i=0;i<steps;i++){
+        const u=i/steps,v=(i+1)/steps,p=mix(l,r,u),q=mix(l,r,v)
+        const step=mix(top,bottom,u),next=mix(top,bottom,v),rise=decor?step:next
+        b.quad(f.pt(-1.16*s,step,p),f.pt(-1.16*s,rise,q),f.pt(1.16*s,rise,q),f.pt(1.16*s,step,p),0xbcb49e)
+        if(!decor)continue
+        if(top!==bottom)b.quad(f.pt(-1.16*s,next,q),f.pt(1.16*s,next,q),f.pt(1.16*s,step,q),f.pt(-1.16*s,step,q),0x897d6c)
+        if(i%3===0)for(const x of [-1.14,1.14])f.box(x,step-.12,p,.052,1.25,.052,green)
+      }
+      b.quad(f.pt(-1.16*s,top-.28,l),f.pt(1.16*s,top-.28,l),
+        f.pt(1.16*s,bottom-.28,r),f.pt(-1.16*s,bottom-.28,r),0x746e5f)
     }
-    const n=decor?42:2
-    for(let i=0;i<n;i++){
-      const u=i/n,v=(i+1)/n,l=(1.87+u*depth)*s,r=(1.87+v*depth)*s
-      const step=mix(h,y,u),next=mix(h,y,v)
-      const rise=decor?step:next
-      b.quad(f.pt(-1.16*s,step,l),f.pt(-1.16*s,rise,r),f.pt(1.16*s,rise,r),f.pt(1.16*s,step,l),0xbcb49e)
-      if(!decor)continue
-      b.quad(f.pt(-1.16*s,next,r),f.pt(1.16*s,next,r),f.pt(1.16*s,step,r),f.pt(-1.16*s,step,r),0x897d6c)
-      if(!(i%3))for(const d of [-1,1])f.box(d*1.14,step-.12,l,.052,1.22,.052,green)
-    }
-    if(outside&&decor){
+    flight(1.91,run,h,mid)
+    flight(1.91+run,1.72,mid,mid)
+    flight(1.91+run+1.72,run,mid,y)
+    if(decor)for(const x of [-1.14,1.14])f.box(x,y-.12,(1.91+depth)*s,.065,1.26,.065,green)
+    if(street&&decor){
       const o=f.at(0,-depth*.5-.57)
       decor.obstacles.push({x:o.x,z:o.z,heading:-f.turn,w:2.51,d:depth+3.26})
     }
@@ -158,45 +224,74 @@ function stationBridge(a:Elevation,decor?:Decor){
   b.level=null
 }
 
+// Наземные подходы. С Валаамской можно обойти лестницу вдоль
+// старого вокзала, с востока выходы связаны с дорожкой 174869489.
+function approaches(a:Elevation,d:Decor){
+  const strip=(x:number,z:number,u:number,v:number,w:number,y:number)=>{
+    const [x0,,z0]=a.pt(x,0,z),[x1,,z1]=a.pt(u,0,v)
+    a.b.strip(x0,z0,x1,z1,y,y,w,0xcac1ae,SLABS,w/6,Math.hypot(u-x,v-z)/6)
+  }
+  strip(-35,-790.2,-35,-693.8,2.85,-.045)
+  strip(-48.3,-747.35,-29.52,-747.35,2.91,-.037)
+  strip(-36.4,-695.5,-24,-695.5,2.95,-.037)
+  strip(27.22,-747.35,39.27,-747.35,2.91,-.037)
+  for(const x of outside)strip(x,-748.8,x,-744.89,2.96,-.029)
+  strip(32,-691.1,41.85,-691.1,3.05,-.037)
+  const walk=(x:number,start:number,end:number,style:number,y:number)=>{
+    const [u,,v]=a.pt(x,0,start),[p,,q]=a.pt(x,0,end)
+    d.walks.push({a:{x:u,z:v},b:{x:p,z:q},phase:.17*style,style,kind:'walk',y})
+  }
+  walk(-35,-783,-697,2,-.035)
+  walk(30.4,-703,-673,5,-.006)
+}
+
 export function boarding(b:Batch,k:number,d?:Decor,signs?:Address[]){
   for(const part of parts){
     if(k!==part.k)continue
     const a=frame(b)
     b.level=null
-    if(part.mid< -705)stationBridge(a.at(0,crossing),d)
+    if(part.mid< -705){
+      stationBridge(a.at(0,crossing),d)
+      if(d)approaches(a,d)
+    }
     if(d){
       const rnd=randomSequence(k)
       for(const s of [-1,1])for(let i=0;i<19;i++){
         const t=part.mid-40+i*4.22
         if(Math.abs(t-crossing)<8||Math.abs(t+692)<26)continue
-        const tree=a.at((18.5+rnd()*(s===1?10:17))*s,t)
+        const x=(18.5+rnd()*(s===1?10:17))*s
         if(part.mid< -705&&s<0&&t< -765)continue
-        d.plants.push({x:tree.x,z:tree.z,r:2.68+rnd(),seed:Math.round(t*41),type:i%3===0?8:rnd()>.6?3:1})
+        const r=2.68+rnd(),type=i%3===0?8:rnd()>.6?3:1
+        if(t< -718&&(x< -28||x>25&&t> -752))continue
+        const tree=a.at(x,t)
+        d.plants.push({x:tree.x,z:tree.z,r,seed:Math.round(t*41),type})
       }
     }
     for(const [side,w] of platforms){
       const p=a.at(side,part.mid)
       d?.obstacles.push({x:p.x,z:p.z,w,d:83,heading:-p.turn})
-      for(let j=0;j<12;j++){
-        const step=83/12,z=step*(j-5.5)
+      const island=side===4.3,n=d?12:6,base=d?.84:-.16
+      for(let j=0;j<n;j++){
+        const step=83/n,z=step*(j+.5-n/2)
         const half=w*.5,h=1.134,v=step*.5
         b.quad(p.pt(-half,h,z+v),p.pt(half,h,z+v),p.pt(half,h,z-v),p.pt(-half,h,z-v),0xc7b99f,SLABS,w*.35,step*.35)
-        if(j===0||j===11){
+        if(j===0&&part.mid< -705||j===n-1&&part.mid> -622){
           const sign=j===0?-1:1
-          p.at(0,z+v*sign,j===0?Math.PI:0).panel(0,.84,0,w,h-.84,0x81796a)
+          p.at(0,z+v*sign,j===0?Math.PI:0).panel(0,base,0,w,h-base,0x81796a)
         }
         for(const s of [-1,1]){
           const x=s*(half-.43),u=half*s
-          b.quad(p.pt(u,.84,z+s*v),p.pt(u,.84,z-s*v),p.pt(u,h,z-s*v),p.pt(u,h,z+s*v),0x897d6d)
+          b.quad(p.pt(u,base,z+s*v),p.pt(u,base,z-s*v),p.pt(u,h,z-s*v),p.pt(u,h,z+s*v),0x897d6d)
+          if(!d||!island&&s===Math.sign(side))continue
           b.quad(p.pt(x-.075,1.148,z+v),p.pt(x+.075,1.148,z+v),
             p.pt(x+.075,1.148,z-v),p.pt(x-.075,1.148,z-v),white,GRAIN,.06,step*.25)
         }
-        p.box(0,-.33,z,w-.78,1.21,.68,0x9e9585)
+        if(d)p.box(0,-.33,z,w-.78,1.21,.68,0x9e9585)
       }
       if(!d||!signs)continue
       // Пассажирские платформы. Уличный инвентарь стоит выше рельса.
       const border=Math.sign(side)*(w*.5-.19)
-      if(side!==4.3){
+      if(!island){
         const face=p.at(border,0,Math.PI/2)
         const gap=part.mid< -705?-1:part.mid> -622?1:0
         if(gap){
@@ -212,16 +307,22 @@ export function boarding(b:Batch,k:number,d?:Decor,signs?:Address[]){
       }
       for(const dt of [-24,21]){
         if(Math.abs(part.mid+dt-crossing)<18)continue
-        const lamp=p.at(Math.sign(side)*.97,dt)
+        const lamp=p.at(island?0:Math.sign(side)*.97,dt)
         lamp.box(0,1.12,0,.136,4.81,.136,0x605e55)
         lamp.box(0,5.9,0,.32,.16,1.72,0xa59f94,white)
       }
       if(part.mid< -705||part.mid> -622){
-        const face=p.at(Math.sign(side)*.92,part.mid< -705?-7:0,side>0?-Math.PI/2:Math.PI/2)
-        for(const s of [-1,1])face.box(s*2.35,1.12,0,.083,2.63,.085,green)
+        const face=p.at(island?0:Math.sign(side)*.92,part.mid< -705?-7:0,side>0?-Math.PI/2:Math.PI/2)
+        const level=ground(face.x,face.z)
+        b.level=level
+        for(const s of [-1,1]){
+          const leg=face.at(s*2.35,0),base=1.12+ground(leg.x,leg.z)-level
+          leg.box(0,base,0,.083,3.68-base,.085,green)
+        }
         face.box(0,3.08,0,5.84,.63,.089,blue)
-        face.sign(signs,0,ground(face.x,face.z)+3.115,.072,5.67,.536,
+        for(const angle of island?[0,Math.PI]:[0])face.at(0,0,angle).sign(signs,0,level+3.115,.072,5.67,.536,
           'ПЕТРОВСКО-РАЗУМОВСКОЕ','#356a94','#fff6da')
+        b.level=null
       }
     }
   }

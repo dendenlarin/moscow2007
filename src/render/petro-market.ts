@@ -1,7 +1,8 @@
 import type {Feature} from '../world/tiles.ts'
+import {CURRENT} from '../world/houses.ts'
 import {ground} from '../world/relief.ts'
 import {eachWall,Elevation,shell} from './architecture.ts'
-import {Batch,GRAIN,LIT,METAL} from './batch.ts'
+import {Batch,GRAIN,LIT,METAL,SLABS} from './batch.ts'
 import type {Address} from './plates.ts'
 
 const pole=0x9b9f94,cream=0xe7dcbf,iron=0x535553,blue=0x1d4e6c,glass=0x233d47
@@ -158,6 +159,104 @@ function shops(b:Batch,f:Feature,plates?:Address[]){
 export function bazaar(b:Batch,f:Feature,plates?:Address[]){
   if(f.seed===18364||f.seed===18259)stalls(b,f,plates)
   else shops(b,f,plates)
+}
+
+// Окошки в торцах, чтобы не ставить ещё один ряд ларьков на дорожку.
+// У остановки видны газетные развороты, у поворота на рынок — ящики.
+function counter(a:Elevation,plates:Address[],press:boolean){
+  const y=groundAt(a,0),paint=press?blue:0x28604e
+  a.box(0,y-.21,.12,4.12,3.18,.32,paint)
+  a.ledge(0,y+2.69,.44,4.43,.22,1.04,cream)
+  a.panel(0,y+.87,.291,3.81,1.69,glass)
+  a.panel(0,y+1.93,.315,1.09,.49,0x597375)
+  a.ledge(0,y+.92,.53,1.42,.09,.63,pole)
+  a.sign(plates,0,y+.25,.305,3.19,.47,press?'ПРЕССА':'ОВОЩИ  И  ФРУКТЫ',
+    press?'#1d4e6c':'#28604e','#fff4d8')
+  for(const s of [-1,1]){
+    const p=a.at(s*1.25,0)
+    if(press){
+      for(let j=0;j<9;j++){
+        const x=(j%3-1)*.39,h=y+1.03+Math.floor(j/3)*.493
+        p.panel(x,h,.31,.361,.442,j%3===0?0xc2c5bd:cream)
+        p.panel(x,h+.332,.324,.361,.096,[0x9d3e2f,blue,0x426e5f][(j*2+Math.floor(j/3))%3])
+        p.panel(x-.051*s,h+.059,.324,.2,.231,j%2?0x5c8293:0x9d774e)
+      }
+    }else{
+      p.display(0,y+1.23,.316,1.19,1.23,21)
+      for(let j=0;j<2;j++){
+        const x=j*.61-.305
+        p.box(x,y+.91,.45,.58,.23,.49,0xb68950)
+        p.box(x,y+1.14,.45,.51,.12,.43,[0xab3f2a,0xe68c32,0x829347,0xd7b840][j+(s<0?2:0)])
+      }
+    }
+    p.panel(-.61*s,y+.88,.34,.061,1.67,pole)
+  }
+}
+
+function pavement(a:Elevation,from:number,to:number,width:number,y:number){
+  const b=a.b,level=b.level
+  const [x,,z]=a.pt(from,0,width/2),[u,,v]=a.pt(to,0,width/2)
+  b.level=null
+  b.strip(x,z,u,v,y,y,width,0xc5b6a2,SLABS,width/6,(to-from)/6)
+  b.level=level
+}
+
+// 46038250 и 46038251 на плане 2009 года отмечены как supermarket.
+// На западном фасаде первого корпуса до оси дорожки 56707 всего 3,2 м.
+export function groceries(b:Batch,f:Feature,plates?:Address[]){
+  const h=f.house,long=f.seed===31978
+  if(!h||h.flags&CURRENT||h.street!=='Дмитровское шоссе'||f.p.length!==8||
+    h.no!==(long?'24А с1':'24 с6')||
+    Math.abs(f.x+(long?2907.25:2854))>.2||Math.abs(f.z+(long?9461.05:9512.35))>.2)return false
+  const paint=long?0x923b2b:0x366658
+  shell(b,f,0xcac1a9,paint,0x777d78,METAL,2)
+  eachWall(b,f.p,(a,w,i)=>{
+    const front=i===(long?0:4),end=i===2
+    if(!front){
+      if(!plates)return
+      if(end){
+        counter(a.at(long?-2.5:0,0),plates,long)
+        pavement(a,-w/2-(long?3.12:0),long?1.7:w/2+4.2,3.8,-.046)
+      }
+      else if(w>30){
+        const y=groundAt(a,0)
+        a.panel(0,y-.08,.032,4.8,3.19,iron)
+        a.panel(0,y+.03,.045,4.39,2.95,0x8e9591,METAL,2,1)
+        a.panel(0,y+.03,.063,.071,2.96,iron)
+        for(const s of [-1,1])a.panel(w*.27*s,f.height-1.42,.03,w*.32,.71,glass)
+      }
+      return
+    }
+    a.panel(0,f.height-.56,.031,w,.47,paint)
+    if(!plates){
+      a.panel(0,.84,.025,w-.54,1.71,glass)
+      return
+    }
+    pavement(a,-w/2,w/2,long?3.12:4.2,-.044)
+    const n=long?18:9,step=w/n
+    for(let j=0;j<n;j++){
+      const spot=(j+.5-n/2)*step,p=a.at(spot,0),y=groundAt(p,0)
+      const door=long?j===3||j===n-4:j===4
+      p.panel(0,y-.28,.043,step,.96,0x7d7770)
+      p.panel(0,y+.57,.055,step-.19,2.02,cream)
+      if(door){
+        p.box(0,y-.25,.29,step-.19,.39,.78,0x82766c,0xc9c0ac)
+        p.glass(0,y+.14,.079,step-.56,2.48,4)
+        for(const s of [-1,1])p.box(s*.17,y+1.06,.144,.062,.61,.087,cream)
+        p.ledge(0,y+2.67,.66,step+.15,.19,1.46,paint)
+        p.panel(0,y+2.55,1.35,step-.64,.094,0xffe6ac,LIT)
+        p.sign(plates,0,y+2.88,.16,step-.1,.64,long?'ПРОДУКТЫ':'УНИВЕРСАМ',
+          long?'#923b2b':'#366658','#fff4db')
+      }else{
+        p.display(0,y+.71,.071,step-.45,1.75,j%3===0?21:14)
+        p.panel(0,y+.66,.089,.092,1.87,pole)
+        p.panel(0,y+2.02,.089,step-.32,.071,pole)
+        p.panel(0,y+2.65,.084,step-.05,.21,paint)
+      }
+    }
+    a.tag(plates,w*.378,f.height-.52,.075,'Дмитровское ш.|'+h.no,3.12,.414)
+  })
+  return true
 }
 
 // Две вытянутые торгово-остановочные постройки из плана 2009 года.
