@@ -1,6 +1,5 @@
 import {Model,lit,glazed} from './geometry.ts'
 import {belt,perimeter,roof} from './courts.ts'
-import {legend} from './rail-detail.ts'
 
 const wall=0xe6e1d7,lime=0xf2eee3,beige=0xd4c4ae,shade=0x9b998f,
   frame=0x394244,iron=0x343737,zinc=0x758087,roofing=0x6a6d6c,
@@ -27,26 +26,54 @@ function curtain(f:Model,w:number,y:number,h:number,n:number){
   belt(f,w,y-.08,.21,.091,shade,wall)
 }
 
+// В das.ts четыре проступи и площадка уже есть. Перед нижней
+// (z=13.081, y=.435) мощение идёт поперёк лестницы с уклоном 1.4%.
+// Новая проступь делит перепад пополам и кончается до узла дорожки z=13.392.
+function firstStep(m:Model){
+  // Шире поручней, но между крайними гранями двух вазонов.
+  const a=m.at(axis,0,0),w=5.18,back=13.081,front=13.375
+  const left=(.435+.106)/2,right=(.435+.250)/2,edge=front-.065
+  a.face(0xdad7c9,[-w,left,edge],[w,right,edge],[w,right,back],[-w,left,back])
+  a.face(shade,[-w,0,front],[w,0,front],[w,right,front],[-w,left,front])
+  a.face(shade,[w,0,front],[w,0,back],[w,right,back],[w,right,front])
+  a.face(shade,[-w,0,back],[-w,0,front],[-w,left,front],[-w,left,back])
+  // Тёмная полоса по краю верхней площадки и нижней проступи.
+  a.face(frame,[-w,left,front],[w,right,front],[w,right,edge],[-w,left,edge])
+  a.face(frame,[-w,.935,11.73],[w,.935,11.73],[w,.935,11.665],[-w,.935,11.665])
+}
+
+function entrance(door:Model){
+  // Стекло створок у кромки коллизии z=9.24 из sight_plan.
+  // Боковины примыкают к тумбам, верх уходит под козырёк.
+  door.panel(0,.93,.8,4.72,3.45,frame)
+  for(const s of [-1,1]){
+    door.panel(s*1.77,1.02,.835,1.04,2.24,glazed(teal))
+    door.panel(s*1.77,3.36,.835,1.04,.92,glazed(0x5b6d77))
+    door.panel(s*.55,3.44,.835,1.02,.84,glazed(smoke))
+    door.box(s*1.135,.93,.92,.13,2.36,.27,frame)
+    const x=s*.53
+    door.panel(x,.94,.835,1.034,2.34,0x645344)
+    door.panel(x,1.19,.875,.87,1.97,glazed(0x2d4148))
+    door.panel(x,1.96,.896,1.02,.105,0x806c56)
+    door.panel(x,1,.872,.93,.14,zinc)
+    door.box(s*.154,1.75,.93,.044,.52,.11,0xc5af82)
+  }
+  door.box(0,3.29,.92,2.4,.13,.27,iron)
+  // Под козырьком светится только рассеиватель.
+  door.box(0,4.27,2.36,1.68,.11,.34,frame)
+  door.face(lit(0xffe6ae),[-.76,4.259,2.24],[.76,4.259,2.24],
+    [.76,4.259,2.48],[-.76,4.259,2.48])
+  door.panel(0,4.27,2.54,1.52,.045,lit(0xffe6ae))
+}
+
 function lobby(m:Model){
+  firstStep(m)
   const f=m.at(axis,0,8.365)
   // Два прохода по сторонам от средней опоры портика.
   for(const s of [-1,1]){
     curtain(f.at(s*21.59,0,0),31.95,.96,3.54,20)
     f.box(5.62*s,.83,.4,.32,3.77,.8,wall)
-    const door=f.at(s*3.1,0,0)
-    door.box(0,.88,.41,4.7,3.54,.82,frame)
-    for(const t of [-1,1]){
-      door.panel(1.71*t,1.05,.86,1.12,3.16,glazed(teal))
-      door.panel(1.71*t,3.21,.89,1.16,.08,iron)
-      const x=t*.54
-      door.panel(x,.97,.86,1.014,2.41,0x765d46)
-      door.panel(x,1.26,.9,.84,1.94,glazed(0x293d44))
-      door.panel(x,1.91,.924,1,.09,0x85694d)
-      door.box(x-t*.37,1.75,.979,.043,.48,.07,0xc5af82)
-    }
-    door.box(0,3.57,.96,3.72,.75,.22,blue)
-    legend(door.at(0,3.715,1.25),'ДАС МГУ',3.35,.48,wall)
-    door.box(0,4.3,2.03,1.54,.09,.19,lit(0xffe6ae))
+    entrance(f.at(s*3.1,0,0))
   }
   f.box(0,.85,.39,1.48,3.54,.79,beige)
   f.box(0,4.38,1.5,11.74,.22,3.34,zinc,shade)
