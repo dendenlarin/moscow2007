@@ -56,16 +56,20 @@ try{
       await snap(platform,id)
       await platform.close()
     }
-    for(const [id,seed] of [['teplystan',4243],['novoyasenevskaya',11380],['tretyakovskaya',317]]){
+    for(const [id,seed] of [['teplystan',4243],['novoyasenevskaya',11380],['tretyakovskaya',317],['cheryomushki',20736],['konkovo',11969]]){
       const entry=await open(url+'?metro='+id+'&entrance='+seed,options,init)
       await wait(entry,()=>document.querySelector('#walking').textContent.includes('В метро'))
       await snap(entry,id+'-street')
+      if(seed===11969||seed===20736){
+        await entry.close()
+        continue
+      }
       await entry.keyboard.press('KeyE')
       await wait(entry,()=>document.querySelector('#walking').textContent.includes('Выход в город'))
       await snap(entry,id+'-entry')
       await entry.close()
     }
-    console.log('Осмотрены 4 платформы и входы из города на севере и юге')
+    console.log('Осмотрены платформы, входы на севере и юге, кромка тротуара у двух лестниц')
   })
 }finally{
   await server?.close()

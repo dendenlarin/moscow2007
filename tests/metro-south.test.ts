@@ -6,7 +6,8 @@ import {createMetro,metroPoint,type MetroStation} from '../src/world/metro.ts'
 import {registerMouths,southMouths,southEscalator,southPortals,southStreet} from '../src/world/metro-south.ts'
 import {excavate,type Point} from '../src/render/surface.ts'
 import {Batch} from '../src/render/batch.ts'
-import {clearOfRoads,type Prop} from '../src/render/streets.ts'
+import {clearOfRoads,roadSegment,type Decor,type Prop,type WalkerLine} from '../src/render/streets.ts'
+import {localWalks} from '../src/render/residents.ts'
 import {kaluzhskayaColumn,southDecor,southMouth} from '../src/render/metro-south.ts'
 
 const metro=createMetro(),get=(id:string)=>metro.stations.find(s=>s.id===id)!
@@ -70,6 +71,33 @@ test('Юг. Десять архивных точек дают 18 отдельн�
       }
     }
   }
+})
+
+test('Уличные маршруты обходят проём и борт, соседний тротуар остаётся',async()=>{
+  const world=city(),mouths=registerMouths(model,metro.stations)
+  // 81765 пересекает лестницу между контрольными точками. На 267928 задевает только габарит тела.
+  for(const [seed,id,kept] of [[20736,81765,0],[20636,267928,0],[20636,267929,1],[82766,239301,0],[87608,251964,1]]){
+    const {top}=mouths.get(seed)!
+    await world.load(top,220)
+    const d:Decor={walks:[],props:[],cars:[],plants:[],obstacles:[]},b=new Batch()
+    b.level=null
+    roadSegment(b,d,roads,world,id)
+    assert.equal(d.walks.length,1)
+    assert.equal(d.walks[0].kind,undefined)
+    localWalks(d.walks,top,d.cars,d.props,d.plants)
+    assert.equal(d.walks.length,kept,String(id))
+  }
+})
+
+test('У парапета учитываем ширину пары, у ожидающего только место ног',()=>{
+  const {top,e,half}=registerMouths(model,metro.stations).get(20736)!
+  const {x,z}=dir(e.inside.heading)
+  const pt=(s:number,w:number)=>({x:top.x+s*x-w*z,z:top.z+s*z+w*x})
+  const one:WalkerLine={a:pt(1,half+.9),b:pt(7,half+.9),style:2,phase:.5,kind:'walk'}
+  const pair:WalkerLine={...one,kind:'pair'},wait:WalkerLine={...one,kind:'wait',b:pt(1,0)}
+  const lines=[one,pair,wait,{...wait,a:pt(1,0)}]
+  localWalks(lines,top,[],[],[])
+  assert.deepEqual(lines,[wait,one])
 })
 
 test('Юг. С улицы до платформы и обратно, включая дальнюю пару за Обручева',()=>{
