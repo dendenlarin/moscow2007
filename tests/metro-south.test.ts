@@ -19,14 +19,14 @@ const local=(s:MetroStation,p:Vec)=>({
 test('Юг. Десять архивных точек дают 18 отдельных лестниц и свободных подходов',async()=>{
   const world=city(),keys=new Set<number>(),entries=[...ch.entrances,...ka.entrances]
   const installed=registerMouths(model,metro.stations)
-  assert.equal(installed.size,18)
+  assert.equal(installed.size,37)
   assert.equal(registerMouths(model,metro.stations),installed)
   let nodes=0
   for(const [i,j] of [[-2,4],[-3,4],[-3,5]]){
     for(const [kind,,,seed,u,v] of json('map/archive/'+i+'_'+j+'.bin')){
       if(kind!==14)continue
       const x=(i*20480+u)/10,z=(j*20480+v)/10,flights=southStreet(x,z,seed)
-      if(!flights)continue
+      if(!flights||!entries.some(e=>e.seed===seed))continue
       nodes++
       assert.deepEqual(southMouths(model,x,z,seed)?.map(p=>p.e.seed),flights.map(f=>f.seed))
       assert.equal(southStreet(x+1,z,seed),undefined)

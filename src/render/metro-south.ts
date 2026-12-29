@@ -53,7 +53,7 @@ function orbit(b:Batch,s:MetroStation,side:number,z:number){
   }
 }
 
-function escalator(b:Batch,r:MetroRoom){
+export function escalator(b:Batch,r:MetroRoom){
   const {a,b:d,half}=r
   const pt=(t:number,u:number,h:number):P3=>[a.x+u,mix(a.y,d.y,t)+h,mix(a.z,d.z,t)]
   for(const side of sides){

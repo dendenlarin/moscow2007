@@ -6,9 +6,9 @@ const sides=[-1,1] as const
 
 // Метровые размеры отделки и коллизий общие для обоих модулей.
 export const pierInner=3.25,pierOuter=5.45,railHalf=.13
-const deep=(s:MetroStation)=>s.id==='shabolovskaya'||s.id==='oktyabrskaya'
+const deep=(s:MetroStation)=>s.id==='shabolovskaya'||s.id==='oktyabrskaya'||s.id==='tretyakovskaya'
 export function northRail(s:MetroStation,r:MetroRoom,x:number,margin:number){
-  return r.zone==='stairs'&&deep(s)&&Math.abs(Math.abs(x)-r.half/3)<railHalf+margin
+  return r.zone==='stairs'&&deep(s)&&Math.abs(Math.abs(x-r.a.x)-r.half/3)<railHalf+margin
 }
 
 // Скорость вдоль локальной Z в м/с. Боковые ленты идут навстречу друг
@@ -16,9 +16,11 @@ export function northRail(s:MetroStation,r:MetroRoom,x:number,margin:number){
 // — игровая оценка. Высоту по-прежнему вычисляет общий пол после шага.
 export function northBelt(s:MetroStation,p:Vec){
   if(!deep(s))return 0
-  const r=s.rooms.find(room=>room.zone==='stairs')!
-  const dx=p.x-s.x,dz=p.z-s.z,x=dx*s.tz-dz*s.tx,z=dx*s.tx+dz*s.tz
-  if(Math.abs(x)<=r.half/3+railHalf||Math.abs(x)>=r.half||(z-r.a.z)*(z-r.b.z)>0)return 0
+  const dx=p.x-s.x,dz=p.z-s.z,u=dx*s.tz-dz*s.tx,z=dx*s.tx+dz*s.tz
+  const r=s.rooms.find(q=>q.zone==='stairs'&&Math.abs(u-q.a.x)<q.half&&(z-q.a.z)*(z-q.b.z)<=0)
+  if(!r)return 0
+  const x=u-r.a.x
+  if(Math.abs(x)<=r.half/3+railHalf)return 0
   const run=Math.abs(r.b.z-r.a.z)
   return -Math.sign(x)*.75*run/Math.hypot(run,r.b.y-r.a.y)
 }
