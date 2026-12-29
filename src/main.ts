@@ -14,6 +14,7 @@ import { Stage } from './render/stage.ts'
 import { Actors } from './render/actors.ts'
 import { Guide,Rain } from './render/guide.ts'
 import { StreetTransit } from './game/street-transit.ts'
+import { metroTrees } from './render/metro-trees.ts'
 import { registerMouths } from './world/metro-south.ts'
 import { Commute } from './game/commute.ts'
 import { MetroActors } from './render/metro-actors.ts'
@@ -92,7 +93,8 @@ async function start(){
   const spawn=arrival??home
   if(spawn)hero.teleport(spawn.target)
   const trip=new Commute(hero)
-  registerMouths(model,trip.metro.stations)
+  const mouths=registerMouths(model,trip.metro.stations)
+  stage.city.blocksMetroView=metroTrees(trip.metro.entrances,mouths)
   const metroStart=!invited&&!spawn&&trip.start(query.get('metro')??'',query.get('to'),Number(query.get('entrance')))
   let underground:MetroActors|undefined
   const traffic=new Traffic(roads)
