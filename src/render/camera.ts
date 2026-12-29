@@ -67,6 +67,15 @@ export class ChaseCamera {
       this.decay=1.5
     })
   }
+  indoor(heading?:number){
+    if(heading!==undefined){
+      this.shot=undefined
+      this.walking=true
+      this.rotation=heading
+      this.pitch=this.orbit=0
+    }
+    return {yaw:this.rotation,pitch:this.pitch}
+  }
   /** Повернуть взгляд к адресу, сохраняя автомобиль вдоль улицы. */
   inspect(p:Vec,house:Vec,height?:number,trees?:Plant[]) {
     this.shot=facadeView(this.world,p,house,trees)

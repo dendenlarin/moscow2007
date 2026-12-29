@@ -3,7 +3,7 @@ import {followDriverContact,predictDriverContact} from '../game/car-contact.ts'
 import type {Player} from '../game/player.ts'
 import type {Settings} from '../game/save.ts'
 import type {Driver,Traffic} from '../game/traffic.ts'
-import {bitAway,bitBoost,bitBrake,bitFoot,bitSiren,cleanName,cleanCode,defaultPath,netKinds,peopleColors,seatDistance,seatRange,moving,version,
+import {bitAway,bitBoost,bitBrake,bitFoot,bitMetro,bitTransit,bitSiren,cleanName,cleanCode,defaultPath,netKinds,peopleColors,seatDistance,seatRange,moving,version,
   type Destination,type Member,type Message,type Pose,type Race,type TrafficFrame,type Update,type Weather} from './protocol.ts'
 
 const rounded=(x:number)=>Math.round(x*100)/100
@@ -11,7 +11,7 @@ export function snapshot(hero:Player,idle:boolean):Pose {
   const m=hero.motion
   const p:Pose={x:rounded(m.x),z:rounded(m.z),y:rounded(m.y),vx:idle?0:rounded(m.vx),vz:idle?0:rounded(m.vz),
     h:Math.round(angleDiff(0,m.heading)*10000)*.0001,k:hero.car.kind,c:hero.car.color,
-    f:(hero.walking?bitFoot:0)|(m.brake?bitBrake:0)|(m.boosting?bitBoost:0)|(idle?bitAway:0)|
+    f:(hero.inMetro?bitMetro:0)|(hero.riding?bitTransit:0)|(hero.walking?bitFoot:0)|(m.brake?bitBrake:0)|(m.boosting?bitBoost:0)|(idle?bitAway:0)|
       (hero.car.kind==='police'&&m.boosting?bitSiren:0)}
   if(hero.car.dents&&!hero.walking)p.dents=hero.car.dents
   if(hero.car.kind==='bike'&&!hero.walking)p.lean=rounded(m.roll)
@@ -35,7 +35,7 @@ export class Friend {
   }
   add(p:Pose,t:number){
     const last=this.samples.at(-1)
-    if(last && (dist2(last.p,p)>22**2 || t-last.t>700 || (last.p.f^p.f)&bitFoot)){
+    if(last && (dist2(last.p,p)>22**2 || t-last.t>700 || (last.p.f^p.f)&(bitFoot|bitMetro|bitTransit))){
       this.samples.length=0
       Object.assign(this.pose,p)
     }
@@ -83,7 +83,7 @@ export class Online {
   driver=0
   passengerOf(id:number){return this.members.find(m=>m.driver===id)}
   nearSeat(){
-    if(!this.connected||this.racing||!this.hero.walking)return
+    if(!this.connected||this.racing||!this.hero.walking||this.hero.inMetro||this.hero.riding)return
     let best=11,friend:Friend|undefined,reason=''
     for(const f of this.friends.values()){
       const distance=seatDistance(this.hero.motion,f.pose)

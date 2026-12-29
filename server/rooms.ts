@@ -14,7 +14,7 @@ import {paints} from '../src/models/cars/spec.ts'
 import {Roads} from '../src/world/roads.ts'
 import {findPlaces} from '../src/world/places.ts'
 import {Router} from '../src/world/route.ts'
-import {bitAway,bitFoot,cleanCode,cleanName,defaultPath,netKinds,parkingSpot,roomSize,seatDistance,seatRange,moving,version,
+import {bitAway,bitFoot,bitMetro,bitTransit,cleanCode,cleanName,defaultPath,netKinds,parkingSpot,roomSize,seatDistance,seatRange,moving,version,
   courses,type Course,type Destination,type Message,type Pose,type Race,type TrafficFrame,type Update,type Weather} from '../src/net/protocol.ts'
 
 type Peer={
@@ -34,7 +34,8 @@ const validPoint=(p:Vec)=>!!p && Number.isFinite(p.x) && Number.isFinite(p.z) &&
 function validPose(p:Pose){
   return validPoint(p) && Number.isFinite(p.y) && p.y> -42 && p.y<42 && Number.isFinite(p.h) && Math.abs(p.h)<7 &&
     Number.isFinite(p.vx) && Number.isFinite(p.vz) && Math.hypot(p.vx,p.vz)<96 &&
-    netKinds.includes(p.k) && Number.isInteger(p.f) && p.f>=0 && p.f<32 &&
+    netKinds.includes(p.k) && Number.isInteger(p.f) && p.f>=0 && p.f<128 &&
+    (!(p.f&(bitMetro|bitTransit))||!!(p.f&bitFoot)) &&
     Number.isInteger(p.c) && p.c>=0 && p.c<=0xffffff
 }
 // Снимок для пересылки содержит только игровые поля. Ограничиваем палитру
@@ -199,6 +200,7 @@ class Room {
       }else{
         const car=this.members.get(msg.driver)
         if(!car?.socket||car===peer||car.driver||car.pose.f&bitFoot)return fail('Друга нет за рулём')
+        if(peer.pose.f&(bitMetro|bitTransit))return fail('Сначала выйди на улицу')
         if(peer.driver||!(peer.pose.f&bitFoot))return fail('Сначала выйди из машины')
         if(moving(car.pose))return fail('Попроси водителя остановиться')
         if(seatDistance(peer.pose,car.pose)>seatRange+.7)return fail('Подойди ближе к машине друга')
@@ -330,9 +332,11 @@ class Room {
       this.idleAt=this.syncAt=0
     }
     if(driving&&!idle){
-      const centers=movers.map(({pose:p})=>({x:p.x,z:p.z,y:p.y,speed:p.vx*Math.sin(p.h)-p.vz*Math.cos(p.h),heading:p.h,kind:p.f&bitFoot?undefined:p.k}))
-      this.traffic.simulate(centers,dt,this.seconds)
-      chainContacts(this.traffic.cars)
+      const centers=movers.filter(p=>!(p.pose.f&bitMetro)).map(({pose:p})=>({x:p.x,z:p.z,y:p.y,speed:p.vx*Math.sin(p.h)-p.vz*Math.cos(p.h),heading:p.h,kind:p.f&bitFoot?undefined:p.k}))
+      if(centers.length){
+        this.traffic.simulate(centers,dt,this.seconds)
+        chainContacts(this.traffic.cars)
+      }
       for(let i=0;i<movers.length;i++)for(let j=i+1;j<movers.length;j++){
         const a=movers[i],b=movers[j]
         if(now<a.readyForImpact||now<b.readyForImpact||now-a.last>420||now-b.last>420)continue
@@ -353,7 +357,7 @@ class Room {
     if(sync)this.syncAt=now
     for(const peer of peers){
       const cars:TrafficFrame[]=[]
-      const withCars=!idle&&(sync||peer.refresh)
+      const withCars=!(peer.pose.f&bitMetro)&&!idle&&(sync||peer.refresh)
       if(withCars){
         peer.refresh=false
         if(driving)for(const car of this.traffic.cars) {

@@ -16,7 +16,7 @@ import {lampPower} from '../game/car-damage.ts'
 import { CarEffects } from './car-effects.ts'
 import { groundY } from './streets.ts'
 import type { Online } from '../net/client.ts'
-import { bitBrake,bitFoot,bitSiren } from '../net/protocol.ts'
+import { bitBrake,bitFoot,bitMetro,bitTransit,bitSiren } from '../net/protocol.ts'
 
 function softTexture(shape:'car'|'spot'|'haze'|'skid') {
   const size=128
@@ -253,7 +253,7 @@ export class Actors {
     for(const mesh of this.autos.values())mesh.count=0
     for(const d of this.allDecals)d.reset()
     if(this.playerCar)this.playerCar.visible=false
-    this.playerBody.visible=hero.walking
+    this.playerBody.visible=hero.walking&&!hero.riding
     if(hero.walking) {
       this.playerBody.position.set(m.x,m.y+ground(m.x,m.z),m.z)
       this.playerBody.rotation.y=-m.heading
@@ -273,7 +273,7 @@ export class Actors {
     }
     this.friendCars.length=0
     for(const f of net.friends.values()){
-      if(f.id===net.driver||dist2(f,m)>185**2)continue
+      if(f.id===net.driver||f.pose.f&(bitMetro|bitTransit)||dist2(f,m)>185**2)continue
       const {x,y,z,h,k,c,f:flags,vx,vz}=f.pose
       const o=this.friends[f.slot]??={step:0}
       if(flags&bitFoot){

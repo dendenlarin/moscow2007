@@ -28,6 +28,8 @@ export type FreeCar = Parked | Driver
 export class Player {
   motion=new Motion()
   walking=false
+  inMetro=false
+  riding=false
   car:CarInfo={kind:'sedan',color:0xc9291b}
   // Собственная машина остаётся в гараже и сохранении.
   passenger?:CarInfo
@@ -71,7 +73,7 @@ export class Player {
 
   teleport(place:RoadPoint) {
     if(this.walking && this.emptyCars.length)this.emptyCars.pop()
-    this.walking=false
+    this.walking=this.inMetro=this.riding=false
     this.inGallery=false
     this.road=place
     this.safe=place

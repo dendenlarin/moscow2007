@@ -6,7 +6,7 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {WebSocket} from 'ws'
 import {attachRooms,type RoomOptions} from '../server/rooms.ts'
 import {snapshot,Friend} from '../src/net/client.ts'
-import {bitAway,bitFoot,parkingKey,parkingSpot,seatDistance,seatRange,version,type Update,type Message} from '../src/net/protocol.ts'
+import {bitAway,bitFoot,bitMetro,bitTransit,parkingKey,parkingSpot,seatDistance,seatRange,version,type Update,type Message} from '../src/net/protocol.ts'
 import {distance} from '../src/math.ts'
 import {fixture,places,roads} from './fixture.ts'
 
@@ -413,4 +413,20 @@ test('Мотоцикл в комнате сохраняет наклон и до
   assert.equal(hero.motion.roll,-.43)
   hero.leaveSeat()
   assert.equal(hero.vehicle.kind,'sedan')
+})
+
+test('Игрок из метро виден комнате без уличных машин и не может сесть сквозь перекрытие',async t=>{
+  const {join}=await harness(t)
+  const a=await join(),b=await join(a.code)
+  for(const f of [bitFoot|bitMetro,bitFoot|bitMetro|bitTransit]){
+    b.send({type:'move',pose:{...start,f},warp:true})
+    const frame=await b.read('frame',m=>m.poses.some(([id,p])=>id===b.id&&p.f===f))
+    assert.equal(frame.cars,undefined)
+    assert.equal(frame.trams,undefined)
+    b.send({type:'seat',driver:a.id})
+    assert.match((await b.read('error')).text,/выйди на улицу/)
+  }
+  b.send({type:'move',pose:{...start,f:bitFoot},warp:true})
+  const frame=await b.read('frame',m=>!!m.cars?.length&&m.poses.some(([id,p])=>id===b.id&&p.f===bitFoot))
+  assert.ok(frame.cars?.length)
 })

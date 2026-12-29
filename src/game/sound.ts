@@ -1,3 +1,4 @@
+import type {TransitRide} from './transit.ts'
 import {tune} from './radio.ts'
 import { binary } from '../assets.ts'
 import { clamp, distance } from '../math.ts'
@@ -217,13 +218,35 @@ export class Sound {
     }
     rail.x=head.x;rail.z=head.z;rail.doors=head.doors
   }
-  update(hero:Player,traffic:Traffic,horn:boolean,wet:number,yaw=hero.motion.heading){
+  private subway(ride:TransitRide|undefined,t:number){
+    const r=ride?.metroRide
+    if(!r||!ride||this.settings.muted||!this.settings.volume){this.stopRail();return}
+    const {distance:d,doors}=r.train.state(ride.elapsed)
+    const v=clamp((r.train.state(ride.elapsed+.045).distance-d)/2.25,0,1)
+    if(!this.rail){
+      const pan=this.ctx!.createStereoPanner()
+      pan.connect(this.effects)
+      this.rail={wheels:this.rumble(219,.84,0,pan),motor:this.tone('triangle',48,0,pan),pan,x:0,z:0,doors:1}
+    }
+    const rail=this.rail
+    set(rail.motor.osc.frequency,54+v*153,t,.08)
+    set(rail.motor.gain.gain,Math.sqrt(v)*.043,t)
+    set(rail.wheels.gain.gain,.04+v*(.54+.082*Math.cos(d*.504)),t)
+    if((rail.doors>.96&&doors<=.96)||(rail.doors<.04&&doors>=.04)){
+      const air=this.rumble(1210,.89,.92).gain.gain
+      air.setValueAtTime(.32,t)
+      air.exponentialRampToValueAtTime(.001,t+.84)
+    }
+    rail.doors=doors
+  }
+  update(hero:Player,traffic:Traffic,horn:boolean,wet:number,yaw=hero.motion.heading,ride?:TransitRide){
     const c=this.ctx
     if(!c||this._paused)return
     const t=c.currentTime
     if(t-this.lastTick<.022)return
     this.lastTick=t
-    if(this.rail||traffic.trams.cars.length)this.passing(hero,traffic,yaw,t)
+    if(hero.inMetro){this.subway(ride,t);wet=0}
+    else if(this.rail||traffic.trams.cars.length)this.passing(hero,traffic,yaw,t)
     const m=hero.motion
     const v=Math.min(1,Math.abs(m.speed)*.022)
     const driving=!hero.walking
@@ -238,15 +261,15 @@ export class Sound {
       set(this.engine.gain.gain,on*(.165+m.throttle*.245+v*.097+(m.boosting?.09:0)),t)
       set(this.engine.src.playbackRate,size*(.21+m.rpm*.000194+Math.sin(22*t)*.003),t,.038)
     }
-    if(this.city)set(this.city.gain.gain,hero.walking?.69:.36-v*.18,t,.24)
+    if(this.city)set(this.city.gain.gain,hero.inMetro?0:hero.walking?.69:.36-v*.18,t,.24)
     const slip=m.drift?clamp(Math.abs(m.slip)*.16+.2,.22,1):m.brake && v>.21?.33:0
     set(this.skid.osc.frequency,910+v*420+Math.sin(t*56)*41,t,.015)
     set(this.skid.gain.gain,on*slip*.068,t,.034)
-    set(this.wind.gain,(v*v*.092+(m.boosting?.078:0))*on+wet*.042,t)
+    set(this.wind.gain,hero.inMetro?.081:(v*v*.092+(m.boosting?.078:0))*on+wet*.042,t)
     set(this.gravel.gain,wet*.048+(slip*.12+(hero.offRoad?.081:.012)*v)*on,t)
     for(const h of this.horn)set(h.gain.gain,horn&&on?.105:0,t,.016)
     let nearest=Infinity
-    if(hero.wanted)for(const car of traffic.cars)if(car.patrol&&car.active)nearest=Math.min(nearest,distance(m,car))
+    if(hero.wanted&&!hero.inMetro)for(const car of traffic.cars)if(car.patrol&&car.active)nearest=Math.min(nearest,distance(m,car))
     if(hero.vehicle.kind==='police'&&m.boosting)nearest=1
     set(this.siren.gain.gain,Math.max(0,1-nearest/130)*.069,t)
     set(this.siren.osc.frequency,820+Math.sin(t*6)*274,t)

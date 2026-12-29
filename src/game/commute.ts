@@ -1,0 +1,165 @@
+import {createMetro,type MetroEntrance,type MetroFloor,type MetroPose} from '../world/metro.ts'
+import {ground} from '../world/relief.ts'
+import type {Player} from './player.ts'
+import type {Control} from './physics.ts'
+import {TransitRide,type TransitFrame} from './transit.ts'
+
+/** Метро работает в абсолютных отметках. На улице и в сети y хранится над местным рельефом. */
+export class Commute {
+  readonly metro=createMetro()
+  readonly ride=new TransitRide()
+  floor?:MetroFloor
+  cab=false
+  look?:number
+  constructor(readonly hero:Player){}
+
+  get station(){return this.metro.stations.find(s=>s.id===this.floor?.station)}
+  get exit(){
+    const m=this.hero.motion,e=this.hero.inMetro&&!this.ride.active?this.metro.exit(m.x,m.z):undefined
+    if(e&&Math.abs(e.inside.y-this.y)<1.35)return e
+  }
+  get entrance(){
+    const m=this.hero.motion
+    if(!this.hero.inMetro&&this.hero.walking&&!this.ride.active&&Math.abs(m.y)<1.4)
+      return this.metro.entrance(m.x,m.z)
+  }
+  get y(){
+    const {x,y,z}=this.hero.motion
+    return y+ground(x,z)
+  }
+  get title(){
+    const r=this.ride.metroRide
+    return r?r.train.from.name+' → '+r.name:this.floor?.name
+  }
+  get hint(){
+    const {ride,hero}=this
+    if(ride.metroRide){
+      const seconds=Math.ceil(ride.metroRide.duration-ride.elapsed)
+      return 'C · '+(this.cab?'В салон':'В кабину')+'  ·  '+seconds+' с'
+    }
+    const e=this.entrance
+    if(e)return 'E · В метро  /  '+e.name
+    if(this.exit)return 'E · Выход в город'
+    if(hero.inMetro&&ride.action)return 'E · Сесть до станции «'+this.metro.board(hero.motion.x,hero.motion.z)?.name+'»'
+    if(ride.hint)return (ride.action?'E · '+ride.action+'  /  ':'')+ride.hint
+    if(hero.inMetro&&this.floor){
+      if(this.floor.zone==='platform')return 'К открытым дверям  ·  Выходы в торцах'
+      if(this.floor.zone==='passage')return 'К поездам через турникеты'
+      if(this.floor.zone==='lobby')return 'Вниз к поездам  ·  Наверх в город'
+      return 'Лестница  ·  Shift для бега'
+    }
+    return ''
+  }
+
+  private place(p:MetroPose){
+    const hero=this.hero
+    hero.motion.snap({...p,y:p.y-ground(p.x,p.z)})
+    this.floor=hero.inMetro?this.metro.floor(p.x,p.z,p.y):undefined
+    this.look=p.heading
+    hero.invalidateCars()
+  }
+
+  /** Ссылки для проверки всегда указывают на существующий вход или дверь поезда. */
+  start(from:string,to:string|null,door:number){
+    const station=this.metro.stations.find(s=>s.id===from)
+    if(!station)return false
+    const e=station.entrances.find(e=>e.seed===door)??station.entrances[0]
+    const r=this.metro.rides.filter(r=>r.from===from&&r.to===to)[15]
+    const hero=this.hero
+    const road=hero.roads.stop(e.outside,160,0)
+    if(!road)return false
+    hero.teleport(road)
+    hero.walking=true
+    hero.inMetro=!!r
+    this.place(r?.departure??{...e.outside,heading:e.inside.heading})
+    if(r)this.look=r.departure.heading+.97
+    this.update(0)
+    return true
+  }
+  enter(e:MetroEntrance){
+    this.hero.inMetro=true
+    this.place(e.inside)
+    this.update(0)
+  }
+  leave(e:MetroEntrance){
+    this.reset()
+    this.place(e.outside)
+    this.hero.road=this.hero.roads.stop(e.outside,160,0)??this.hero.road
+  }
+  reset(){
+    this.hero.inMetro=this.hero.riding=this.cab=false
+    this.floor=this.look=undefined
+    this.ride.reset()
+  }
+  camera(){
+    if(!this.ride.metroRide)return
+    this.cab=!this.cab
+    this.look=this.cab?0:-.48
+  }
+
+  private frame():TransitFrame {
+    const {hero}=this,m=hero.motion
+    return {x:m.x,y:this.y,z:m.z,heading:m.heading,walking:hero.walking,
+      metro:hero.inMetro?this.metro:undefined}
+  }
+  interact(){
+    const entrance=this.entrance
+    if(entrance){this.enter(entrance);return true}
+    if(!this.ride.interact(this.frame()))return this.hero.inMetro
+    this.follow()
+    return true
+  }
+  update(dt:number){
+    if(!this.hero.walking&&!this.ride.active)return
+    this.ride.update(dt,this.frame())
+    this.follow()
+  }
+  private follow(){
+    const {ride,hero}=this,m=hero.motion,p=ride.pose
+    if(!p)return
+    if(!ride.active){
+      hero.riding=this.cab=false
+      this.place(p)
+      if(this.floor)hero.road=hero.roads.stop(m,200,0)??hero.road
+      hero.events.message(ride.hint)
+      return
+    }
+    if(!hero.riding){
+      this.look=ride.metroRide?-.48:p.heading
+      this.floor=undefined
+      hero.riding=true
+      m.stop()
+    }
+    m.x=p.x;m.z=p.z;m.heading=p.heading
+    m.y=p.y-ground(p.x,p.z)
+  }
+
+  /** Вызывается с фиксированным шагом физики. У стены пробуем скользить
+   * вдоль осей станции, в том числе в узком проходе между турникетами. */
+  walk(input:Control,yaw:number,dt:number){
+    const s=this.station
+    if(!s||this.ride.active)return
+    const m=this.hero.motion,n=Math.max(1,Math.ceil(dt*6.8/.18))
+    for(let i=0;i<n;i++){
+      const {x,z}=m,y=this.y
+      m.walk(input,yaw,dt/n)
+      if(m.x===x&&m.z===z)continue
+      const dx=m.x-x,dz=m.z-z
+      if(this.step(m.x,m.z,y))continue
+      const along=dx*s.tx+dz*s.tz,across=dx*s.tz-dz*s.tx
+      const ax=along*s.tx,az=along*s.tz,bx=across*s.tz,bz=-across*s.tx
+      if(Math.abs(along)>Math.abs(across)){
+        if(this.step(x+ax,z+az,y)||this.step(x+bx,z+bz,y))continue
+      }else if(this.step(x+bx,z+bz,y)||this.step(x+ax,z+az,y))continue
+      m.x=x;m.z=z;m.stop()
+    }
+  }
+  private step(x:number,z:number,y:number){
+    const floor=this.metro.floor(x,z,y)
+    if(!floor||Math.abs(floor.y-y)>.35)return false
+    const m=this.hero.motion
+    m.x=x;m.z=z;m.y=floor.y-ground(x,z)
+    this.floor=floor
+    return true
+  }
+}
