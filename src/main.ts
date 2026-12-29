@@ -290,6 +290,11 @@ async function start(){
             if(trip.chooseStation(place.stop.station))screen(null)
             return
           }
+          if(place.stop&&trip.ride.chooseStop(place.stop)){
+            screen(null)
+            hud.message('Выход · '+place.stop.label)
+            return
+          }
           j.mark(place.target,place.title)
           screen(null)
           if(!j.route)hud.message('Связного пути нет. Отметка осталась на карте')
