@@ -4,7 +4,7 @@ import type {Commute} from '../game/commute.ts'
 import {makePerson,posePerson,poseWaitingPerson,poseSeated} from '../models/street.ts'
 import type {Online} from '../net/client.ts'
 import {bitMetro,bitTransit} from '../net/protocol.ts'
-import {metroPoint,metroCars} from '../world/metro.ts'
+import {metroPoint,metroCars,trackOffset} from '../world/metro.ts'
 import {ground} from '../world/relief.ts'
 import type {Stage} from './stage.ts'
 import {MetroView} from './metro.ts'
@@ -128,7 +128,10 @@ export class MetroActors {
     if(station){
       for(const longitudinal of [-68,-58,-42,-37,-21,-8,5,12,24,33,45,56,69]){
         const side=longitudinal%2===0?1:-1
-        const point=metroPoint(station,side*(station.depth>40?station.halfWidth-1.6:3.12),longitudinal+.45)
+        // Оба пути линии у южных кромок разных островов. Ждут на северном.
+        const twin=station.id==='tretyakovskaya'
+        const localX=twin?-trackOffset(station)-3.07:side*(station.depth>40?station.halfWidth-1.6:3.12)
+        const point=metroPoint(station,localX,longitudinal+.45)
         if(trip.metro.floor(point.x,point.z,station.y)?.zone!=='platform')continue
         const d=dist2(point,camera.position)
         if(d>(stage.lowDetail?29:51)**2||d<1.6)continue
@@ -136,7 +139,7 @@ export class MetroActors {
         if(body.parent!==scene)scene.add(body)
         body.visible=true
         body.position.set(point.x,station.y,point.z)
-        body.rotation.y=-station.heading+side*1.21
+        body.rotation.y=-station.heading+(twin?1:side)*1.21
         poseWaitingPerson(body,this.clock,longitudinal*.127)
         count++
       }

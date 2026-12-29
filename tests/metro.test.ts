@@ -112,13 +112,18 @@ test('Пути, зазор вдоль края, все сплошные пред
     }
     for(const w of s.walls){
       const p=metroPoint(s,(w.a.x+w.b.x)/2,(w.a.z+w.b.z)/2)
-      assert.equal(metro.floor(p.x,p.z),undefined,s.name)
+      const floor=metro.floor(p.x,p.z,w.a.y)
+      assert.ok(!floor||s===tr&&floor.zone==='passage'&&floor.y>w.a.y+2.4,s.name+' '+JSON.stringify(w))
     }
     for(const sign of [-1,1])for(let z=-75;z<=75;z+=.75){
-      const at=(x:number)=>{const p=metroPoint(s,x*sign,z);return metro.floor(p.x,p.z)}
-      assert.equal(at(s.halfWidth-.87)?.zone,'platform')
-      assert.equal(at(s.halfWidth-.1),undefined)
-      assert.equal(at(trackOffset(s)),undefined)
+      const at=(d:number)=>{
+        const x=sign*trackOffset(s)-(s===tr?1:sign)*d
+        const p=metroPoint(s,x,z),floor=metro.floor(p.x,p.z,s.y)
+        if(floor&&Math.abs(floor.y-s.y)<.35)return floor
+      }
+      assert.equal(at(2.34)?.zone,'platform')
+      assert.equal(at(1.57),undefined)
+      assert.equal(at(0),undefined)
     }
   }
 })

@@ -49,15 +49,15 @@ try{
     assert.match(await street.locator('#walking').innerText(),/В метро/)
     console.log('Вход 18820 с улицы и возврат на тротуар прошли')
     await street.close()
-    for(const [id,to] of [['shabolovskaya','leninsky'],['oktyabrskaya','shabolovskaya'],
-      ['cheryomushki','kaluzhskaya'],['kaluzhskaya','cheryomushki']]){
+    for(const [id,to] of [['tretyakovskaya','oktyabrskaya'],['kaluzhskaya','belyaevo'],
+      ['belyaevo','konkovo'],['konkovo','belyaevo']]){
       const platform=await open(url+'?metro='+id+'&to='+to,options,init)
       await wait(platform,()=>document.querySelector('#walking').textContent.includes('Сесть до станции'))
       await snap(platform,id)
       await platform.close()
     }
-    for(const id of ['shabolovskaya','kaluzhskaya']){
-      const entry=await open(url+'?metro='+id,options,init)
+    for(const [id,seed] of [['tretyakovskaya',317],['konkovo',11969]]){
+      const entry=await open(url+'?metro='+id+'&entrance='+seed,options,init)
       await wait(entry,()=>document.querySelector('#walking').textContent.includes('В метро'))
       await snap(entry,id+'-street')
       await entry.keyboard.press('KeyE')
@@ -65,7 +65,7 @@ try{
       await snap(entry,id+'-entry')
       await entry.close()
     }
-    console.log('Осмотрены 4 новые станции, входы из города на севере и юге')
+    console.log('Осмотрены 4 платформы и входы из города на севере и юге')
   })
 }finally{
   await server?.close()

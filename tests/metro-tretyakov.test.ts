@@ -158,6 +158,19 @@ test('Октябрьская → южный зал → пешком в оба з
   assert.equal(trip.floor?.zone,'platform')
 })
 
+test('На подходе к мостику можно идти в 30 см от оси без упора в невидимую кромку',()=>{
+  const {hero}=fixture(),trip=new Commute(hero)
+  for(const [x,sign] of [[hallSouth,-1],[hallNorth,1]]){
+    assert.ok(trip.start(tr.id,ok.id,0))
+    const u=x+sign*.30
+    // От двери до южного зала идём по настоящему маршруту над путями.
+    walk(trip,point(-offset(tr)-2.34,1.6),point(hallNorth,1.6),point(hallNorth,bridgeZ))
+    if(x===hallSouth)walk(trip,point(hallSouth,bridgeZ))
+    walk(trip,point(u,bridgeZ+4),point(u,bridgeZ-4),point(u,bridgeZ+4))
+    close(trip.y,tr.y)
+  }
+})
+
 test('Атлас не предлагает пересадок, нужный борт открывается у каждого из двух островов',()=>{
   const b=new Batch(),tiles=new Batch(),labels=new Set<string>()
   const signs={put(_x:number,_y:number,_z:number,_turn:number,_w:number,_h:number,text:string,bg?:string,ink?:string){

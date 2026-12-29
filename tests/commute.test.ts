@@ -30,6 +30,19 @@ test('Вход с улицы. Обычным шагом через все пер
     assert.equal(trip.station,s)
     const x=(e.inside.x-s.x)*s.tz-(e.inside.z-s.z)*s.tx
     const z=(e.inside.x-s.x)*s.tx+(e.inside.z-s.z)*s.tz
+    // Улица на Третьяковской выходит в поперечный коридор. Идём
+    // через турникеты к южному залу, в центре между залами нет пола.
+    if(s.id==='tretyakovskaya'){
+      const path=[[35.4,z],[35.4,142],[0,142],[0,130],[10.3,130],[10.3,0]]
+        .map(([u,v])=>metroPoint(s,u,v))
+      for(const to of path)walk(trip,to)
+      assert.equal(trip.floor?.zone,'platform')
+      for(const to of [...path.reverse().slice(1),e.inside])walk(trip,to)
+      assert.equal(trip.exit,e)
+      trip.leave(e)
+      assert.equal(distance(m,e.outside),0)
+      continue
+    }
     const hall=s.rooms.filter(r=>r.half>3&&r.zone==='passage'&&r.a.z*z>0)
       .reduce((a,b)=>Math.abs(a.a.z-z)<Math.abs(b.a.z-z)?a:b)
     const cross=(hall.a.z+hall.b.z)/2

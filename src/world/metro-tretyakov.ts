@@ -59,8 +59,10 @@ function island(s:MetroStation,c:number){
   platform(left,right,end,hallEnd)
   // Без пола непосредственно под первыми ступенями. Под высокой частью
   // остаётся боковой зал на уровне платформы, в том числе у всех дверей.
-  platform(left,c+(north?.45:-pierOuter),start,end)
-  platform(c+(north?pierOuter:-.45),right,start,end)
+  // Вдоль зала оставляем 41 см после вычета отступа 43 см от края.
+  // Ходьба продолжается на плоской части площадки до первой ступени.
+  platform(left,c+(north?.84:-pierOuter),start,end)
+  platform(c+(north?pierOuter:-.84),right,start,end)
   for(const side of [-1,1]){
     const x=c+side*(islandHalf+pierOuter)/2,w=(islandHalf-pierOuter)/2
     for(const [a,b] of [[-l,-hallEnd],[hallEnd,l]]){
