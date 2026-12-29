@@ -11,7 +11,7 @@ export function parkingSpot(key:string):Vec|undefined{
   if(parkingKey(x,z)===key)return {x,z}
 }
 
-export const version=6
+export const version=7
 export const roomSize=4
 export const peopleColors=['#60dcef','#f285b0','#99de7b','#bbadff']
 export const bitFoot=1,bitBrake=2,bitBoost=4,bitAway=8,bitSiren=16
@@ -51,7 +51,10 @@ export type Race={
   participants:number[]
 }
 export type TramFrame=[id:number,centimetres:number,speed:number,doors:number]
-export type TrafficFrame=[number,number,number,number,number,number,number,number,number]
+// Только у машин в заносе в конце пакета есть обе компоненты скорости и вращение.
+export type TrafficFrame=[number,number,number,number,number,number,number,number,number,number?,number?,number?]
+export type Bump={type:'bump';id:number;dx:number;dz:number;h:number;vx:number;vz:number;yaw:number}
+export type Impact={type:'impact';k:CarKind;x:number;z:number;dx:number;dz:number;dvx:number;dvz:number;yaw:number;speed:number;contact:{x:number;z:number;nx:number;nz:number}}
 export type Message=
   | {type:'hello';version:number;code:string;name:string;token?:string;pose:Pose;weather:Weather}
   | {type:'move';pose:Pose;warp?:boolean}
@@ -60,10 +63,12 @@ export type Message=
   | {type:'race';course?:Course}
   | {type:'ready'|'cancel'|'leave'}
   | {type:'seat';driver:number} // Ноль — выйти из машины.
+  | Bump
   | {type:'take';id:number}
   | {type:'parked';key:string}
   | {type:'ping';t:number}
 export type Update=
+  | Impact
   | {type:'welcome';invite?:string;code:string;id:number;token:string;resumed:boolean;pin:Destination|null;parked:string[];weather:Weather;time:number;race:Race|null}
   | {type:'roster';members:Member[];host:number}
   | {type:'frame';poses:[number,Pose][];cars?:TrafficFrame[];trams?:TramFrame[];time:number;tick:number}
