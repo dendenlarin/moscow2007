@@ -9,6 +9,7 @@ import {snapshot,Friend} from '../src/net/client.ts'
 import {bitAway,bitFoot,bitMetro,bitTransit,parkingKey,parkingSpot,seatDistance,seatRange,version,type Update,type Message} from '../src/net/protocol.ts'
 import {distance} from '../src/math.ts'
 import {fixture,places,roads} from './fixture.ts'
+import {BusService} from '../src/game/buses.ts'
 
 const start=snapshot(fixture().hero,false)
 const weather={rain:true,automatic:false,minutes:1200}
@@ -424,10 +425,32 @@ test('Игрок из метро виден комнате без уличных
     const frame=await b.read('frame',m=>m.poses.some(([id,p])=>id===b.id&&p.f===f&&p.y===depth))
     assert.equal(frame.cars,undefined)
     assert.equal(frame.trams,undefined)
+    assert.equal(frame.buses,undefined)
     b.send({type:'seat',driver:a.id})
     assert.match((await b.read('error')).text,/выйди на улицу/)
   }
   b.send({type:'move',pose:{...start,f:bitFoot},warp:true})
   const frame=await b.read('frame',m=>!!m.cars?.length&&m.poses.some(([id,p])=>id===b.id&&p.f===bitFoot))
   assert.ok(frame.cars?.length)
+})
+
+test('Два игрока у Академической получают одни и те же рейсы с открытыми дверями',async t=>{
+  const {join}=await harness(t)
+  const a=await join(),b=await join(a.code)
+  const routes=new BusService(roads)
+  for(const kind of ['bus','van'] as const){
+    const v=routes.first(kind)!
+    const pose={...start,x:v.x,z:v.z,y:.61,h:v.heading,f:bitFoot|bitTransit}
+    for(const peer of [a,b])peer.send({type:'move',pose,warp:true})
+    const frames=await Promise.all([a,b].map(peer=>peer.read('frame',f=>
+      f.poses.length===2&&f.poses.every(([,p])=>p.f===pose.f&&p.x===pose.x)&&
+      !!f.buses?.some(row=>row[0]===v.id))))
+    const rows=frames.map(f=>f.buses!.find(row=>row[0]===v.id)!)
+    assert.deepEqual(rows[0],rows[1])
+    assert.equal(rows[0][3],100)
+    routes.receive([rows[0]])
+    routes.interpolate(.05,0)
+    assert.equal(routes.cars[0].kind,kind)
+    assert.ok(distance(pose,routes.cars[0])<.01)
+  }
 })

@@ -332,6 +332,7 @@ export class Online {
       if(u.cars){
         this.cars(u.cars,u.time)
         this.traffic.trams.receive(u.trams??[])
+        this.traffic.buses.receive(u.buses??[])
       }
       if(!this.sessionReady){
         this.sessionReady=true
@@ -362,6 +363,7 @@ export class Online {
     this.targets.clear()
     this.traffic.cars.length=0
     this.traffic.trams.reset()
+    this.traffic.buses.reset()
     this.lastCars=0
   }
   private cars(cars:TrafficFrame[],time:number) {
@@ -408,6 +410,7 @@ export class Online {
     if(this.lastCars&&age>1000)this.clearTraffic()
     const seconds=clamp(age*.001,0,.15)
     this.traffic.trams.interpolate(dt,seconds)
+    this.traffic.buses.interpolate(dt,seconds)
     const alpha=ease(27,dt)
     const time=this.time
     for(const {driver:v,goal:f,vx:x,vz:z,predictedUntil} of this.targets.values()){

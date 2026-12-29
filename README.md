@@ -22,6 +22,8 @@
 
 **[Сесть на 26-й](https://moscow2007.dendenlarin.online/?transit=tram)** можно с правого тротуара на Кржижановского. У открытых дверей нажми **E** или коснись подсказки. В пути повторное нажатие заказывает выход на следующей остановке.
 
+**У «Академической»** садись на [автобус № 196](https://moscow2007.dendenlarin.online/?transit=bus) вдоль Профсоюзной или на [жёлтую маршрутку № 329м](https://moscow2007.dendenlarin.online/?transit=van) по Дмитрия Ульянова. На коротких игровых кругах 12 и 8 остановок. В комнате рейсы общие.
+
 **Прокатись в метро** от «Академической» [к «Профсоюзной»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=profsoyuznaya) или [к «Ленинскому проспекту»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=leninsky). Нажми **E** у двери. В пути **C** переключает салон и вид из кабины. [Начать у входа с улицы](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&entrance=18820).
 
 **Ехать дальше** можно без пересадки. Открой [три перегона до «Октябрьской»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=oktyabrskaya) или [три до «Калужской»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=kaluzhskaya). По пути **E** меняет решение об остановке. [Станции, входы и подробности](docs/metro.md).

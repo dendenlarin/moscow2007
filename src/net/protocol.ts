@@ -51,6 +51,7 @@ export type Race={
   gates:(Vec & {y:number})[]
   participants:number[]
 }
+export type BusFrame=[id:number,centimetres:number,speed:number,doors:number]
 export type TramFrame=[id:number,centimetres:number,speed:number,doors:number]
 // В девятом числе младший бит — тормоз, остальные 32 бита — повреждения.
 export const carSignals=(brake:boolean,dents=0)=>dents*2+Number(brake)
@@ -74,7 +75,7 @@ export type Update=
   | Impact
   | {type:'welcome';invite?:string;code:string;id:number;token:string;resumed:boolean;pin:Destination|null;parked:string[];weather:Weather;time:number;race:Race|null}
   | {type:'roster';members:Member[];host:number}
-  | {type:'frame';poses:[number,Pose][];cars?:TrafficFrame[];trams?:TramFrame[];time:number;tick:number}
+  | {type:'frame';poses:[number,Pose][];cars?:TrafficFrame[];trams?:TramFrame[];buses?:BusFrame[];time:number;tick:number}
   | {type:'weather';weather:Weather}
   | {type:'pin';pin:Destination|null}
   | {type:'parked';key:string}

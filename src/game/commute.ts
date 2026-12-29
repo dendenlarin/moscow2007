@@ -32,7 +32,8 @@ export class Commute {
     return y+ground(x,z)
   }
   get title(){
-    const r=this.ride.metroRide
+    const {id,kind,metroRide:r}=this.ride
+    if((kind==='bus'||kind==='van')&&typeof id==='number')return this.street?.stopName(id)
     return r?r.train.from.name+' → '+r.name:this.floor?.name
   }
   private get onward(){
@@ -155,6 +156,7 @@ export class Commute {
     const {ride,hero}=this,m=hero.motion,p=ride.pose
     if(!p)return
     if(!ride.active){
+      if(hero.riding&&!hero.inMetro)this.street?.faceDoor(p,m.heading)
       this.destination=undefined
       hero.riding=this.cab=false
       this.place(p)

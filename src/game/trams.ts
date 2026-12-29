@@ -18,7 +18,7 @@ function opening(t:Train){
 // Путь до касания двух повёрнутых прямоугольников, если первый
 // движется вдоль своей оси. Проецируем оба габарита на четыре оси.
 // Наискосок край вагона может быть гораздо дальше его ближнего угла.
-function clearance(dx:number,dz:number,u:number,v:number,len:number,half:number,
+export function clearance(dx:number,dz:number,u:number,v:number,len:number,half:number,
   vx:number,vz:number,length:number,width:number){
   const cos=u*vx+v*vz,sin=u*vz-v*vx,ac=Math.abs(cos),as=Math.abs(sin)
   const side=u*dz-v*dx,along=u*dx+v*dz
@@ -95,7 +95,7 @@ export class TramService{
   start(boarding=false){
     if(!this.trains.length)for(let id=0;id<trainCount;id++)this.trains.push(startTram(id,boarding))
   }
-  simulate(heroes:Focus[],cars:Driver[],dt:number){
+  simulate(heroes:Focus[],cars:Driver[],dt:number,buses:Focus[]=[]){
     this.approach.length=this.cars.length=this.visible.length=0
     if(!this.trains.length)this.start()
     this.clock+=dt
@@ -131,6 +131,7 @@ export class TramService{
             }
           }
           for(const hero of heroes)if(!hero.riding)block(hero,hero.kind?1.02:.32,hero.kind?2.52:.32,hero.kind?3:5.3)
+          for(const c of buses)if(c.kind)block(c,CAR_SIZE[c.kind].width*.5,CAR_SIZE[c.kind].length*.5,9)
           for(const c of cars)if(c.active)block(c,CAR_SIZE[c.kind].width*.5,CAR_SIZE[c.kind].length*.5,9)
           // Если переезд уже занят, сначала выпускаем скопившиеся машины.
           if(gap<.15&&t.speed<.18)this.approach.length=start

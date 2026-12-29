@@ -367,8 +367,9 @@ class Room {
         }
       }
       const trams=withCars&&driving?this.traffic.trams.snapshot(peer.pose):undefined
+      const buses=withCars&&driving?this.traffic.buses.snapshot(peer.pose):undefined
       send(peer.socket,{type:'frame',time:now,tick:this.seconds,poses,cars:withCars?cars:undefined,
-        trams:trams?.length?trams:undefined})
+        trams:trams?.length?trams:undefined,buses:buses?.length?buses:undefined})
     }
   }
 }

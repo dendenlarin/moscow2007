@@ -6,6 +6,7 @@ import { makePerson, posePerson } from '../models/street.ts'
 import {Residents} from './residents.ts'
 import type {ImpactCar} from '../game/pedestrian-impact.ts'
 import {Trams} from './trams.ts'
+import {LineCars} from './line-cars.ts'
 import { clamp, dist2, TAU, type Vec } from '../math.ts'
 import type { Player } from '../game/player.ts'
 import type { Vehicle } from '../game/physics.ts'
@@ -96,6 +97,7 @@ export class Actors {
   private residents=new Residents()
   private friendCars:ImpactCar[]=[]
   private trams=new Trams()
+  private lineCars:LineCars
   private shadows:Decals
   private halo:Decals
   private glow:Decals
@@ -117,6 +119,7 @@ export class Actors {
     this.spots=new Decals(stage.scene,'haze',108,.39,true)
     this.tracks=new Decals(stage.scene,'skid',240,.49)
     this.dust=new Decals(stage.scene,'haze',64,.28)
+    this.lineCars=new LineCars({shadows:this.shadows,halo:this.halo,glow:this.glow,spots:this.spots})
     this.allDecals=[this.shadows,this.glow,this.halo,this.spots,this.tracks,this.dust]
   }
 
@@ -320,6 +323,7 @@ export class Actors {
       }
     }
     this.trams.update(stage,m,traffic.trams.cars,this.shadows)
+    this.lineCars.update(stage,m,traffic.buses.cars,dt)
     this.residents.update(stage,m,net.active?net.time*.001:this.clock,this.shadows,dt,
       hero.walking?undefined:{x:m.x,y:m.y,z:m.z,heading:m.heading,kind:hero.vehicle.kind,vx:m.vx,vz:m.vz},
       traffic.cars,this.friendCars)
