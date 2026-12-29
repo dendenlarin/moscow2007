@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {city,roads} from './fixture.ts'
+import {facadeView} from '../src/render/facade-view.ts'
+import {city,places,roads} from './fixture.ts'
 import {distance,gridKey,inside,segmentDistance2,type Vec} from '../src/math.ts'
 import {shapes} from '../src/models/cars/spec.ts'
 import {Batch,CURTAIN,SHOPS,SLABS} from '../src/render/batch.ts'
@@ -19,6 +20,9 @@ const center={x:-3534.05,z:8223.05}
 test('ИНИОН, 51/21. Обе детализации используют архивный корпус и единственную боковую дверь',async()=>{
   const world=city()
   await world.load(center,200)
+  const spot=places.inion,shot=facadeView(world,spot.target,spot.view!)
+  assert.ok(shot&&!world.blocked(shot.cx,shot.cz,.45))
+  assert.ok(shot.y-ground(shot.cx,shot.cz)>2&&Math.hypot(shot.x-shot.cx,shot.z-shot.cz)<75)
   const f=world.at(center.x,center.z).find(f=>f.kind===HOUSE&&isInion(f))
   assert.ok(f?.house)
   assert.equal(f.house.year,1974)
