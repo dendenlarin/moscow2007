@@ -14,6 +14,7 @@ const probe={push(){}}
 
 export class StreetTransit {
   private waiting?:TransitPose
+  private line=''
   constructor(private hero:Player,private world:CityData,private street:Street,private traffic:Traffic){}
 
   /** Проезжая часть, пути и ограды исключаются до проверки припаркованных машин.
@@ -34,6 +35,7 @@ export class StreetTransit {
 
   frame(p:TransitFrame){
     p.trams=this.traffic.trams.cars
+    p.vehicles=this.traffic.buses.cars
     p.curbBoarding=true
     p.sidewalk=this.sidewalk
     return p
@@ -42,13 +44,16 @@ export class StreetTransit {
   get hint(){
     if(!this.waiting||!this.hero.walking)return ''
     if(this.hero.riding||dist2(this.waiting,this.hero.motion)>9){this.waiting=undefined;return ''}
-    return 'Трамвай № 26  ·  Ждём открытия дверей'
+    return this.line+'  ·  Ждём открытия дверей'
   }
 
   // Улицу вокруг точки ожидания загружаем до выбора тротуара.
-  start(){
+  start(kind:'bus'|'van'|'tram'='tram'){
     const stop=platforms.find(s=>s.seed===35920)!
-    const v:TransitCoach={...carriage(stop.s),trainId:0,tail:false,doors:1,speed:0}
+    const tram:TransitCoach={...carriage(stop.s),trainId:0,tail:false,doors:1,speed:0}
+    const v=kind==='tram'?tram:this.traffic.buses.first(kind)
+    if(!v)return false
+    this.line='trainId' in v?'Трамвай № 26':(v.kind==='bus'?'Автобус':'Маршрутка')+' № '+v.route
     const p=waitingPoint(v,this.sidewalk)
     if(!p)return false
     this.waiting=p

@@ -7,6 +7,7 @@ import type {Driver,Focus} from './traffic.ts'
 export const MAX_STEP=3
 const cell=56
 const vertical=2.5
+export const signalRed=(heading:number,time:number)=>((Math.floor(time/11)+(Math.abs(Math.sin(heading))>.71?1:0))&1)===0
 
 class Box {
   x=0;z=0;y=0
@@ -149,10 +150,11 @@ export class Flow {
   private slots:Body[]=[]
   private observers:Box[]=[]
 
-  begin(heroes:Focus[]){
+  begin(heroes:Focus[],buses:Focus[]=[]){
     this.cells.clear()
     let count=0
     for(const h of heroes)if(!h.riding)(this.observers[count++]??=new Box()).read(h)
+    for(const bus of buses)(this.observers[count++]??=new Box()).read(bus)
     this.observers.length=count
   }
 

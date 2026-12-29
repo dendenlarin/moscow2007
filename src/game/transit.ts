@@ -65,12 +65,13 @@ function nearDoor(p:TransitFrame){
     if(!list)continue
     for(const v of list){
       const dx=p.x-v.x,dz=p.z-v.z
-      const fromCurb=p.curbBoarding&&'trainId' in v&&v.doors>0&&Math.abs(v.speed)<=.2
+      const fromCurb=p.curbBoarding&&v.doors>0&&Math.abs(v.speed)<=.2
       if(dx*dx+dz*dz>(fromCurb?17*17:81)||!present(v))continue
       const c=cabins[kindOf(v)],sn=Math.sin(v.heading),cs=Math.cos(v.heading)
       const sill=offset(v,0,c.side)
       const gap=(p.x-sill.x)*cs+(p.z-sill.z)*sn
-      if(gap<-.05||gap>(fromCurb?tramCurb+1.25:1.65))continue
+      const curb='trainId' in v?tramCurb:9
+      if(gap<-.05||gap>(fromCurb?curb+1.25:1.65))continue
       const along=(p.x-sill.x)*sn-(p.z-sill.z)*cs,run=Math.cos(v.pitch??0),rise=Math.sin(v.pitch??0)
       for(const door of c.doors){
         const delta=Math.abs(along-door.at*run)

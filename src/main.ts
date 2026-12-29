@@ -96,11 +96,19 @@ async function start(){
   const metroStart=!invited&&!spawn&&trip.start(query.get('metro')??'',query.get('to'),Number(query.get('entrance')))
   let underground:MetroActors|undefined
   const traffic=new Traffic(roads)
-  const tramStart=!invited&&!spawn&&!metroStart&&query.get('transit')==='tram'
-  if(tramStart)hero.teleport(j.places.tram.target)
+  const kind=query.get('transit')
+  const transitStart=!invited&&!spawn&&!metroStart&&(kind==='tram'||kind==='bus'||kind==='van')
+  if(transitStart){
+    if(kind==='tram')hero.teleport(j.places.tram.target)
+    else{
+      const vehicle=traffic.buses.first(kind)
+      const stop=vehicle&&roads.stop(vehicle,80,0)
+      if(stop)hero.teleport(stop)
+    }
+  }
   trip.street=new StreetTransit(hero,world,stage.city,traffic)
   traffic.density=s.traffic
-  traffic.transitOnly=tramStart&&!s.traffic
+  traffic.transitOnly=transitStart&&!s.traffic
   const fleet=new Fleet(stage)
   const actors=new Actors(stage),guide=new Guide(stage,roads),rain=new Rain(stage)
   const net=new Online(hero,traffic,s)
@@ -441,12 +449,12 @@ async function start(){
   progress('Загружаем квартал…',72)
   if(!hero.inMetro){
     await stage.city.prepare(p)
-    if(tramStart){
-      if(trip.street.start())traffic.trams.start(true)
-      else hud.message('Подойди к остановке трамвая № 26',3)
+    if(transitStart){
+      if(!trip.street.start(kind))hud.message('Подойди к остановке',3)
+      else if(kind==='tram')traffic.trams.start(true)
     }
     traffic.reset(p)
-    if(tramStart)trip.update(0)
+    if(transitStart)trip.update(0)
   }
   progress('Выезжаем на улицу…',95)
   draw(0,true)
@@ -502,7 +510,7 @@ async function start(){
         else if(net.frozen){p.stop();acc=0}
         while(acc>=step){
           if(hero.inMetro)trip.walk(controls,stage.yaw,step)
-          else hero.update(step,controls,stage.yaw,stage.rain,stage.city,traffic.cars,traffic.trams.cars)
+          else hero.update(step,controls,stage.yaw,stage.rain,stage.city,traffic.cars,traffic.obstacles)
           acc-=step
         }
         trip.update(dt)

@@ -18,6 +18,8 @@ import type { Coach } from './trams.ts'
 import { collideBox, collidePolygon, type Control, Motion, SurfaceContacts } from './physics.ts'
 import { clearContact, collideCar, contactMotion, stepParkedContact, writeContactPose } from './car-contact.ts'
 
+type Barrier=Pick<Coach,'x'|'y'|'z'|'d'|'w'|'ux'|'uz'|'heading'|'speed'>
+
 export interface Street {
   parked:Parked[]
   obstacles:Block[]
@@ -207,7 +209,7 @@ export class Player {
     this.vehicles(street,traffic)
   }
 
-  private collideWorld(m:Motion,street:Street,trams?:Coach[]) {
+  private collideWorld(m:Motion,street:Street,trams?:readonly Barrier[]) {
     const hero=m===this.motion,walking=hero&&this.walking,hit=this.surfaces
     const dims=CAR_SIZE[m.kind]
     const r=walking?.31:dims.width*.43
@@ -255,7 +257,7 @@ export class Player {
     return hit
   }
 
-  private collide(dt:number,street:Street,traffic:Driver[],trams?:Coach[]) {
+  private collide(dt:number,street:Street,traffic:Driver[],trams?:readonly Barrier[]) {
     const m=this.motion,lists=[this.cached,traffic]
     // Вне аварии обходим только пары с игроком. Задетые машины могут
     // передать удар соседу и упереться в стену. NPC уже двигались в Traffic.
@@ -341,7 +343,7 @@ export class Player {
     this.acceptImpact(u.speed)
   }
 
-  update(dt:number,input:Control,camYaw:number,wet:number,street:Street,traffic:Driver[],trams?:Coach[]){
+  update(dt:number,input:Control,camYaw:number,wet:number,street:Street,traffic:Driver[],trams?:readonly Barrier[]){
     if(this.passenger)return
     const m=this.motion,g=this.roads
     this.impactTime-=dt

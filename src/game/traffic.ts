@@ -3,7 +3,8 @@ import { angleDiff, clamp, dist2, ease, mix, randomSequence, type Vec } from '..
 import { laneCount, ONE, LINK, roadClass, Roads, drivable } from '../world/roads.ts'
 import { drivingOffset } from '../world/route.ts'
 import {laneBlend,stepDriverContact} from './car-contact.ts'
-import { Flow, MAX_STEP } from './flow.ts'
+import {BusService} from './buses.ts'
+import { Flow, MAX_STEP,signalRed } from './flow.ts'
 import { TramService } from './trams.ts'
 import type { Motion, Vehicle } from './physics.ts'
 
@@ -22,7 +23,7 @@ const speeds=[28,22,17,14,12,10,8,7,5,8,5,4]
 const modelColor=(kind:CarKind,rnd:number)=> kind==='taxi'?0xf7b629:
   kind==='police'?0xe8eced:kind==='bus'?0xf4eee1:kind==='van'?(rnd>.46?0xedbd44:0xe9e9de):paints[Math.floor(rnd*paints.length)]
 
-export const signalRed=(heading:number,time:number)=>((Math.floor(time/11)+(Math.abs(Math.sin(heading))>.71?1:0))&1)===0
+export {signalRed}
 
 // Радиусы считаются от игрока во всех направлениях, в том числе за спиной.
 // Между последней видимой машиной, первым пакетом и спавном есть запас
@@ -40,6 +41,11 @@ const capacity=(density:number)=>Math.round(36*clamp(density,0,1.3)**1.65)
 
 export class Traffic {
   readonly trams=new TramService()
+  readonly buses:BusService
+  get obstacles(){
+    const {trams,buses}=this
+    return buses.cars.length?[...trams.cars,...buses.cars]:trams.cars
+  }
   cars:Driver[]=[]
   private random=randomSequence(1953)
   private serial=0
@@ -50,15 +56,16 @@ export class Traffic {
   private pool:{edge:number;rank:number}[]=[]
   density=1
   transitOnly=false
-  constructor(roads:Roads) {this.g=roads}
+  constructor(roads:Roads) {this.g=roads;this.buses=new BusService(roads)}
   reset(p:Vec){
     this.cars.length=0
-    this.trams.reset(true)
+    this.trams.reset(true);this.buses.reset(true)
     this.random=randomSequence(Math.round(31*p.x+p.z))
     this.views=[]
     if(this.density||this.transitOnly){
       const hero={...p,y:0,speed:0,heading:0}
       this.trams.simulate([hero],[],0)
+      this.buses.simulate([hero],[],this.trams.cars,0,0)
       this.seed(hero,[hero],true,false)
     }
     this.views.push({x:p.x,z:p.z})
@@ -105,7 +112,7 @@ export class Traffic {
       // Оставляем шанс боковым улицам, с которых можно повернуть к нему.
       if(approach*approach<(d2-TRAFFIC_VIEW**2)*(vx*vx+vz*vz)&&this.random()>.25)return
     }
-    if(!this.through(edge,reverse?g.a[edge]:g.b[edge])||this.trams.entering(pt))return
+    if(!this.through(edge,reverse?g.a[edge]:g.b[edge])||this.trams.entering(pt)||this.buses.entering(pt))return
     const kind=patrol?'police':models[Math.floor(this.random()*models.length)]
     const size=CAR_SIZE[kind]
     if(size.length>8&&roadClass(g.attr[edge])>4)return
@@ -246,7 +253,7 @@ export class Traffic {
 
   private step(heroes:Focus[],dt:number,time:number,wanted:number){
     const g=this.g,cars=this.cars
-    this.flow.begin(heroes)
+    this.flow.begin(heroes,this.buses.bodies)
     for(let i=0;i<cars.length;i++){
       const c=cars[i]
       if(!c.active)continue
@@ -353,7 +360,10 @@ export class Traffic {
   }
   simulate(heroes:Focus[],dt:number,time:number,wanted=0) {
     if(!heroes.length)return
-    if(this.density||this.transitOnly)this.trams.simulate(heroes,this.cars,dt)
+    if(this.density||this.transitOnly){
+      this.trams.simulate(heroes,this.cars,dt,this.buses.bodies)
+      this.buses.simulate(heroes,this.cars,this.trams.cars,dt,time)
+    }
     this.respawn-=dt
     if(this.respawn<=0||heroes.some(p=>!this.observed(p))) {
       this.respawn=refresh
