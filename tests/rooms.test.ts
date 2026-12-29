@@ -269,11 +269,11 @@ test('Одна машина на двоих. Сервер отдаёт мест�
   const ride:Message={type:'seat',driver:a.id}
   const walk={...start,x:start.x+1.6*Math.cos(start.h),z:start.z+1.6*Math.sin(start.h),f:bitFoot}
   b.send(ride)
-  assert.match((await b.read('error')).text,/двери/)
+  assert.match((await b.read('error')).text,/выйди из машины/)
   for(const p of [{...walk,y:walk.y+5},{...walk,x:walk.x+10}]){
     b.send({type:'move',pose:p,warp:true})
     b.send(ride)
-    assert.match((await b.read('error')).text,/двери/)
+    assert.match((await b.read('error')).text,/ближе к машине/)
   }
   b.send({type:'move',pose:walk,warp:true})
   b.send(ride)
