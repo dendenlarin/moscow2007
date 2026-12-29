@@ -56,7 +56,7 @@ try{
       await snap(platform,id)
       await platform.close()
     }
-    for(const [id,seed] of [['teplystan',4243],['novoyasenevskaya',11380]]){
+    for(const [id,seed] of [['teplystan',4243],['novoyasenevskaya',11380],['tretyakovskaya',317]]){
       const entry=await open(url+'?metro='+id+'&entrance='+seed,options,init)
       await wait(entry,()=>document.querySelector('#walking').textContent.includes('В метро'))
       await snap(entry,id+'-street')
