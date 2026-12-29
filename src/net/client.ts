@@ -406,7 +406,9 @@ export class Online {
     if(!this.connected||this.driver)return
     const pose=snapshot(this.hero,idle)
     const jump=!this.prevPos || dist2(this.prevPos,pose)>12**2
-    if(warp||this.prevPos&&jump)this.clearTraffic()
+    // Смена места внутри рейса тоже помечается warp для друзей.
+    // Убирать свой автобус или трамвай при этом нельзя.
+    if((warp||this.prevPos&&jump)&&(!this.hero.riding||this.hero.inMetro))this.clearTraffic()
     this.send({type:'move',pose,warp:warp||jump||undefined})
     this.prevPos=pose
   }
@@ -424,7 +426,12 @@ export class Online {
     if(pulse==='ping')this.send({type:'ping',t:now})
     if(pulse==='close')this.socket?.close(4008,'no response')
     const age=this.time-this.lastCars
-    if(this.lastCars&&age>1000)this.clearTraffic()
+    if(this.lastCars&&age>1000){
+      // Когда все открыли меню, сервер приостанавливает движение и
+      // снимки. Сохраняем место до следующего пакета или отключения.
+      if(this.hero.riding&&!this.hero.inMetro)return
+      this.clearTraffic()
+    }
     const seconds=clamp(age*.001,0,.15)
     this.traffic.trams.interpolate(dt,seconds)
     this.traffic.buses.interpolate(dt,seconds)

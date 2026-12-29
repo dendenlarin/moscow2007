@@ -130,7 +130,9 @@ export class BigMap {
     this.resize()
     this.list()
     if(compact())show('map-list',false)
-    if(hero.inMetro&&!this.atlas.relief)this.setLines(true,atlas.lines.findIndex(l=>l.stops[0]?.station))
+    const route=atlas.trip.ride.route
+    if((hero.inMetro||route)&&!this.atlas.relief)
+      this.setLines(true,atlas.lines.findIndex(l=>hero.inMetro?l.stops[0]?.station:l.number===route))
     else if(j.target && j.job<0){
       const road=this.atlas.roads.stop(j.target,100,j.target.y)
       if(road)this.choose({target:road,title:j.label})
@@ -341,7 +343,12 @@ export class BigMap {
     const name=place.target.court!==undefined?'Дворовый проезд':g.name(place.target.id)
     const house=place.house
     const d=place.stop&&distance(place.target,place.stop)
-    const ride=place.stop?.station&&this.atlas.trip.stationChoice(place.stop.station)
+    const {stop}=place,trip=this.atlas.trip
+    const ride=stop?.station?trip.stationChoice(stop.station):
+      stop?.berth&&trip.ride.route===stop.number?{
+        ok:true,facts:'Выйти на остановке «'+stop.label+'»',
+        note:'За ней — '+stop.berth.after+'. Чтобы выйти раньше, нажми E.'
+      }:undefined
     const about=ride??(house?evidence(house):place.stop?{
       facts:d&&d>=5?'От дороги до точки около '+formatDistance(d):'У обочины',
       note:place.stop.note

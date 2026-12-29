@@ -290,6 +290,11 @@ async function start(){
             if(trip.chooseStation(place.stop.station))screen(null)
             return
           }
+          if(place.stop&&trip.ride.chooseStop(place.stop)){
+            screen(null)
+            hud.message('Выход · '+place.stop.label)
+            return
+          }
           j.mark(place.target,place.title)
           screen(null)
           if(!j.route)hud.message('Связного пути нет. Отметка осталась на карте')
@@ -486,7 +491,11 @@ async function start(){
     const dt=clamp(elapsed,0,.084)
     net.update(now,dt,menu.visible||loading||lost||paused||buffering)
     if(!paused&&!loading&&!lost) {
-      if(menu.visible)menu.draw(now)
+      if(menu.visible){
+        // У друзей транспорт продолжает движение, пока мы выбираем остановку.
+        if(net.connected&&hero.riding&&!hero.inMetro)trip.update(dt)
+        menu.draw(now)
+      }
       else {
         stage.measure(elapsed)
         if(s.automatic)s.minutes=(s.minutes+dt*.11)%1440

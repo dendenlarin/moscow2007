@@ -4,9 +4,10 @@ import {places,roads,city} from './fixture.ts'
 import {distance,segmentDistance2} from '../src/math.ts'
 import {createMetro} from '../src/world/metro.ts'
 import {transitMap} from '../src/world/transit-map.ts'
-import {platforms} from '../src/world/tram-route.ts'
+import {platforms,carriage} from '../src/world/tram-route.ts'
 import {Router} from '../src/world/route.ts'
 import {Traffic} from '../src/game/traffic.ts'
+import {TransitRide,waitingPoint} from '../src/game/transit.ts'
 
 const metro=createMetro(),traffic=new Traffic(roads)
 const [tube,tram,bus,van]=transitMap(roads,metro,traffic.buses.lines)
@@ -40,4 +41,67 @@ test('Маршруты к остановкам ведут на доступны�
       failed.push([p.title,t.id,Math.round(distance(t,p)),t.y,world.blocked(t.x,t.z,1)].join(' '))
   }
   assert.deepEqual(failed,[])
+})
+
+test('У всех 71 остановок выход по выбранной на карте стороне, в том числе из заднего вагона',()=>{
+  const sidewalk=(_x:number,_z:number,y:number)=>y
+  let checked=0
+  for(const line of [tram,bus,van]){
+    const road=traffic.buses.lines.find(b=>b.route===line.number)
+    const stops=road?.stops??platforms
+    for(const [i,pin] of line.stops.entries()){
+      const at=stops[i].s,other=stops[(i+1)%stops.length].s
+      for(const tail of road?[false]:[false,true]){
+        const v=road?{...road.at(at),kind:road.kind,route:road.route,id:0,doors:1,speed:0}:
+          {...carriage(at-(tail?16.4:0)),trainId:0,tail,doors:1,speed:0}
+        const p=waitingPoint(v,sidewalk)!
+        assert.ok(p,pin.title)
+        const frame=(s:number,doors=1,speed=0)=>({...p,walking:true,sidewalk,
+          vehicles:road?[{...road.at(s),kind:road.kind,route:road.route,id:0,doors,speed}]:[],
+          trams:road?[]:[true,false].map(t=>({...carriage(s-(t?16.4:0)),trainId:0,tail:t,doors,speed}))})
+        const r=new TransitRide()
+        assert.ok(r.interact(frame(at))&&r.active)
+        assert.equal(r.route,line.number)
+        if(!road)assert.equal(r.tail,tail)
+        assert.ok(!r.chooseStop(tube.stops[0]))
+        assert.ok(!r.chooseStop((line===bus?van:bus).stops[0]))
+        assert.ok(r.chooseStop(line.stops[(i+1)%stops.length]))
+        assert.ok(r.chooseStop(pin))
+        r.update(.1,frame(other))
+        assert.ok(r.active&&r.stop===pin,pin.title)
+        r.update(.1,frame(at,.6))
+        r.update(.1,frame(at,1,1))
+        assert.ok(r.active)
+        r.update(.1,frame(at))
+        assert.ok(!r.active&&r.pose&&distance(r.pose,v)<12,pin.title)
+        assert.equal(r.stop,undefined)
+        checked++
+      }
+    }
+  }
+  assert.equal(checked,122)
+})
+
+test('Одинаковые названия по обе стороны улицы, ранний выход, препятствие на тротуаре',()=>{
+  const road=traffic.buses.lines.find(b=>b.kind==='bus')!
+  const pair=bus.stops.filter(s=>s.label.includes('Академическая'))
+  assert.ok(pair.length>=2)
+  const [a,b]=pair
+  const sidewalk=(_x:number,_z:number,y:number)=>y
+  const car=(pin:typeof a)=>({...road.at(road.stops[bus.stops.indexOf(pin)].s),kind:road.kind,id:1,route:road.route,doors:1,speed:0})
+  const p={...waitingPoint(car(a),sidewalk)!,walking:true,sidewalk,vehicles:[car(a)]}
+  const r=new TransitRide()
+  assert.ok(r.interact(p)&&r.chooseStop(b))
+  r.update(.1,p)
+  assert.ok(r.active)
+  r.update(.1,{...p,vehicles:[car(b)],sidewalk:()=>undefined})
+  assert.ok(r.active&&r.exitRequested)
+  r.update(.5,{...p,vehicles:[car(b)]})
+  assert.ok(!r.active)
+  r.update(0,p)
+  assert.ok(r.interact(p)&&r.chooseStop(b))
+  r.interact({...p,vehicles:[{...car(a),doors:0,speed:5}]})
+  assert.ok(r.exitRequested&&!r.stop)
+  assert.ok(r.chooseStop(b)&&!r.exitRequested)
+  assert.ok(r.interact(p)&&!r.active&&!r.stop)
 })

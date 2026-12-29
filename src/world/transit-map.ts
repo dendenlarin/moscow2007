@@ -7,6 +7,7 @@ import {carriage,platforms,tramPath} from './tram-route.ts'
 export type StopPin=Vec & {
   title:string;label:string;target:RoadPoint
   color:string;number:string;note:string;entrance:boolean;station?:MetroId
+  berth?:Vec & {after:string}
 }
 export type MapLine={
   number:string;title:string;color:string;path:readonly Vec[];stops:StopPin[]
@@ -20,18 +21,18 @@ export function transitMap(g:Roads,metro:Metro,buses:readonly BusLine[]){
     path:metro.tunnels.flatMap(t=>[t.north,...t.sections,t.south])
   }
   const tram:MapLine={number:'26',title:'Трамвай',color:'#ff708b',path:tramPath,stops:[]}
-  const pin=(line:MapLine,p:Vec,name:string,note:string,entrance=false,station?:MetroId)=>{
+  const pin=(line:MapLine,p:Vec,name:string,note:string,extra:Partial<Pick<StopPin,'station'|'entrance'|'berth'>>)=>{
     const target=g.byStop(p,line===tube)
     if(!target)return
     const {number,color}=line
     line.stops.push({x:p.x,z:p.z,title:line.title+' '+number+' · '+name,label:name,
-      target,color,number,note,entrance,station})
+      target,color,number,note,entrance:false,...extra})
   }
   for(const s of metro.stations){
     // У обзорной метки один подъезд. С увеличением виден каждый реальный порог.
     const entries=[...s.entrances].sort((a,b)=>dist2(a,s)-dist2(b,s))
     for(const [i,e] of entries.entries()){
-      pin(tube,e,s.name,'Подойди к красной букве «М» и нажми E. На платформе выбери поезд по направлению.',i!==0,s.id)
+      pin(tube,e,s.name,'Подойди к красной букве «М» и нажми E. На платформе выбери поезд по направлению.',{entrance:i!==0,station:s.id})
     }
   }
   function street(line:MapLine,stops:readonly {s:number;name:string}[],at:(s:number)=>Vec & {heading:number},side:number){
@@ -40,7 +41,7 @@ export function transitMap(g:Roads,metro:Metro,buses:readonly BusLine[]){
       const next=stops[(i+1)%stops.length]
       const to=next.name===stop.name?stops[(i+2)%stops.length].name:next.name
       pin(line,{x:x+Math.cos(h)*side,z:z+Math.sin(h)*side},stop.name,
-        'Дальше — '+to+'. Дождись открытых дверей и нажми E.')
+        'Дальше — '+to+'. Дождись открытых дверей и нажми E.',{berth:{x,z,after:to}})
     }
   }
   street(tram,platforms,carriage,2.1)
