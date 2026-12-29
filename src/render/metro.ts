@@ -112,6 +112,18 @@ function tracks(b:Batch,a:MetroSection,d:MetroSection,covered:boolean){
       strip(rail,-1.32,rail,-1.08,0x57534f)
     }
     if(!covered)continue
+    // Отсечки по общей пикетной сетке, чтобы шаг шпал не прыгал на стыках.
+    const span=d.distance-a.distance
+    for(let i=Math.ceil(a.distance);i<d.distance;i++){
+      const sleeper=(u:number,t:number):P3=>{
+        const m=at(a,u,-1.28),n=at(d,u,-1.28)
+        return [mix(m[0],n[0],t),mix(m[1],n[1],t),mix(m[2],n[2],t)]
+      }
+      const t=(i-a.distance)/span,k=t+.22/span
+      b.quad(sleeper(-1.22,t),sleeper(1.22,t),sleeper(1.22,k),sleeper(-1.22,k),0x554d42)
+    }
+    for(const h of [.31,.44,.57])strip(-side*2.35,h,-side*2.35,h+.058,0x1b1e24)
+    strip(side*1.35,-1.13,side*1.58,-1.13,0xa0855f)
     for(let i=1;i<arch.length;i++){
       const [x,y]=arch[i-1],[u,v]=arch[i]
       const shade=i===1||i===9?0x282b30:i===5?0x373a40:0x44464a
@@ -281,7 +293,7 @@ function furniture(b:Batch,signs:Signs,s:MetroStation){
       b.box(x,y+3.79,z,w+.14,.18,d+.14,tint(f.marble,.94))
     }else if(kind==='bench'){
       for(const k of sides)b.box(x,y,z+k*.84,.44,.44,.13,iron)
-      b.box(x,y+.44,z,w,.1,d,0x743c26,0xb47645)
+      b.box(x,y+.44,z,w,.1,d,0x743c26,0,0xb47645)
       b.box(x-Math.sign(x)*.25,y+.53,z,.075,.46,d,0x985732)
     }else if(kind==='gate'){
       b.box(x,y,z,w*.8,.18,d*.94,iron)
@@ -376,7 +388,7 @@ function slidingDoors(dir:number){
 }
 function carriage(){
   const b=new Batch(),l=9.24
-  b.box(0,-.79,0,2.52,.79,l*2,0x293133,0x776b5b)
+  b.box(0,-.79,0,2.52,.79,l*2,0x293133,0,0x776b5b)
   flat(b,-1.36,1.36,.021,l,-l,0x78736b)
   flat(b,-1.36,1.36,2.32,-l,l,ivory)
   flat(b,-1.36,1.36,2.4,-l,l,steel)
@@ -396,7 +408,7 @@ function carriage(){
       for(const z of [start,end-.15])carPanel(b,x,z,z+.15,.98,1.86,blue)
       carPanel(b,x,(start+end)/2-.024,(start+end)/2+.024,.98,1.86,steel)
       const length=end-start-.26,mid=(start+end)*.5
-      b.box(side*1.05,.17,mid,.52,.31,length,0x663820,seat)
+      b.box(side*1.05,.17,mid,.52,.31,length,0x663820,0,seat)
       b.box(side*1.27,.48,mid,.1,.43,length,seat)
       start=end+1.3
     }

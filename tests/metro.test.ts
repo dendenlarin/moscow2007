@@ -256,3 +256,17 @@ test('Пассажир сохраняет место у своей двери н
     }
   }finally{view.dispose()}
 })
+
+test('Сиденья, днище и стойки не выступают из кузова на платформу',()=>{
+  const view=new MetroView(metro)
+  try{
+    view.update(ak.x,ak.z)
+    for(const name of ['Вагоны','Отделка салона']){
+      const mesh=view.scene.getObjectByName(name) as T.InstancedMesh
+      mesh.geometry.computeBoundingBox()
+      const box=mesh.geometry.boundingBox!
+      assert.ok(box.min.x>=-1.42&&box.max.x<=1.42,name+' '+box.min.x+'…'+box.max.x)
+      assert.ok(box.min.z>=-9.3&&box.max.z<=9.3,name)
+    }
+  }finally{view.dispose()}
+})

@@ -72,6 +72,7 @@ export class Commute {
     hero.walking=true
     hero.inMetro=!!r
     this.place(r?.departure??{...e.outside,heading:e.inside.heading})
+    if(r)this.look=r.departure.heading+.97
     this.update(0)
     return true
   }
@@ -93,7 +94,7 @@ export class Commute {
   camera(){
     if(!this.ride.metroRide)return
     this.cab=!this.cab
-    this.look=this.cab?0:-.78
+    this.look=this.cab?0:-.48
   }
 
   private frame():TransitFrame {
@@ -124,7 +125,7 @@ export class Commute {
       return
     }
     if(!hero.riding){
-      this.look=ride.metroRide?-.78:p.heading
+      this.look=ride.metroRide?-.48:p.heading
       this.floor=undefined
       hero.riding=true
       m.stop()
