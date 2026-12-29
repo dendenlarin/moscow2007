@@ -1,4 +1,5 @@
 import {palaceDrive} from './sevastopolets.ts'
+import {frontGarden,houseCourt,playhouse,playPlan,sandShade,type PlayPlan} from './cheremushki-courts.ts'
 import {laneRepair} from './driveways.ts'
 import {approach} from './storefronts.ts'
 import {parkingKey} from '../net/protocol.ts'
@@ -77,6 +78,8 @@ function axis(f:Feature){
   return turn
 }
 
+const commonPlay:PlayPlan={slide:[0,0],swing:[0,4.2],box:[-4.3,-1.5],seats:[[-4,-5],[0,-5],[4,-5]]}
+
 /** Посев только внутри границ участка, за вычетом улиц и домов.
  * Местоположение площадки взято из плана, инвентарь — типовой. */
 export function playground(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
@@ -92,7 +95,8 @@ export function playground(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
     return new Elevation(b,cx,cz,turn)
   }
   const iron=0x30737d,yellow=0xf5bd3c,red=0xc25137,slate=0x4c4946
-  const slide=usable(0,0,2.4)
+  const local=playPlan(f),plan=local??commonPlay
+  const slide=plan.slide&&usable(...plan.slide,2.4)
   if(slide){
     for(const side of [-.56,.56]){
       for(const u of [-1.6,-.78])slide.beam(u,-.28,side,u,2.21,side,.094,iron)
@@ -103,30 +107,46 @@ export function playground(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
     for(let n=0;n<6;n++)slide.box(-2.35+n*.14,.16+n*.199,0,.19,.09,1,n%2?yellow:red)
     slide.box(-1.2,1.22,0,.9,.13,1.21,yellow)
     b.quad(slide.pt(-.81,1.35,.53),slide.pt(1.7,.13,.53),slide.pt(1.7,.13,-.53),slide.pt(-.81,1.35,-.53),0xadb4b5)
+    if(local){
+      const {x,z}=slide.at(-.35,0)
+      d.obstacles.push({x,z,w:4.25,d:1.26,heading:-turn})
+    }
   }
-  const swing=usable(0,4.2,2)
+  const swing=plan.swing&&usable(...plan.swing,plan.single?1.17:2)
   if(swing){
-    for(const side of [-1.8,1.8])for(const k of [-1,1]){
+    const half=plan.single?1:1.8
+    for(const side of [-half,half])for(const k of [-1,1]){
       swing.beam(side,-.21,k*1.08,side,2.48,0,.102,iron)
     }
-    swing.beam(-1.91,2.43,0,1.91,2.43,0,.135,yellow)
-    for(const u of [-.81,.81]){
+    swing.beam(-half-.11,2.43,0,half+.11,2.43,0,.135,yellow)
+    for(const u of plan.single?[0]:[-.81,.81]){
       for(const i of [-.32,.32])swing.beam(u+i,.52,.064,u+i,2.37,0,.034,slate)
       swing.box(u,.46,.064,.75,.104,.42,red)
     }
+    if(local)d.obstacles.push({x:swing.x,z:swing.z,w:half*2+.12,d:2.26,heading:-turn})
   }
-  const box=usable(-4.3,-1.5,1.41)
+  const box=plan.box&&usable(...plan.box,1.41)
   if(box){
     box.box(0,-.17,0,2.4,.32,2.4,0xe1c48b)
     for(const i of [-1,1]){
       box.box(i*1.21,-.064,0,.21,.33,2.55,iron)
       box.box(0,-.064,i*1.22,2.55,.33,.23,red)
     }
+    if(plan.shade)sandShade(box)
+    if(local)d.obstacles.push({x:box.x,z:box.z,w:2.63,d:2.67,heading:-turn})
   }
-  for(const u of [-4,0,4]){
-    const seat=usable(u,-5,1.05)
+  if(plan.houses)for(const [i,[u,v,angle]] of plan.houses.entries()){
+    const spot=usable(u,v,1.53)
+    if(spot)playhouse(spot.at(0,0,angle),d,i>0)
+  }
+  for(const [u,v] of plan.seats){
+    const seat=usable(u,v,1.05)
     if(!seat)continue
-    d.props.push({x:seat.x,z:seat.z,y:0,heading:-turn,kind:'bench'})
+    d.props.push({x:seat.x,z:seat.z,y:0,heading:v>0?Math.PI-turn:-turn,kind:'bench'})
+  }
+  if(plan.bin){
+    const bin=usable(...plan.bin,.45)
+    if(bin)d.props.push({x:bin.x,z:bin.z,y:0,heading:-turn,kind:'bin'})
   }
   b.level=null
 }
@@ -179,12 +199,12 @@ export function carPark(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
 /** Проход от реальной точки подъезда к ближайшей дорожке в его полуплоскости.
  * Не проводим связь через соседний корпус. Если на карте нет подходящей
  * дорожки, перед подъездом остаётся только отмостка с площадкой. */
-function landing(a:Elevation,u:number,id:number,d:Decor,g:Roads,world:CityData,mapped:boolean){
+function landing(a:Elevation,u:number,id:number,d:Decor,g:Roads,world:CityData,mapped:boolean,seat=id%3===2?0:1.26){
   const [x,,z]=a.pt(u,0,1.31)
   if(world.blocked(x,z,.38)||!clearOfRoads(g,x,z,.27))return
-  const [sx,,sz]=a.pt(u-2.95,0,1.26)
+  const [sx,,sz]=a.pt(u-2.95,0,seat||1.26)
   if(!world.blocked(sx,sz,.54)&&clearOfRoads(g,sx,sz,1.37)&&!world.onPath(sx,sz,.95,true)){
-    if(id%3!==2)d.props.push({x:sx,z:sz,y:0,heading:-a.turn,kind:'bench'})
+    if(seat)d.props.push({x:sx,z:sz,y:0,heading:-a.turn,kind:'bench'})
     const [x,,z]=a.pt(u+1.88,0,1.17)
     if(!world.blocked(x,z,.43)&&!world.onPath(x,z,.35)&&clearOfRoads(g,x,z,.49))
       d.props.push({x,z,y:0,heading:-a.turn,kind:'bin'})
@@ -225,20 +245,21 @@ export function garden(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
   if(!h||h.flags&STUDY||!(h.flags&RESIDENTIAL)||f.height<8.5||f.x*f.x+f.z*f.z<2450**2)return
   b.level=null
   const forward=area(f.p)>0,rnd=randomSequence(f.seed*71+371)
-  const entries=f.entrances??f.estimatedDoors
+  const entries=f.entrances??f.estimatedDoors,court=houseCourt(f)
   eachWall(b,f.p,(a,w,i)=>{
     const doors:number[]=[]
     if(entries)for(let k=0;k<entries.length;k+=2){
       if(entries[k]!==i/2)continue
       const x=(forward?1:-1)*(w/2-entries[k+1]*.1)
       doors.push(x)
-      landing(a,x,k/2,d,g,world,!!(h.flags&CURRENT))
+      landing(a,x,k/2,d,g,world,!!(h.flags&CURRENT),court?.benchDepth?.[k/2])
     }
     const wide=doors.length>0
     const apron=wide?2.45:.73
     const [ax,,az]=a.pt(-w*.5,0,apron/2),[bx,,bz]=a.pt(w*.5,0,apron/2)
     if(w>2.9||wide)b.strip(ax,az,bx,bz,wide?-.031:-.052,wide?-.031:-.052,apron,wide?0xd9d3c7:0x938a7e,SLABS,apron/6,w/6)
     if(w<9)return
+    const planted=wide&&court&&frontGarden(a,i/2,court,d,g,world)
     // Защитная полоса перед окнами. Нужен запас под крону и ступени.
     const count=Math.min(19,Math.ceil(w/10))
     for(let k=0;k<count;k++){
@@ -248,7 +269,7 @@ export function garden(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
       if(doors.some(t=>Math.abs(t-local)<2.57)||world.blocked(x,z,2.4)||world.onPath(x,z,1.44)||!clearOfRoads(g,x,z,2.66))continue
       if(world.has(x,z,PITCH)||world.has(x,z,LOT))continue
       d.plants.push({x,z,r:2.25+rnd()*2.58,seed:(x*43+z*131)|0})
-      if(!wide||k%2===1||Math.abs(local)>w/2-2)continue
+      if(!wide||planted||k%2===1||Math.abs(local)>w/2-2)continue
       const q=3.24
       const [cx,,cz]=a.pt(local,0,q)
       if(world.onTrack(cx,cz,2.1)||world.blocked(cx,cz,1.5)||world.onPath(cx,cz,1.34)||!clearOfRoads(g,cx,cz,2.36))continue
