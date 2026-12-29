@@ -4,15 +4,8 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 
-const entry='check-cars'
-const result=await build({configFile:false,logLevel:'error',plugins:[{
-  name:entry,resolveId(id){if(id===entry)return '\0'+id},
-  load(id){if(id==='\0'+entry)return `
-    export * as T from 'three'
-    export {makeCar,CAR_SIZE} from '/src/models/cars.ts'
-    export {CarEffects} from '/src/render/car-effects.ts'
-  `}
-}],build:{lib:{entry,name:'models',formats:['iife']},write:false}})
+const entry='scripts/car-scene.ts'
+const result=await build({configFile:false,logLevel:'error',build:{lib:{entry,name:'models',formats:['iife']},write:false}})
 const code=[result].flat().flatMap(b=>b.output).find(x=>x.isEntry)?.code
 assert.ok(code)
 mkdirSync('.cache',{recursive:true})
