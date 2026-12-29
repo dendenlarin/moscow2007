@@ -18,8 +18,9 @@ import { Traffic } from './game/traffic.ts'
 import { Input } from './game/inputs.ts'
 import { Sound } from './game/sound.ts'
 import { jobs,Journey } from './game/journey.ts'
-import { Save } from './game/save.ts'
-import { Hud,cameras,stations } from './ui/hud.ts'
+import { Save,defaults } from './game/save.ts'
+import { hasRadio } from './game/radio.ts'
+import { Hud,cameras } from './ui/hud.ts'
 import { Atlas } from './ui/cartography.ts'
 import { Menu,densities,times,type Page } from './ui/menu.ts'
 import { $,label,show } from './ui/icon.ts'
@@ -235,10 +236,19 @@ async function start(){
       case 'reset':if(menu.visible)screen(null);reset();return
       case 'interact':room.interact(stage.city);return
       case 'station':
-        s.station=(s.station+1)%stations.length
+        if(!hasRadio)return
+        s.station=s.station?0:1
         sound.configure()
         break
-      case 'mute':s.muted=!s.muted;if(!s.volume)s.volume=.6,s.muted=false;sound.configure();break
+      case 'mute':
+        s.muted=!s.muted
+        if(!s.volume&&(!hasRadio||!s.radioVolume)){
+          s.volume=defaults.volume
+          s.radioVolume=defaults.radioVolume
+          s.muted=false
+        }
+        sound.configure()
+        break
       case 'full':
         void (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())
           .catch(()=>{}).finally(()=>{if(menu.page==='pause')menu.settings()})
@@ -286,13 +296,13 @@ async function start(){
     action(btn.dataset.do!,Number(btn.dataset.i))
   })
   document.addEventListener('input',e=>{
-    if(e.target instanceof HTMLInputElement && e.target.id==='volume'){
-      const value=Number(e.target.value)
-      s.volume=value*.01
-      s.muted=!value
-      sound.configure()
-      label('volume-label',value+'%')
-    }
+    if(!(e.target instanceof HTMLInputElement))return
+    const {id,valueAsNumber:n}=e.target
+    if(id==='volume')s.volume=n/100
+    else if(id==='radio-volume')s.radioVolume=n/100
+    else return
+    sound.configure()
+    label(id+'-label',n+'%')
   })
   input.onAction=key=>{
     if(loading || lost)return
