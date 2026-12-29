@@ -1,0 +1,188 @@
+import {ground} from '../world/relief.ts'
+import './online.css'
+import {Vector3} from 'three'
+import {duration} from '../game/journey.ts'
+import type {Player} from '../game/player.ts'
+import {distance,formatDistance} from '../math.ts'
+import type {Online} from '../net/client.ts'
+import {bitAway,bitFoot,cleanCode,courses,nameLimit,peopleColors,roomSize} from '../net/protocol.ts'
+import type {Stage} from '../render/stage.ts'
+import {$,escapeText,icon,label,show} from './icon.ts'
+
+function lap(ms:number){
+  return duration(ms*.001)+','+Math.floor(ms%1000/100)
+}
+function local(address:string) {
+  return ['localhost','127.0.0.1','[::1]'].includes(new URL(address).hostname)
+}
+function codeInput(net:Online){
+  if(location.protocol==='file:'||window.__cityFiles)return `
+    <p class="eyebrow">Версия для одного игрока</p><h1>Игра с друзьями</h1>
+    <p>Открой игру по адресу общего сервера. Для игры в одной сети запусти на компьютере команду <b>npm run lan</b> в папке собранного проекта и открой адрес, который появится в терминале.</p>
+    <button class="primary" data-do="resume">Вернуться в город</button>`
+  return `
+    <p class="eyebrow">Сетевая игра &nbsp; / &nbsp; 2–4 игрока</p>
+    <h1>Едем вместе</h1>
+    <label class="room-field">Имя в игре<input type="text" id="room-name" placeholder="Водитель" autocomplete="off" maxlength="${nameLimit}" value="${escapeText(net.nickname)}"></label>
+    <button data-do="create" class="primary" ${net.busy?'disabled':''}>${icon('plus',18)} Создать комнату</button>
+    <span class="divider">или войди по коду</span>
+    <div class="join-row"><input aria-label="Код комнаты" placeholder="КОД" id="room-code" type="text" spellcheck="false" autocapitalize="characters" autocomplete="off" value="${escapeText(net.entry)}">
+    <button data-do="join" class="secondary" ${net.busy?'disabled':''}>Подключиться ${icon('go',16)}</button></div>
+    ${net.busy?'<button data-do="leave" class="plain">Отменить подключение</button>':''}`
+}
+function driverList(net:Online,hero:Player) {
+  const race=net.race
+  const players=net.members.slice().sort((a,b)=>((race?.finish[a.id]||Infinity)-(race?.finish[b.id]||Infinity))||a.slot-b.slot)
+  return `<div class="room-roster">${players.map((m,i)=>{
+    const f=net.friends.get(m.id)
+    const result=race?.finish[m.id]
+    const score=result?(i+1)+' место · '+lap(result):race?.phase==='result'&&race.participants.includes(m.id)?'Не финишировал':''
+    return `<div class="room-driver" style="--car:${peopleColors[m.slot]}">
+      <span class="driver-mark">${icon(f&&(f.pose.f&bitFoot)?'walk':'wheel',21)}</span>
+      <span class="driver-name">${escapeText(m.name)}${m.id===net.id?' · ты':''}
+        <small id="range-${m.id}">${!m.online?'Нет связи':score||(m.id===net.host?'Создатель':'В комнате')+(f?' · '+formatDistance(distance(f,hero.motion)):'')}</small>
+      </span>
+      ${m.online&&m.id!==net.id&&!net.racing?`<button data-do="nearby" data-i="${m.id}" class="nearby">К игроку ${icon('go',15)}</button>`:''}
+    </div>`
+  }).join('')}</div>`
+}
+function room(net:Online){
+  const canRace=net.connected&&net.members.filter(m=>m.online).length>1
+  const invited=net.roomLink
+  return `
+    <p class="eyebrow">${net.status==='reconnecting'?'Восстанавливаем связь…':'Код комнаты'}</p>
+    <div class="passkey"><button data-do="copy-code" title="Скопировать код">${net.code}${icon('copy',24)}</button></div>
+    <div class="room-address"><input id="room-address" value="${escapeText(invited)}" readonly aria-label="Ссылка на комнату"></div>
+    <button class="primary" data-do="copy-link">${icon('link',18)} Скопировать приглашение</button>
+    <p class="room-help" id="room-delivery" aria-live="polite">${local(invited)?
+      'Этот адрес работает на твоём компьютере. Для игры с другого устройства запусти npm run lan и открой сетевой адрес.':
+      'Передай другу ссылку или попроси открыть тот же сервер и ввести код комнаты.'}</p>
+    ${net.racing?`<button data-do="resume" class="secondary">${icon('flag',17)} Вернуться в заезд</button>
+       ${net.owner?'<button data-do="stop-race" class="plain">Завершить заезд для всех</button>':''}`:`
+      ${net.owner?`<button class="secondary" data-do="race" ${canRace?'':'disabled'}>${icon('flag',17)} До Большого · 1,1 км</button>
+        <button class="secondary" data-do="race-academy" ${canRace?'':'disabled'}>${icon('flag',17)} От «Академической» · 2,6 км</button>`:''}
+      <p class="room-help">${net.owner?
+        canRace?'Первый старт на Тверской, второй у метро «Академическая» с финишем за путепроводом. Начало заезда завершит текущие заказы.':'Когда войдёт друг, можно будет устроить гонку.':
+        'Заезд, время суток и погоду выбирает создатель комнаты.'}</p>`}
+    <button class="plain quit-room" data-do="leave">${icon('exit',16)} Выйти из комнаты</button>`
+}
+
+export function drawLobby(net:Online,hero:Player){
+  const scroll=$('lobby')?.scrollTop??0
+  $('panel').innerHTML=`<div class="paper scroll" id="lobby"><div class="room-layout">
+    <section class="room-main">
+      ${net.active?room(net):codeInput(net)}
+      <p class="room-error" role="status">${escapeText(net.error||(!net.active&&net.busy?'Подключаемся…':''))}</p>
+    </section>
+    <section class="room-info">
+      ${net.active?`
+        <p class="eyebrow">${net.race?.phase==='result'?'Итоги спринта':'В комнате'} &nbsp; / &nbsp; ${net.members.length} из ${roomSize} <span id="latency"></span></p>
+        ${driverList(net,hero)}
+        ${net.pin?`<button data-do="follow-pin" class="secondary">${icon('pin',16)} ${escapeText(net.pin.name)}</button>
+          <button data-do="clear-pin" class="plain">Снять общую метку</button>`:
+          !net.racing?`<button data-do="map" class="secondary">${icon('map',17)} Назначить встречу на карте</button>`:''}
+        <button data-do="resume" class="primary">${icon('play',18)} В город</button>
+        <p class="room-help">Пока ты в меню, другие игроки продолжают движение. Можешь подождать друзей здесь.</p>`:`
+        <div class="room-art">${icon('friends',36)}</div>
+        <h2>Одна Москва на всех</h2>
+        <p>Откройте игру по одному адресу. Создай комнату и передай друзьям шестизначный код или ссылку. После входа вы окажетесь рядом.</p>
+        <p>Назначайте встречи на карте, меняйте автомобили и гоняйте по Тверской до Большого театра. Цветные точки на мини-карте покажут, где друзья.</p>
+        <p class="room-help">В локальной сети оба устройства должны видеть один сервер. Для игры через интернет нужен доступный обоим адрес сервера.</p>`}
+    </section>
+  </div></div>`
+  $('lobby').scrollTop=scroll
+  const code=$<HTMLInputElement>('room-code'),name=$<HTMLInputElement>('room-name')
+  if(code){
+    code.addEventListener('input',()=>{
+      const v=code.value.split(/room=/i).at(-1)??''
+      code.value=net.entry=cleanCode(v)
+    })
+    name.addEventListener('input',()=>net.nickname=name.value)
+    for(const input of [code,name])input.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){
+        e.preventDefault()
+        document.querySelector<HTMLButtonElement>('[data-do="'+(net.entry||input===code?'join':'create')+'"]')?.click()
+      }
+    })
+  }
+  const link=$<HTMLInputElement>('room-address')
+  link?.addEventListener('focus',()=>link.select())
+}
+
+export function lobbyTick(net:Online,hero:Player){
+  if(!net.active||!$('latency'))return
+  label('latency',net.connected?net.ping+' мс':'')
+  if(net.race)return
+  for(const f of net.friends.values()){
+    const mark='range-'+f.id
+    if($(mark))label(mark,(net.host===f.id?'Создатель':f.pose.f&bitAway?'В меню':'В городе')+' · '+formatDistance(distance(f,hero.motion)))
+  }
+}
+export async function invite(net:Online,link:boolean) {
+  const text=link?net.roomLink:net.code
+  if(!text)return
+  let success=false
+  try{await navigator.clipboard.writeText(text);success=true}
+  catch{
+    const input=$<HTMLInputElement>('room-address')
+    if(!input)return
+    input.value=text
+    input.focus();input.select()
+    try{success=document.execCommand('copy')}catch{}
+    input.onblur=()=>input.value=net.roomLink
+  }
+  if($('room-delivery'))label('room-delivery',success?
+    (link?local(text)?'Ссылка скопирована для этого компьютера':'Приглашение скопировано':'Код скопирован'):
+    'Скопируй выделенный текст и передай другу')
+}
+
+const projected=new Vector3()
+export class FriendLabels {
+  private labels=new Map<number,HTMLDivElement>()
+  private racing=false
+  draw(net:Online,hero:Player,stage:Stage){
+    for(const [id,tag] of this.labels)if(!net.friends.has(id)){
+      tag.remove();this.labels.delete(id)
+    }
+    for(const f of net.friends.values()){
+      let tag=this.labels.get(f.id)
+      if(!tag){
+        tag=document.createElement('div')
+        tag.className='driver-tag'
+        tag.style.setProperty('--car',f.color)
+        this.labels.set(f.id,tag)
+        $('player-labels').append(tag)
+      }
+      const d=distance(f,hero.motion)
+      const p=f.pose,tall=p.k==='bus'||p.k==='van'
+      const point=projected.set(f.x,ground(f.x,f.z)+p.y+(p.f&bitFoot?2.16:tall?3.5:2.27),f.z).project(stage.camera)
+      const omit=d>175 || point.z>=1 || point.z< -1 || Math.abs(point.x)>.98 || Math.abs(point.y)>.97
+      tag.hidden=omit
+      if(omit)continue
+      const title=f.name+(p.f&bitAway?' · пауза':'')+'  '+Math.round(d)+' м'
+      if(tag.textContent!==title)tag.textContent=title
+      tag.style.transform='translate('+Math.round((1+point.x)*innerWidth/2)+'px,'+Math.round((1-point.y)*innerHeight/2)+'px) translate(-50%,-100%)'
+    }
+    const race=net.race
+    if(net.racing&&race){
+      this.racing=true
+      const done=race.finish[net.id]
+      const ready=race.phase==='countdown'
+      const launch=race.phase==='racing'&&net.time-race.start<850
+      const count=net.departure
+      show('start-count',ready||launch)
+      label('start-count',launch?'МАРШ':count>3?'НА СТАРТ':String(Math.max(1,count)))
+      show('objective',true)
+      $('objective').dataset.do='online'
+      $('obj-time').classList.remove('urgent')
+      const place=Object.values(race.finish).filter(t=>t<=done).length
+      label('obj-text',done?'Финиш  ·  '+place+' место':courses[race.course].finish+'  ·  '+race.gate[net.id]+' / '+race.gates.length)
+      label('obj-time',done?lap(done):ready?'СТАРТ':duration((net.time-race.start)*.001))
+    }else if(this.racing){
+      this.racing=false
+      $('objective').dataset.do='jobs'
+      show('start-count',false)
+      show('objective',false)
+    }
+  }
+}

@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.cache/
+.venv/
+.DS_Store
+__pycache__/
+*.tsbuildinfo
+dist-server/
+Moscow-09.html
+Moscow-modern.html
+
+# Личные заметки, параметры доступа и собранные архивы
+/tasks/
+.env
+.env.*
+!.env.example
+*.log
+*.key
+*.pem
+/release.tar.gz
+/coverage/
+.idea/
+.vscode/

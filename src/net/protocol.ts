@@ -1,0 +1,62 @@
+import type { CarKind } from '../models/cars.ts'
+import type { Vec } from '../math.ts'
+
+// Все виды постоянных стоянок используют одно имя места с точностью
+// до дециметра. Сервер может проверить расстояние без загрузки квартала.
+export const parkingKey=(x:number,z:number)=>'p'+Math.round(x*10)+'_'+Math.round(z*10)
+export function parkingSpot(key:string):Vec|undefined{
+  const match=/^p(-?\d{1,6})_(-?\d{1,6})$/.exec(key)
+  if(!match)return
+  const x=Number(match[1])/10,z=Number(match[2])/10
+  if(parkingKey(x,z)===key)return {x,z}
+}
+
+export const version=5
+export const roomSize=4
+export const peopleColors=['#60dcef','#f285b0','#99de7b','#bbadff']
+export const bitFoot=1,bitBrake=2,bitBoost=4,bitAway=8,bitSiren=16
+export const nameLimit=18
+export const cleanName=(s:string)=>s.replace(/[^\p{L}\p{M}\p{N}_ .-]/gu,'').trim().replace(/ +/g,' ').slice(0,nameLimit)
+export const cleanCode=(s:string)=>s.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6)
+export const defaultPath='/play'
+export const netKinds:CarKind[]=['sedan','classic','hatch','taxi','police','van','suv','bus']
+export type Pose=Vec & {y:number;h:number;vx:number;vz:number;k:CarKind;c:number;f:number}
+export type Member={id:number;name:string;slot:number;online:boolean}
+export type Weather={minutes:number;automatic:boolean;rain:boolean}
+export type Destination=Vec&{name:string;y:number}
+export const courses={
+  centre:{from:'tverskaya',to:'teatr',finish:'Большой театр'},
+  academy:{from:'academy',to:'zagorod',finish:'Загородный путепровод'}
+} as const
+export type Course=keyof typeof courses
+export type Race={
+  course:Course
+  phase:'loading'|'countdown'|'racing'|'result'
+  start:number
+  finish:Record<number,number>
+  gate:Record<number,number>
+  gates:(Vec & {y:number})[]
+  participants:number[]
+}
+export type TramFrame=[id:number,centimetres:number,speed:number,doors:number]
+export type TrafficFrame=[number,number,number,number,number,number,number,number,number]
+export type Message=
+  | {type:'hello';version:number;code:string;name:string;token?:string;pose:Pose;weather:Weather}
+  | {type:'move';pose:Pose;warp?:boolean}
+  | {type:'weather';weather:Weather}
+  | {type:'pin';pin:(Vec&{y?:number})|null}
+  | {type:'race';course?:Course}
+  | {type:'ready'|'cancel'|'leave'}
+  | {type:'take';id:number}
+  | {type:'parked';key:string}
+  | {type:'ping';t:number}
+export type Update=
+  | {type:'welcome';invite?:string;code:string;id:number;token:string;resumed:boolean;pin:Destination|null;parked:string[];weather:Weather;time:number;race:Race|null}
+  | {type:'roster';members:Member[];host:number}
+  | {type:'frame';poses:[number,Pose][];cars?:TrafficFrame[];trams?:TramFrame[];time:number;tick:number}
+  | {type:'weather';weather:Weather}
+  | {type:'pin';pin:Destination|null}
+  | {type:'parked';key:string}
+  | {type:'race';race:Race|null;time:number}
+  | {type:'pong';t:number;time:number}
+  | {type:'error';text:string;fatal:boolean}

@@ -1,0 +1,264 @@
+import test,{type TestContext} from 'node:test'
+import assert from 'node:assert/strict'
+import {createServer} from 'node:http'
+import {once} from 'node:events'
+import {setTimeout as delay} from 'node:timers/promises'
+import {WebSocket} from 'ws'
+import {attachRooms,type RoomOptions} from '../server/rooms.ts'
+import {snapshot,Friend} from '../src/net/client.ts'
+import {bitAway,bitFoot,parkingKey,parkingSpot,version,type Update,type Message} from '../src/net/protocol.ts'
+import {distance} from '../src/math.ts'
+import {fixture,places,roads} from './fixture.ts'
+
+const start=snapshot(fixture().hero,false)
+const weather={rain:true,automatic:false,minutes:1200}
+function hello(code='',name='Москвич',token?:string):Message{
+  return {type:'hello',code,version,name,token,pose:start,weather}
+}
+async function harness(t:TestContext,graceMs=350,options:RoomOptions={}){
+  const server=createServer()
+  const rooms=attachRooms(server,{graceMs,...options})
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  const addr=server.address()
+  assert.ok(addr&&typeof addr!=='string')
+  const url='127.0.0.1:'+addr.port
+  const all:WebSocket[]=[]
+  t.after(async ()=>{
+    for(const s of all)s.terminate()
+    rooms.stop()
+    await new Promise<void>(done=>server.close(()=>done()))
+  })
+  async function connect(origin=options.origin??'http://'+url){
+    const socket=new WebSocket('ws://'+url+'/play',{origin})
+    all.push(socket)
+    const received:Update[]=[]
+    socket.on('message',raw=>received.push(JSON.parse(raw.toString())))
+    await once(socket,'open')
+    function send(m:Message){socket.send(JSON.stringify(m))}
+    async function read<K extends Update['type']>(type:K,select?:(m:Extract<Update,{type:K}>)=>boolean){
+      const end=Date.now()+4000
+      while(Date.now()<end){
+        const index=received.findIndex(m=>m.type===type&&(!select||select(m as Extract<Update,{type:K}>)))
+        if(index!==-1)return received.splice(index,1)[0] as Extract<Update,{type:K}>
+        await delay(8)
+      }
+      throw Error('Нет ответа сервера '+type)
+    }
+    return {read,send,socket,received}
+  }
+  async function join(code='',name='Москвич',token?:string){
+    const c=await connect()
+    c.send(hello(code,name,token))
+    return {...c,...await c.read('welcome')}
+  }
+  return {connect,join,rooms,url}
+}
+
+test('Вход по коду, четыре участника, передача прав и изоляция комнат',async t=>{
+  const {connect,join,rooms}=await harness(t)
+  const host=await join()
+  assert.match(host.code,/^[A-Z2-9]{6}$/)
+  const guest=await join(host.code.toLowerCase(),'<Паша> &  45')
+  assert.notEqual(guest.id,host.id)
+  assert.notEqual(guest.token,host.token)
+  const whose=await guest.read('roster')
+  assert.deepEqual(whose.members.map(m=>m.name),['Москвич','Паша 45'])
+  assert.equal(whose.host,host.id)
+  assert.ok(!JSON.stringify(whose).includes(host.token))
+  const other=await join()
+  assert.notEqual(other.code,host.code)
+  assert.equal(rooms.count(),2)
+  const third=await join(host.code)
+  const fourth=await join(host.code)
+  const extra=await connect()
+  extra.send(hello(host.code))
+  assert.match((await extra.read('error')).text,/четыре/)
+  const invalid=await connect()
+  invalid.send(hello('IIIIII'))
+  assert.match((await invalid.read('error')).text,/не найдена/)
+  const roster=await host.read('roster',m=>m.members.length===4)
+  assert.equal(new Set(roster.members.map(m=>m.slot)).size,4)
+  assert.equal((await other.read('frame')).poses.length,1)
+  host.send({type:'leave'})
+  await guest.read('roster',m=>m.host===guest.id)
+  for(const p of [guest,third,fourth,other])p.send({type:'leave'})
+  await delay(200)
+  assert.equal(rooms.count(),0)
+})
+
+test('Один трафик, управление временем, общая встреча, пеший режим',async t=>{
+  const {join}=await harness(t)
+  const a=await join(),b=await join(a.code)
+  b.send({type:'weather',weather:{...weather,rain:false}})
+  assert.equal((await b.read('error')).fatal,false)
+  a.send({type:'weather',weather:{...weather,rain:false}})
+  await b.read('weather',m=>!m.weather.rain)
+  b.send({type:'pin',pin:places.kotel.target})
+  const pin=(await a.read('pin')).pin
+  assert.ok(pin && distance(pin,places.kotel.target)<25 && pin.name)
+  for(const id of [209346,73035,192285,places.salut.target.id]){
+    const target=roads.point(id,.5)
+    b.send({type:'pin',pin:target})
+    const dest=(await a.read('pin')).pin
+    assert.ok(dest && Math.abs(dest.y-target.y)<.2 && distance(dest,target)<1)
+  }
+  for(const {target} of [places.fountain,places.basin,places.rink]){
+    b.send({type:'pin',pin:target})
+    const dest=(await a.read('pin')).pin
+    assert.ok(dest&&distance(dest,target)<.1&&dest.name==='Дворовый проезд')
+    assert.equal(roads.stop(dest,3,dest.y)?.court,target.court)
+  }
+  const pose={...start,x:start.x+1,f:bitFoot}
+  b.send({type:'move',pose})
+  const frame=await a.read('frame',m=>!!m.cars?.length&&m.poses.some(([id,p])=>id===b.id&&p.f===bitFoot))
+  const atB=await b.read('frame',m=>!!m.cars?.length)
+  assert.ok(frame.cars!.some(c=>atB.cars!.some(v=>c[0]===v[0])))
+  assert.deepEqual(frame.poses.find(([id])=>id===b.id)?.[1],pose)
+  b.send({type:'move',pose:{...pose,x:NaN},warp:true})
+  b.send({type:'move',pose:{...pose,x:5000}})
+  const later=await a.read('frame',m=>m.time>frame.time+50)
+  assert.equal(later.poses.find(([id])=>id===b.id)?.[1].x,pose.x)
+})
+
+test('Машина у вокзала исчезает у друзей и при входе в комнату, дальняя стоянка не меняется',async t=>{
+  const {join}=await harness(t)
+  const host=await join(),guest=await join(host.code)
+  const p=places.savel.target
+  const pose={...start,x:p.x,z:p.z,f:bitFoot}
+  const key=parkingKey(p.x-3,p.z+1)
+  const spot=parkingSpot(key)!
+  assert.ok(distance(spot,p)<3.3&&spot.x<0&&spot.z<0)
+  assert.equal(parkingSpot('p0001_-1'),undefined)
+  host.send({type:'parked',key})
+  host.send({type:'parked',key:'mine-1'})
+  host.send({type:'move',pose,warp:true})
+  host.send({type:'parked',key})
+  host.send({type:'parked',key})
+  host.send({type:'ping',t:918})
+  await host.read('pong',m=>m.t===918)
+  assert.equal((await guest.read('parked')).key,key)
+  assert.deepEqual((await join(host.code)).parked,[key])
+  assert.deepEqual((await join()).parked,[])
+  assert.equal(guest.received.filter(m=>m.type==='parked').length,0)
+})
+
+test('Разрыв и возврат по личному ключу, освобождение места',async t=>{
+  const {join,connect}=await harness(t,630)
+  const a=await join(),b=await join(a.code)
+  b.socket.terminate()
+  await a.read('roster',m=>m.members.some(p=>!p.online))
+  const outsider=await connect()
+  outsider.send(hello(a.code,'Водитель','broken'))
+  assert.equal((await outsider.read('error')).fatal,true)
+  const c=await join(a.code,'Другое имя',b.token)
+  assert.ok(c.resumed)
+  assert.equal(c.id,b.id)
+  assert.equal((await c.read('roster')).members.length,2)
+  // Первый список из одного игрока пришёл сразу после создания комнаты.
+  a.received.length=0
+  c.socket.terminate()
+  await a.read('roster',m=>m.members.length===1 && m.members[0].id===a.id)
+  const expired=await connect()
+  expired.send(hello(a.code,'Водитель',b.token))
+  assert.match((await expired.read('error')).text,/истекло/)
+})
+
+test('Заезд ждёт обоих, сервер контролирует старт, вход и отмену',async t=>{
+  const {join,connect}=await harness(t)
+  const a=await join(),b=await join(a.code)
+  b.send({type:'race'})
+  assert.equal((await b.read('error')).fatal,false)
+  a.send({type:'race'})
+  const start=(await a.read('race',m=>m.race?.phase==='loading')).race!
+  assert.equal(start.course,'centre')
+  assert.ok(start.gates.length>=8)
+  a.send({type:'ready'})
+  const late=await connect()
+  late.send(hello(a.code))
+  assert.match((await late.read('error')).text,/заезд/)
+  b.send({type:'ready'})
+  const msg=await b.read('race',m=>m.race?.phase==='countdown')
+  assert.equal(msg.race!.start-msg.time,3500)
+  assert.deepEqual(msg.race!.gate,{'1':0,'2':0})
+  assert.deepEqual((await b.read('frame',m=>m.time>msg.time&&!!m.cars)).cars,[])
+  a.send({type:'cancel'})
+  await b.read('race',m=>m.race===null)
+  await b.read('frame',m=>m.time>msg.time&&!!m.cars?.length)
+})
+
+test('Сервер отклоняет несовместимые пакеты и чужой источник',async t=>{
+  const {connect,rooms,url}=await harness(t)
+  const s=new WebSocket('ws://'+url+'/play',{origin:'https://example.invalid'})
+  await assert.rejects(once(s,'open'))
+  for(const body of ['[]','null','{',JSON.stringify({...hello(),version:0}),JSON.stringify({...hello(),pose:{}})]){
+    const bad=await connect()
+    bad.socket.send(body)
+    assert.equal((await bad.read('error')).fatal,true)
+  }
+  const big=await connect()
+  big.socket.send('x'.repeat(2500))
+  assert.equal((await once(big.socket,'close'))[0],1009)
+  assert.equal(rooms.count(),0)
+})
+
+test('Интерполяция поворота через север карты и резкий переезд',()=>{
+  const friend=new Friend({id:1,name:'Антон',slot:0,online:true},start)
+  friend.add({...start,h:Math.PI-.09},100)
+  friend.add({...start,x:start.x+2,h:-Math.PI+.09},200)
+  friend.sample(150)
+  assert.ok(Math.abs(friend.pose.h-Math.PI)<.001)
+  assert.equal(friend.x,start.x+1)
+  friend.add({...start,x:120,z:111,vx:10},300)
+  friend.sample(250)
+  assert.equal(friend.x,120)
+  friend.sample(1200)
+  assert.ok(friend.x<122)
+})
+
+test('Сетевой заезд от метро до Загородного начинается у Академической и использует уровень путепровода',async t=>{
+  const {join}=await harness(t)
+  const a=await join(),b=await join(a.code)
+  a.send({type:'race',course:'academy'})
+  const race=(await a.read('race',m=>m.race?.phase==='loading')).race!
+  assert.equal(race.course,'academy')
+  assert.ok(race.gates.length>=19)
+  assert.ok(distance(race.gates[0],places.academy.target)<152)
+  assert.ok(distance(race.gates.at(-1)!,places.zagorod.target)<.1)
+  assert.ok(race.gates.some(g=>g.y>4.5))
+  for(const driver of [a,b]){
+    const {x,z,y}=places.academy.target
+    driver.send({type:'move',warp:true,pose:{...start,x,z,y:y+.09}})
+    driver.send({type:'ready'})
+  }
+  const msg=await b.read('race',m=>m.race?.phase==='countdown')
+  assert.deepEqual(msg.race?.gates,race.gates)
+  assert.equal(msg.race?.course,'academy')
+  a.send({type:'cancel'})
+  await b.read('race',m=>m.race===null)
+})
+
+test('Публичный хост проверяет полный Origin и предел комнат и сокетов',async t=>{
+  const {connect,join,rooms,url}=await harness(t,350,{maxRooms:1,maxClients:2,origin:'https://game.example'})
+  await assert.rejects(connect('http://'+url))
+  const a=await join()
+  const b=await connect()
+  await assert.rejects(connect())
+  b.send(hello())
+  assert.match((await b.read('error')).text,/занят/)
+  assert.equal(rooms.count(),1)
+  a.send({type:'leave'})
+})
+
+test('В пустующем окне общий трафик засыпает и возобновляется по движению',async t=>{
+  const {join}=await harness(t)
+  const a=await join()
+  await a.read('frame',m=>!!m.cars?.length)
+  a.send({type:'move',pose:{...start,f:start.f|bitAway}})
+  await a.read('frame',m=>m.poses.some(([,p])=>p.f&bitAway))
+  a.received.length=0
+  await delay(310)
+  assert.ok(!a.received.some(m=>m.type==='frame'&&m.cars))
+  a.send({type:'move',pose:{...start,f:0}})
+  await a.read('frame',m=>!!m.cars?.length)
+})

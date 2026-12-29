@@ -1,0 +1,75 @@
+import * as THREE from 'three'
+import { shapes, type CarKind } from './cars/spec.ts'
+import { Builder } from './cars/mesh.ts'
+import { body } from './cars/body.ts'
+import { cabin, windows, mirrors } from './cars/cabin.ts'
+import { passengerTrim } from './cars/trim.ts'
+import { transit } from './cars/transit.ts'
+import { wheels } from './cars/wheels.ts'
+import { optics, lampDepth } from './cars/optics.ts'
+
+export type { CarKind } from './cars/spec.ts'
+
+interface Point { x: number; y: number; z: number }
+
+export { CAR_SIZE } from './cars/spec.ts'
+/** Центры правой фары и правого фонаря. Для левой пары поменять знак X. */
+export const CAR_LIGHTS = {} as Record<CarKind, { front: Point; rear: Point }>
+for (const kind of Object.keys(shapes) as CarKind[]) {
+  const { front, rear } = shapes[kind]
+  const { f, b } = new Builder(kind, false)
+  CAR_LIGHTS[kind] = {
+    front: {x: front[0], y: front[1], z: f-lampDepth},
+    rear: {x: rear[0], y: rear[1], z: b+lampDepth},
+  }
+}
+
+const traffic = new THREE.MeshLambertMaterial({vertexColors: true})
+const finishes = [
+  [0.26, 0.27], // лак
+  [0.81, 0.03], // пластик и резина
+  [0.14, 0.13], // стёкла
+  [0.32, 0.44], // металл
+  [0.19, 0.05], // оптика
+].map(([roughness,metalness]) => new THREE.MeshStandardMaterial({vertexColors:true, roughness, metalness}))
+
+function template(kind: CarKind, detailed: boolean) {
+  const m = new Builder(kind,detailed)
+  body(m)
+  const shell = cabin(m)
+  if (m.tall) transit(m,shell)
+  else passengerTrim(m,windows(m,shell))
+  mirrors(m)
+  optics(m)
+  wheels(m)
+  return { tint: m.bake(), colors: new Map<number, THREE.BufferGeometry>() }
+}
+
+const cache = new Map<string, ReturnType<typeof template>>()
+
+/**
+ * +Y вверх, перед вдоль −Z, асфальт на y=0. Цвет передаётся в sRGB, например
+ * 0x182338 для тёмно-синего седана. У каждой группы один Mesh без смещений.
+ * Геометрии и материалы общие, их не следует изменять или удалять для одной
+ * машины. Для InstancedMesh достаточно geometry и material первого потомка.
+ */
+export function makeCar(kind: CarKind, color: number, detailed = false): THREE.Group {
+  const key = detailed ? kind+'-detail' : kind
+  let entry = cache.get(key)
+  if (!entry) {
+    entry = template(kind,detailed)
+    cache.set(key,entry)
+  }
+  const rgb = color & 0xffffff
+  let geometry = entry.colors.get(rgb)
+  if (!geometry) {
+    geometry = entry.tint(rgb)
+    // Ограничиваем число удерживаемых окрасок при случайной палитре трафика.
+    if (entry.colors.size >= 32) entry.colors.delete(entry.colors.keys().next().value!)
+    entry.colors.set(rgb,geometry)
+  }
+  const car = new THREE.Group()
+  car.name = kind
+  car.add(new THREE.Mesh(geometry,detailed ? finishes : traffic))
+  return car
+}

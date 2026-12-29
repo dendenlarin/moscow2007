@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict'
+import {withBrowser,address} from './browser.mjs'
+
+await withBrowser(async open=>{
+  const url=address(process.argv[2])
+  for(const [name,width,height,touch] of [['pc',1280,790,false],['mobile',390,844,true],['landscape',844,390,true]]) {
+    const page=await open(url,{viewport:{width,height},hasTouch:touch,isMobile:touch})
+    const button=kind=>page.locator('[data-do='+kind+']:visible').first()
+    const press=async kind=>touch?button(kind).tap():button(kind).click()
+    const shot=async label=>page.screenshot({path:'.cache/relief-'+name+'-'+label+'.jpg',quality:90})
+    const map=async()=>{
+      if(touch)await press('map')
+      else await page.keyboard.press('m')
+      await page.locator('#big-map').waitFor()
+    }
+    await map()
+    await press('relief')
+    await page.locator('#height').filter({hasText:/≈ \d+ м/}).waitFor()
+    assert.equal(await button('relief').getAttribute('aria-pressed'),'true')
+    if(!touch)await page.mouse.move(800,490)
+    await shot('center')
+    await press('fit')
+    await page.waitForTimeout(200)
+    await shot('region')
+    const choose=async title=>{
+      const input=page.locator('#search')
+      await input.fill(title)
+      await input.press('Enter')
+      await page.locator('#destination h3').filter({hasText:title}).waitFor()
+      const info=await page.locator('#destination').innerText()
+      assert.match(info,/над уровнем моря/)
+      const metres=Number(/≈ (\d+) м/.exec(info)[1])
+      return metres
+    }
+    const hills=await choose('Воробьёвы горы')
+    assert(hills>165 && hills<202)
+    await page.waitForTimeout(200)
+    const profile=page.locator('#road-profile')
+    const slider=profile.locator('input')
+    await profile.waitFor()
+    assert.match(await profile.innerText(),/Перепад \d+ м/)
+    assert.equal(await button('route').evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }),true)
+    const box=await slider.boundingBox()
+    if(touch)await slider.tap({position:{x:box.width*.7,y:box.height*.52}})
+    else await page.mouse.move(box.x+box.width*.7,box.y+box.height*.5)
+    assert.match(await profile.locator('output').innerText(),/≈ \d+ м · (ровно|спуск|подъём)/)
+    await shot('hills')
+    await press('teleport')
+    await page.locator('#big-map').waitFor({state:'hidden'})
+    await page.waitForTimeout(480)
+    await shot('kosygina')
+    await map()
+    assert.equal(await button('relief').getAttribute('aria-pressed'),'true')
+    const river=await choose('Кремлёвская набережная')
+    assert(river>120&&river<136)
+    await press('relief')
+    assert.equal(await page.locator('#legend').isVisible(),false)
+    assert.equal(await profile.isVisible(),false)
+    await press('route')
+    assert(await page.locator('#hud').isVisible())
+    console.log(width+'×'+height,'карта, два места, маршрут, разница высот',hills-river,'м')
+    await page.close()
+  }
+})

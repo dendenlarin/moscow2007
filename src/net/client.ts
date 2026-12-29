@@ -1,0 +1,348 @@
+import {angleDiff,clamp,dist2,ease,mix,type Vec} from '../math.ts'
+import type {Player} from '../game/player.ts'
+import type {Settings} from '../game/save.ts'
+import type {Driver,Traffic} from '../game/traffic.ts'
+import {bitAway,bitBoost,bitBrake,bitFoot,bitSiren,cleanName,cleanCode,defaultPath,netKinds,peopleColors,version,
+  type Destination,type Member,type Message,type Pose,type Race,type TrafficFrame,type Update,type Weather} from './protocol.ts'
+
+const rounded=(x:number)=>Math.round(x*100)/100
+export function snapshot(hero:Player,idle:boolean):Pose {
+  const m=hero.motion
+  return {x:rounded(m.x),z:rounded(m.z),y:rounded(m.y),vx:idle?0:rounded(m.vx),vz:idle?0:rounded(m.vz),
+    h:Math.round(angleDiff(0,m.heading)*10000)*.0001,k:hero.car.kind,c:hero.car.color,
+    f:(hero.walking?bitFoot:0)|(m.brake?bitBrake:0)|(m.boosting?bitBoost:0)|(idle?bitAway:0)|
+      (hero.car.kind==='police'&&m.boosting?bitSiren:0)}
+}
+type Sample={p:Pose;t:number}
+
+export class Friend {
+  id:number
+  name:string
+  color:string
+  slot:number
+  private samples:Sample[]=[]
+  pose:Pose
+  get x(){return this.pose.x}
+  get z(){return this.pose.z}
+  constructor(member:Member,pose:Pose){
+    this.id=member.id;this.name=member.name;this.slot=member.slot
+    this.color=peopleColors[member.slot]
+    this.pose={...pose}
+  }
+  add(p:Pose,t:number){
+    const last=this.samples.at(-1)
+    if(last && (dist2(last.p,p)>22**2 || t-last.t>700 || (last.p.f^p.f)&bitFoot)){
+      this.samples.length=0
+      Object.assign(this.pose,p)
+    }
+    this.samples.push({p,t})
+    if(this.samples.length>14)this.samples.shift()
+  }
+  sample(t:number){
+    const a=this.samples
+    if(!a.length)return
+    while(a.length>1&&t>=a[1].t)a.shift()
+    const first=a[0]
+    const b=a[1]
+    const from=first.p,r=this.pose
+    Object.assign(r,from)
+    if(!b){
+      const seconds=clamp((t-first.t)*.001,0,.18)
+      r.x+=r.vx*seconds;r.z+=r.vz*seconds
+      return
+    }
+    const u=clamp((t-first.t)/(b.t-first.t||1),0,1)
+    r.x=mix(from.x,b.p.x,u);r.z=mix(from.z,b.p.z,u);r.y=mix(from.y,b.p.y,u)
+    r.h=from.h+angleDiff(from.h,b.p.h)*u
+    r.vx=mix(from.vx,b.p.vx,u);r.vz=mix(from.vz,b.p.vz,u)
+  }
+}
+
+type GuestCar={driver:Driver;goal:TrafficFrame}
+export class Online {
+  code=''
+  id=0
+  host=0
+  members:Member[]=[]
+  friends=new Map<number,Friend>()
+  nickname=''
+  entry=''
+  private inviteUrl=''
+  private resumed=false
+  error=''
+  status:'off'|'connecting'|'online'|'reconnecting'='off'
+  pin:Destination|null=null
+  race:Race|null=null
+  ping=0
+  tick=0
+  onChange=()=>{}
+  onNotice=(_text:string)=>{}
+  onRace=(_race:Race|null)=>{}
+  onPin=(_pin:Destination|null)=>{}
+  onJoin=(_resumed:boolean)=>{}
+  onLeave=()=>{}
+  private socket?:WebSocket
+  private timeout=0
+  private retry=0
+  private disconnectAt=0
+  private attempts=0
+  private lastSend=0
+  private lastPing=0
+  private lastCars=0
+  private lastReceive=0
+  private offset=0
+  private token=''
+  private targets=new Map<number,GuestCar>()
+  private prevPos?:Vec
+  private hero:Player
+  private traffic:Traffic
+  private settings:Settings
+  private prior?:Weather
+  private priorTaken=new Set<string>()
+  private sessionReady=false
+  constructor(hero:Player,traffic:Traffic,s:Settings){
+    this.hero=hero;this.traffic=traffic;this.settings=s
+    try{this.nickname=cleanName(localStorage.getItem('msk09.name')??'')}catch{}
+    this.entry=cleanCode(new URLSearchParams(location.hash.slice(1)).get('room')??'')
+  }
+  get active(){return !!this.code}
+  get connected(){return this.status==='online'}
+  get owner(){return this.host===this.id && this.id!==0}
+  get busy(){return this.status==='connecting'||this.status==='reconnecting'}
+  get roomLink(){return (this.inviteUrl||location.origin+location.pathname)+'#room='+this.code}
+  get time(){return performance.now()+this.offset}
+  get racing(){return !!this.race && this.race.phase!=='result' && this.race.participants.includes(this.id)}
+  get frozen(){return this.racing&&this.race!.phase!=='racing' || this.status==='reconnecting'}
+  get gate(){return this.race?.gates[this.race.gate[this.id]]}
+  get departure(){return this.race?Math.max(0,Math.ceil((this.race.start-this.time)*.001)):0}
+  get localWeather(){return this.active?this.prior:undefined}
+  get weather():Weather{
+    const {minutes,rain,automatic}=this.settings
+    return {minutes,rain,automatic}
+  }
+  send(msg:Message){
+    const s=this.socket
+    if(s?.readyState===WebSocket.OPEN&&s.bufferedAmount<16384)s.send(JSON.stringify(msg))
+  }
+  connect(name:string,code:string) {
+    if(this.status!=='off')return
+    this.error=''
+    this.entry=cleanCode(code)
+    this.nickname=cleanName(name)
+    if(code && this.entry.length!==6){
+      this.error='В коде комнаты 6 символов';this.onChange();return
+    }
+    if(location.protocol==='file:'||window.__cityFiles){
+      this.error='Сетевая игра открывается по адресу сервера. Для одиночной поездки достаточно файла.'
+      this.onChange();return
+    }
+    try{localStorage.setItem('msk09.name',this.nickname)}catch{}
+    this.prior=this.weather
+    this.priorTaken=new Set(this.hero.taken)
+    this.status='connecting'
+    this.open()
+  }
+  private open(){
+    this.onChange()
+    const url=new URL(defaultPath,location.href)
+    url.protocol=location.protocol==='https:'?'wss:':'ws:'
+    let s:WebSocket
+    try{s=this.socket=new WebSocket(url)}
+    catch{this.fail('Браузер заблокировал подключение');return}
+    const ev=()=>this.socket===s
+    this.timeout=window.setTimeout(()=>{if(ev())s.close()},8500)
+    s.onopen=()=>{
+      if(ev())this.send({type:'hello',version,name:this.nickname,code:this.code||this.entry,
+        token:this.token||undefined,pose:snapshot(this.hero,false),weather:this.weather})
+    }
+    s.onmessage=e=>{
+      if(!ev()||typeof e.data!=='string')return
+      this.lastReceive=performance.now()
+      let u:Update
+      try{u=JSON.parse(e.data)}catch{return}
+      this.receive(u,this.lastReceive)
+    }
+    s.onclose=e=>{
+      if(!ev())return
+      clearTimeout(this.timeout)
+      if(!this.code||e.code===4002){
+        this.fail(e.code===4002?'Вход выполнен в другом окне':'Сервер не отвечает. Проверь адрес игры')
+        return
+      }
+      if(this.status!=='reconnecting'){
+        this.clearTraffic()
+        this.status='reconnecting';this.attempts=0
+        this.disconnectAt=Date.now()
+        this.onNotice('Связь прервалась. Возвращаемся в комнату')
+      }
+      if(Date.now()-this.disconnectAt>42000){
+        this.fail('Комната отключена. Можно войти снова');return
+      }
+      this.onChange()
+      this.retry=window.setTimeout(()=>this.open(),Math.min(4000,400*2**this.attempts++))
+    }
+  }
+  private fail(text:string) {
+    this.leave()
+    this.error=text
+    this.onNotice(text);this.onChange()
+  }
+  leave() {
+    clearTimeout(this.timeout);clearTimeout(this.retry)
+    const active=this.active
+    if(this.connected)this.send({type:'leave'})
+    this.socket?.close()
+    this.socket=undefined
+    this.code=this.token=this.error=''
+    this.host=this.id=this.attempts=0
+    this.prevPos=undefined
+    this.members=[]
+    this.friends.clear();this.targets.clear()
+    this.status='off'
+    this.pin=this.race=null
+    if(active) {
+      this.hero.taken=this.priorTaken
+      Object.assign(this.settings,this.prior)
+      this.traffic.reset(this.hero.motion)
+      this.onLeave()
+    }
+    this.onChange()
+  }
+
+  private receive(u:Update,now:number) {
+    if(u.type==='error') {
+      if(u.fatal)this.fail(u.text)
+      else {this.error=u.text;this.onNotice(u.text);this.onChange()}
+      return
+    }
+    if(u.type==='welcome'){
+      clearTimeout(this.timeout)
+      this.code=u.code;this.token=u.token;this.id=u.id
+      this.resumed=u.resumed
+      this.inviteUrl=u.invite??''
+      this.offset=u.time-now
+      this.pin=u.pin
+      this.race=u.race
+      this.hero.taken=new Set(u.parked)
+      this.status='online'
+      this.error=''
+      this.lastPing=0
+      this.sessionReady=false
+      this.clearTraffic()
+      Object.assign(this.settings,u.weather)
+      return
+    }
+    if(!this.active)return
+    if(u.type==='roster'){
+      if(this.sessionReady)for(const m of u.members){
+        const prev=this.members.find(c=>c.id===m.id)
+        if(m.id!==this.id&&m.online && !prev?.online)this.onNotice(m.name+' в комнате')
+        if(!m.online&&prev?.online)this.onNotice(m.name+' переподключается')
+      }
+      for(const m of this.members)if(!u.members.some(c=>c.id===m.id))this.onNotice(m.name+' вышел из комнаты')
+      this.host=u.host;this.members=u.members
+      for(const id of this.friends.keys())if(!this.members.some(m=>m.id===id&&m.online))this.friends.delete(id)
+      this.onChange()
+      return
+    }
+    if(u.type==='frame'){
+      this.tick=u.tick
+      for(const [id,p] of u.poses) {
+        if(id===this.id)continue
+        const m=this.members.find(m=>m.id===id)
+        if(!m)continue
+        let friend=this.friends.get(id)
+        if(!friend){
+          friend=new Friend(m,p);this.friends.set(id,friend)
+        }
+        friend.add(p,u.time)
+      }
+      if(u.cars){
+        this.cars(u.cars,u.time)
+        this.traffic.trams.receive(u.trams??[])
+      }
+      if(!this.sessionReady){
+        this.sessionReady=true
+        const resumed=this.resumed
+        this.attempts=0
+        this.onJoin(resumed)
+        if(this.race)this.onRace(this.race)
+      }
+    }else if(u.type==='pong'){
+      this.ping=Math.round(now-u.t)
+      this.offset=mix(this.offset,u.time+this.ping*.5-now,.55)
+    }else if(u.type==='weather')Object.assign(this.settings,u.weather)
+    else if(u.type==='pin'){
+      this.pin=u.pin
+      this.onPin(u.pin)
+      this.onChange()
+    }else if(u.type==='race'){
+      this.race=u.race
+      if(this.racing)this.clearTraffic()
+      this.onRace(u.race)
+      this.onChange()
+    }else if(u.type==='parked'){
+      this.hero.taken.add(u.key)
+      this.hero.invalidateCars()
+    }
+  }
+  private clearTraffic(){
+    this.targets.clear()
+    this.traffic.cars.length=0
+    this.traffic.trams.reset()
+    this.lastCars=0
+  }
+  private cars(cars:TrafficFrame[],time:number) {
+    this.lastCars=time
+    const entries=this.targets,keep=new Set<number>()
+    for(const frame of cars){
+      const [id,x,z,y,h,s,k,color,brake]=frame
+      keep.add(id)
+      const prev=entries.get(id)
+      if(prev){prev.goal=frame;continue}
+      const driver:Driver={id,x:x*.05,z:z*.05,y:y*.01,heading:h*.001,speed:s*.05,kind:netKinds[k],color,brake:!!brake,
+        active:true,edge:0,from:0,done:0,lane:0,cruise:1,steer:0,stop:0,phase:0,patrol:false}
+      entries.set(id,{driver,goal:frame})
+    }
+    this.traffic.cars.length=0
+    for(const [id,body] of entries) {
+      if(!keep.has(id))entries.delete(id)
+      else this.traffic.cars.push(body.driver)
+    }
+  }
+  transmit(warp=false,idle=false) {
+    if(!this.connected)return
+    const pose=snapshot(this.hero,idle)
+    const jump=!this.prevPos || dist2(this.prevPos,pose)>12**2
+    if(warp||this.prevPos&&jump)this.clearTraffic()
+    this.send({type:'move',pose,warp:warp||jump||undefined})
+    this.prevPos=pose
+  }
+  update(now:number,dt:number,idle:boolean){
+    if(!this.connected)return
+    const t=this.time-clamp(94+this.ping*.23,95,210)
+    for(const f of this.friends.values())f.sample(t)
+    if(now-this.lastSend>=(idle?260:46)){
+      this.transmit(false,idle)
+      this.lastSend=now
+    }
+    if(!this.lastPing||now-this.lastPing>3200){
+      this.send({type:'ping',t:now});this.lastPing=now
+    }
+    if(now-this.lastReceive>8000 && !document.hidden)this.socket?.close()
+    const age=this.time-this.lastCars
+    if(this.lastCars&&age>1000)this.clearTraffic()
+    const seconds=clamp(age*.001,0,.15)
+    this.traffic.trams.interpolate(dt,seconds)
+    const alpha=ease(27,dt)
+    for(const {driver:v,goal:f} of this.targets.values()){
+      const a=f[4]*.001,speed=f[5]*.05
+      const x=Math.sin(a)*speed,z=-Math.cos(a)*speed
+      v.x=mix(v.x+x*dt,f[1]*.05+x*seconds,alpha)
+      v.z=mix(v.z+z*dt,f[2]*.05+z*seconds,alpha)
+      v.y=mix(v.y,f[3]*.01,alpha)
+      v.heading+=angleDiff(v.heading,a)*alpha
+      v.speed=speed;v.brake=!!f[8]
+    }
+  }
+}

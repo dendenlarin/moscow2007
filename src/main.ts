@@ -1,0 +1,410 @@
+import './ui/style.css'
+import './ui/menu.css'
+import { readData,unpack } from './assets.ts'
+import { Relief,setRelief,type Shore } from './world/relief.ts'
+import type {AccessData} from './world/access.ts'
+import { Roads,type RoadPoint } from './world/roads.ts'
+import { CityData,type Catalog } from './world/tiles.ts'
+import { clamp,ease,mix,project } from './math.ts'
+import { Materials } from './render/materials.ts'
+import type {TowerData} from './render/towers.ts'
+import { Fleet } from './render/fleet.ts'
+import { Stage } from './render/stage.ts'
+import { Actors } from './render/actors.ts'
+import { Guide,Rain } from './render/guide.ts'
+import { Player } from './game/player.ts'
+import { Traffic } from './game/traffic.ts'
+import { Input } from './game/inputs.ts'
+import { Sound } from './game/sound.ts'
+import { jobs,Journey } from './game/journey.ts'
+import { Save } from './game/save.ts'
+import { Hud,cameras,stations } from './ui/hud.ts'
+import { Atlas } from './ui/cartography.ts'
+import { Menu,densities,times,type Page } from './ui/menu.ts'
+import { $,label,show } from './ui/icon.ts'
+import { FriendLabels } from './ui/online.ts'
+import { Online } from './net/client.ts'
+import { session } from './net/session.ts'
+
+function progress(text:string,n:number) {
+  label('message',text)
+  $('percent').style.width=n+'%'
+  show('reload',false)
+  show('progress',true)
+  show('loading',true)
+}
+function failure(e:unknown){
+  show('loading',true)
+  show('progress',false)
+  show('reload',true)
+  $('reload').onclick=()=>location.reload()
+  const msg=e instanceof Error?e.message:String(e)
+  label('message',/WebGL|context/i.test(msg)?
+    'Нужна поддержка WebGL 2. Включи аппаратное ускорение в браузере и открой игру снова.':
+    'Не загрузился город. '+msg)
+  console.error(e)
+}
+async function start(){
+  const [roads,world,mat,terrain,banks,towers]=await Promise.all([
+    Promise.all([unpack('map/roads.bin'),readData<AccessData>('map/access.bin')])
+      .then(([bytes,access])=>{progress('Прокладываем улицы…',33);return new Roads(bytes,access)}),
+    readData<Catalog>('map/catalog.json').then(c=>new CityData(c)),
+    Materials.load(),
+    unpack('map/relief.bin'),
+    readData<Shore[]>('map/banks.bin'),
+    readData<TowerData>('map/towers.bin')
+  ])
+  const model=new Relief(terrain,banks)
+  roads.applyRelief(model)
+  setRelief(model)
+  progress('Готовим машины…',56)
+  const save=new Save(),s=save.settings
+  const canvas=$<HTMLCanvasElement>('game')
+  const stage=new Stage(canvas,world,roads,mat,towers)
+  stage.mode=s.camera
+  stage.zoom=s.zoom
+  stage.daytime(s.minutes)
+  stage.rain=Number(s.rain)
+  if(s.quality!=='auto')stage.setQuality(s.quality)
+  const center=roads.place(project(55.7621,37.6053),'Тверская улица')
+  const hero=new Player(roads,world,save.spawn(roads,center))
+  const p=hero.motion
+  const j=new Journey(hero)
+  save.restore(hero,j)
+  const startAt=new URLSearchParams(location.search).get('place')
+  const arrival=startAt&&Object.hasOwn(j.places,startAt)&&!new URLSearchParams(location.hash.slice(1)).has('room')
+    ?j.places[startAt as keyof typeof j.places]:undefined
+  if(arrival)hero.teleport(arrival.target)
+  const traffic=new Traffic(roads)
+  traffic.density=s.traffic
+  const fleet=new Fleet(stage)
+  const actors=new Actors(stage),guide=new Guide(stage,roads),rain=new Rain(stage)
+  const net=new Online(hero,traffic,s)
+  const tags=new FriendLabels()
+  const atlas=new Atlas(roads,world,j,net)
+  const hud=new Hud(atlas)
+  const menu=new Menu(stage,hero,atlas,j,save)
+  const sound=new Sound(s)
+  const input=new Input()
+  let prev=performance.now(),acc=0,saveIn=10
+  let paused=false,loading=true,lost=false,hiddenHud=false,buffering=false
+  const persist=()=>{
+    save.write(hero,j,net.localWeather)
+    saveIn=10
+  }
+  hero.events.message=text=>hud.message(text)
+  hero.events.hit=n=>{
+    stage.shake=Math.min(n*.025,.62)
+    hud.hit(n)
+    sound.impact(n)
+    j.hit(n)
+  }
+  hero.events.reward=persist
+  world.onError=()=>hud.message('Повторяем загрузку квартала')
+  void atlas.load().then(()=>menu.map?.resize()).catch(()=>hud.message('Обзорная карта загружена без парков и рек'))
+  const draw=(dt=0,snap=false)=>{
+    const rear=input.keys.has('KeyV')
+    stage.carKind=hero.car.kind
+    stage.frame(p,dt,hero.walking,snap,rear)
+    actors.update(hero,traffic,dt,net)
+    fleet.update(p,net.active?net.time*.001:stage.clock)
+    guide.update(p,stage,j)
+    rain.update(p,stage)
+    stage.draw()
+    if(!hiddenHud){
+      hud.draw(hero,j,traffic,stage,s,dt,stage.yaw+(rear?Math.PI:0),snap)
+      hud.sound(s,sound.active)
+      tags.draw(net,hero,stage)
+    }
+  }
+  const screen=(page:Page|null)=>{
+    input.clear()
+    menu.open(page)
+    if(hiddenHud)show('hud',false)
+    sound.pause(!!page)
+    prev=performance.now()
+    acc=0
+    if(!loading && !lost && !page)draw()
+    if(!loading)persist()
+  }
+  const move=async(dest:RoadPoint,job=-1,h?:number)=>{
+    if(loading)return
+    loading=true
+    input.clear()
+    sound.pause(true)
+    progress('Загружаем квартал…',33)
+    const previous=hero.road
+    try{
+      await stage.city.prepare(dest)
+      j.cancel()
+      hero.teleport(dest)
+      if(h!==undefined)p.heading=h
+      if(job===4&&!net.active)s.minutes=22*60+17
+      if(job!==-1)j.start(job)
+      hero.wanted=0
+      stage.daytime(s.minutes)
+      if(!net.active)traffic.reset(p)
+      else net.transmit(true)
+      progress('Выезжаем…',94)
+      screen(null)
+      draw(0,true)
+      persist()
+    }catch(error){
+      console.warn('Переезд не удался',error)
+      await stage.city.prepare(previous)
+      screen(null)
+      hud.message('Не удалось загрузить место. Попробуй ещё раз')
+    }finally{
+      loading=false
+      prev=performance.now()
+      show('loading',false)
+    }
+  }
+  const room=session(net,hero,traffic,j,hud,menu,move,()=>screen(null),()=>draw(0,true),failure)
+  const reset=()=>{
+    hero.reset()
+    input.clear()
+    stage.shake=0
+    draw(0,true)
+    hud.message('Машина на дороге')
+  }
+  const zoom=(delta:number)=>{
+    if(menu.map)menu.map.zoom(delta<0?1.38:.72)
+    else if(!menu.visible)stage.zoom=s.zoom=clamp(stage.zoom+delta,.62,1.8)
+  }
+  const action=(type:string,i=-1)=>{
+    if(lost||loading)return
+    if(net.racing&&['jobs','garage','begin','buy','cancel','teleport','route','pin','nearby','reset','interact'].includes(type)){
+      if(menu.visible)screen('online')
+      else hud.message('Сейчас идёт спринт · L')
+      return
+    }
+    const changeWeather=['time','rain','clock'].includes(type)
+    if(net.active&&(type==='traffic'||changeWeather&&!net.owner)){
+      if(menu.visible)screen('online')
+      else hud.message('Погоду и время выбирает создатель комнаты')
+      return
+    }
+    switch(type){
+      case 'pause':case 'map':case 'jobs':case 'garage':case 'help':case 'online':
+        screen(type===menu.page?null:type);return
+      case 'resume':screen(null);return
+      case 'teleport':{
+        const place=menu.map?.selected
+        if(place)void move(place.target).then(()=>{
+          const sight=place.house??place.view
+          if(sight && stage.mode==='chase'){
+            stage.chase.inspect(p,sight,place.view?.height,place.house?stage.city.viewTrees(sight):undefined)
+            hud.message(place.title,place.view?.height&&place.view.height>22?.92:2.4)
+          }
+        }).catch(failure)
+        return
+      }
+      case 'route':{
+        const place=menu.map?.selected
+        if(place){
+          j.mark(place.target,place.title)
+          screen(null)
+          if(!j.route)hud.message('Связного пути нет. Отметка осталась на карте')
+        }
+        return
+      }
+      case 'begin':{
+        const q=menu.selectedJob
+        void move(j.places[jobs[q].stops[0]].target,q).catch(failure)
+        return
+      }
+      case 'buy':if(menu.pick()){screen(null);draw(0,true);hud.message('Можно ехать')}return
+      case 'cancel':j.cancel();screen(null);hud.message('Свободная поездка');return
+      case 'reset':if(menu.visible)screen(null);reset();return
+      case 'interact':room.interact(stage.city);return
+      case 'station':
+        s.station=(s.station+1)%stations.length
+        sound.configure()
+        break
+      case 'mute':s.muted=!s.muted;if(!s.volume)s.volume=.6,s.muted=false;sound.configure();break
+      case 'full':
+        void (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())
+          .catch(()=>{}).finally(()=>{if(menu.page==='pause')menu.settings()})
+        return
+      case 'quality':
+        s.quality=s.quality==='auto'?'high':s.quality==='high'?'low':'auto'
+        stage.setQuality(s.quality)
+        draw()
+        break
+      case 'traffic':
+        s.traffic=densities[(densities.indexOf(s.traffic)+1)%densities.length]
+        traffic.density=s.traffic
+        traffic.reset(p);draw()
+        break
+      case 'hints':s.hints=!s.hints;hud.resetHints();break
+      case 'fps':s.fps=!s.fps;break
+      case 'time':
+        s.minutes=menu.page==='pause'?(times.find(n=>n>s.minutes+1)??times[0]):s.minutes>=1170||s.minutes<360?870:1365
+        stage.daytime(s.minutes)
+        stage.shadowDirty=true
+        draw()
+        break
+      case 'clock':s.automatic=!s.automatic;break
+      case 'rain':
+        s.rain=!s.rain
+        if(menu.page==='pause'){stage.rain=Number(s.rain);draw()}
+        break
+      case 'camera':
+        s.camera=stage.mode=stage.mode==='chase'?'follow':stage.mode==='follow'?'wide':stage.mode==='wide'?'north':'chase'
+        if(!menu.visible)hud.message(cameras[s.camera],1.7)
+        draw(0,true)
+        break
+      default:room.action(type,i);return
+    }
+    if(changeWeather&&net.owner)net.send({type:'weather',weather:net.weather})
+    if(menu.page==='pause')menu.settings()
+    persist()
+  }
+  document.addEventListener('click',e=>{
+    if(!(e.target instanceof Element))return
+    const btn=e.target.closest<HTMLButtonElement>('[data-do]')
+    if(!btn||btn.disabled)return
+    btn.blur()
+    action(btn.dataset.do!,Number(btn.dataset.i))
+  })
+  document.addEventListener('input',e=>{
+    if(e.target instanceof HTMLInputElement && e.target.id==='volume'){
+      const value=Number(e.target.value)
+      s.volume=value*.01
+      s.muted=!value
+      sound.configure()
+      label('volume-label',value+'%')
+    }
+  })
+  input.onAction=key=>{
+    if(loading || lost)return
+    switch(key){
+      case 'KeyP':case 'Escape':screen(menu.visible?null:'pause');return
+      case 'KeyM':action('map');return
+      case 'KeyG':action('garage');return
+      case 'KeyJ':action('jobs');return
+      case 'KeyI':action('help');return
+      case 'KeyL':action('online');return
+      case 'Minus':zoom(.15);return
+      case 'Equal':zoom(-.15);return
+      case 'Enter':
+        if(menu.map?.selected)action('route')
+        else if(menu.page==='jobs')action('begin')
+        else if(menu.page==='garage')action('buy')
+        else if(menu.visible)screen(null)
+        return
+    }
+    if(menu.visible){
+      if(menu.page==='garage' && (key==='ArrowLeft'||key==='ArrowRight'))menu.action(key==='ArrowLeft'?'previous':'next',0)
+      return
+    }
+    switch(key){
+      case 'KeyR':action('reset');break
+      case 'KeyF':case 'KeyE':action('interact');break
+      case 'KeyC':action('camera');break
+      case 'KeyT':action('time');break
+      case 'KeyB':action('rain');break
+      case 'KeyQ':action('mute');break
+      case 'KeyN':action('station');break
+      case 'KeyU':hiddenHud=!hiddenHud;show('hud',!hiddenHud);break
+    }
+  }
+  input.onGesture=()=>sound.gesture()
+  input.onBlur=()=>{if(!loading&&!menu.visible&&!lost)screen('pause')}
+  window.addEventListener('pagehide',persist)
+  window.addEventListener('resize',()=>{if(!lost&&!loading&&menu.visible&&menu.page!=='garage')draw()})
+  canvas.addEventListener('wheel',e=>zoom(e.deltaY*.001),{passive:true})
+  canvas.addEventListener('webglcontextlost',e=>{
+    e.preventDefault()
+    lost=true
+    input.clear()
+    sound.pause(true)
+    progress('Восстанавливаем графику…',30)
+    show('reload',true)
+    $('reload').onclick=()=>location.reload()
+  })
+  canvas.addEventListener('webglcontextrestored',()=>{
+    lost=false
+    stage.shadowDirty=true
+    show('loading',false)
+    draw(0,true)
+    screen('pause')
+  })
+
+  progress('Загружаем квартал…',72)
+  await stage.city.prepare(p)
+  traffic.reset(p)
+  progress('Выезжаем на улицу…',95)
+  draw(0,true)
+  if(arrival?.view&&(arrival.target.court!==undefined||arrival.key==='tram')&&stage.mode==='chase'){
+    const hidden=arrival.key==='tram'&&!traffic.density
+    if(!hidden)stage.chase.inspect(p,arrival.view,arrival.view.height)
+    hud.message(hidden?'Трамвай № 26 · Включите трафик в настройках':arrival.title,2.4)
+  }
+  loading=false
+  prev=performance.now()
+  show('loading',false)
+  if(net.entry)screen('online')
+  const step=1/120
+  function loop(now:number){
+    const elapsed=(now-prev)*.001
+    prev=now
+    const dt=clamp(elapsed,0,.084)
+    net.update(now,dt,menu.visible||loading||lost||paused||buffering)
+    if(!paused&&!loading&&!lost) {
+      if(menu.visible)menu.draw(now)
+      else {
+        stage.measure(elapsed)
+        if(s.automatic)s.minutes=(s.minutes+dt*.11)%1440
+        stage.daytime(s.minutes)
+        stage.rain=mix(stage.rain,Number(s.rain),ease(1.7,dt))
+        if(!s.rain && stage.rain<.002)stage.rain=0
+        if(!world.readyAround(p)){
+          if(!buffering){
+            buffering=true
+            input.clear()
+            sound.pause(true)
+            hud.message('Ждём загрузку следующего квартала…',Infinity)
+          }
+          acc=0
+          draw(dt)
+          requestAnimationFrame(loop)
+          return
+        }
+        if(buffering){
+          buffering=false
+          hud.message('Можно ехать',1.4)
+          sound.pause(false)
+        }
+        acc+=dt
+        const controls=input.read()
+        if(!net.active)traffic.update(p,dt,stage.clock,hero.wanted)
+        if(net.frozen){p.stop();acc=0}
+        while(acc>=step){
+          hero.update(step,controls,stage.yaw,stage.rain,stage.city,traffic.cars,traffic.trams.cars)
+          acc-=step
+        }
+        if(net.active){
+          room.step()
+          hero.wanted=0
+        }
+        j.update(dt,net.racing)
+        sound.update(hero,traffic,input.keys.has('KeyH'),stage.rain,stage.yaw+(input.keys.has('KeyV')?Math.PI:0))
+        draw(dt)
+        saveIn-=dt
+        if(saveIn<=0)persist()
+      }
+    }
+    requestAnimationFrame(loop)
+  }
+  if(import.meta.env.DEV) {
+    const go=async(lat:number,lon:number,street:string,h?:number)=>{
+      await move(roads.place(project(lat,lon),street),-1,h)
+      return p
+    }
+    Object.assign(window,{preview:{stage,roads,net,p,hero,j,save,atlas,hud,menu,sound,traffic,world,go,draw,move,action,pause:(v:boolean)=>paused=v}})
+  }
+  requestAnimationFrame(loop)
+}
+start().catch(failure)

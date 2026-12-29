@@ -1,0 +1,67 @@
+name: Участки карты
+on:
+  issue_comment:
+    types: [created]
+  pull_request_target:
+    types: [opened, edited, reopened, ready_for_review, closed]
+
+# Только метаданные GitHub. Не добавлять сюда checkout, npm и команды из PR.
+permissions:
+  issues: write
+  pull-requests: read
+concurrency: place-${{ github.event.issue.number || github.event.pull_request.number }}
+
+jobs:
+  map:
+    if: >-
+      github.repository == 'dendenlarin/moscow2007' &&
+      (github.event_name == 'pull_request_target' ||
+      (!github.event.issue.pull_request && contains(github.event.issue.labels.*.name, 'карта') &&
+      (startsWith(github.event.comment.body, 'Беру') || startsWith(github.event.comment.body, 'Освобождаю'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const {owner, repo} = context.repo
+            const {pull_request: pr, issue, comment} = context.payload
+            const api = github.rest.issues
+            const busy = 'в работе'
+            if (issue) {
+              const action = comment.body.split(/\r?\n/)[0].trim().toLowerCase()
+              const me = comment.user.login
+              const id = {owner, repo, issue_number: issue.number}
+              const {data: place} = await api.get(id)
+              if (place.state !== 'open' || !place.labels.some(l => l.name === 'карта')) return
+              if (action === 'беру' && !place.assignees.length && !place.labels.some(l => l.name === busy)) {
+                const {data: next} = await api.addAssignees({...id, assignees: [me]})
+                if (next.assignees.some(a => a.login === me)) await api.addLabels({...id, labels: [busy]})
+              }
+              if (action === 'освобождаю' && place.assignees.some(a => a.login === me)) {
+                const {data: next} = await api.removeAssignees({...id, assignees: [me]})
+                if (!next.assignees.length && next.labels.some(l => l.name === busy)) await api.removeLabel({...id, name: busy})
+              }
+              return
+            }
+            const id = {owner, repo, issue_number: pr.number}
+            const marker = '<!-- moscow-map -->'
+            const numbers = new Set([...(pr.body || '').matchAll(/^\s*(?:Closes|Fixes|Resolves|Refs)\s+#(\d+)\b/gim)].map(m => Number(m[1])))
+            const {data: issues} = await api.listForRepo({owner, repo, state:'all', labels:'карта', sort:'updated', per_page:100})
+            const tasks = issues.filter(i => !i.pull_request)
+            const relevant = tasks.filter(i => numbers.has(i.number))
+            const other = tasks.filter(i => !numbers.has(i.number))
+            const shown = [...relevant, ...other.filter(i => i.state==='open'), ...other.filter(i => i.state==='closed')].slice(0,60)
+            const lines = shown.map(i => {
+              const here = numbers.has(i.number)
+              const status = here ? (pr.merged ? 'вошло в main' : pr.state==='closed' ? 'PR закрыт' : '**в этом PR**') :
+                i.state==='closed' ? 'закрыто' : i.assignees.length ? 'занято' : 'свободно'
+              const who = i.assignees.map(a=>a.login).join(', ')
+              return '- ' + status + ' · #' + i.number + (who ? ' · ' + who : '')
+            })
+            const url = 'https://github.com/'+owner+'/'+repo+'/issues?q=is%3Aissue+label%3Aкарта'
+            const body = [marker,'### Карта работ', 'Состояние на момент обновления PR. [Все участки сейчас]('+url+')', '', ...lines].join('\n')
+            const {data: comments} = await api.listComments({...id,per_page:100})
+            const old = comments.find(c=>c.user.login==='github-actions[bot]' && c.body.startsWith(marker))
+            if (!old) await api.createComment({...id, body})
+            else if (old.body!==body) await api.updateComment({owner,repo,comment_id:old.id,body})

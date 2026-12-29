@@ -1,0 +1,29 @@
+name: Место в Москве
+description: Предложить участок, вспомнить деталь или показать ошибку
+title: "[Карта] "
+labels: ["карта"]
+body:
+  - type: input
+    id: address
+    attributes:
+      label: Как найти место
+      placeholder: "Улица, дом, корпус. Можно добавить координаты или ссылку на игру"
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Что хочется изменить и где остановиться
+      description: Укажи одну границу работы. Опиши, что должно быть видно из машины или во дворе.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Откуда мы это знаем
+      description: Подойдёт личное воспоминание с примерным годом, ссылка на источник или собственный снимок. Для чужих материалов давай ссылки.
+  - type: textarea
+    id: check
+    attributes:
+      label: Как проверить
+      placeholder: "С какой улицы заехать, куда повернуть, на что посмотреть. Приложи кадр из игры при возможности."
