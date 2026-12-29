@@ -104,14 +104,16 @@ export class CityData {
   onError: ((e: unknown)=>void) | null = null
   onRegion: (()=>void) | null = null
 
-  constructor(private catalog: Catalog, readonly reader: <T>(path:string)=>Promise<T> = readData) {
+  constructor(private catalog: Catalog, readonly reader: <T>(path:string)=>Promise<T> = readData,
+    private readonly mapOnly=false) {
     if (catalog.chunk !== CHUNK || catalog.version !== 1) throw Error('Несовместимый каталог карты')
     this.profiles=new Set(catalog.housing?.files)
     this.grounds=new Set(catalog.layers.grounds?.files)
     // У индексов в поправках фиксированный порядок слоёв.
     this.layers = ['archive','infill'].map(k=>[k,new Set(catalog.layers[k]?.files)])
   }
-  forMap() { return new CityData(this.catalog,this.reader) }
+  /** Для плана и выбора адреса нужны только дома и пути в соседних ячейках. */
+  forMap() { return new CityData(this.catalog,this.reader,true) }
   get plans(){return this.catalog.models}
   get count() { return this.regions.size }
   get pending() { return this.queue.size }
@@ -193,17 +195,19 @@ export class CityData {
     ])
     if(housing)raw.push(housing[0])
     if(grounds)raw.push(grounds)
-    const layers=raw.map(rows=>rows.map(row=>decodeFeature(row,i*CHUNK,j*CHUNK)))
+    // Поправки домов ссылаются на исходные номера строк. Не сдвигаем их фильтрацией.
+    const layers=raw.map(rows=>rows.map(row=>
+      this.mapOnly&&row[0]!==HOUSE&&row[0]!==PATH ? undefined : decodeFeature(row,i*CHUNK,j*CHUNK)))
     if(housing)patchHouses(housing,layers,i*CHUNK,j*CHUNK)
     // Старый сплошной прямоугольник арки перекрывал центральный пролёт.
     // Два каменных устоя и выступы колонн зарегистрированы ниже.
     if(file==='-4_0')for(const layer of layers)for(const obj of layer){
-      if(obj.kind===HOUSE&&obj.seed===6560&&Math.hypot(obj.x+6280,obj.z-1467)<6)obj.kind=-1
+      if(obj?.kind===HOUSE&&obj.seed===6560&&Math.hypot(obj.x+6280,obj.z-1467)<6)obj.kind=-1
     }
     const region: Region = {key,touched:this.serial,items:[],keys:new Set()}
     const register=(o:Feature,visible=true)=>{
       region.items.push(o)
-      if(visible)this.add(region,this.owners,keyAt(o.x,o.z),o)
+      if(visible&&!this.mapOnly)this.add(region,this.owners,keyAt(o.x,o.z),o)
       if(o.kind===HOUSE&&isFillingStation(o))return
       if(o.kind>=TREE&&!(o.kind===YARD&&(o.style===5||o.style===6)))return
       const x0=Math.floor((o.minX-9)/CELL), x1=Math.floor((o.maxX+9)/CELL)
@@ -211,7 +215,7 @@ export class CityData {
       for (let a=x0;a<=x1;a++) for (let b=z0;b<=z1;b++) this.add(region,this.nearby,gridKey(a,b),o)
     }
     for(const layer of layers)for(const o of layer){
-      if(o.kind<0)continue
+      if(!o||o.kind<0)continue
       // Плоские линии заменены объёмными пролётами и настилом для трамвая.
       if((o.kind===RAIL||o.kind===TRAMLINE||o.kind===PATH)&&bridgeWay(o.seed,o.x,o.z))continue
       // Архивная линия Кремля уже развёрнута в прясла с проходами.
@@ -268,10 +272,11 @@ export class CityData {
     await Promise.all(requests)
     if (this.regions.size>9) {
       const regions = [...this.regions.values()].sort((a,b)=>a.touched-b.touched)
+      const indexes=this.mapOnly?[this.nearby]:[this.owners,this.nearby]
       for (const region of regions.slice(0,regions.length-9)) {
         const remove=new Set(region.items)
         for (const key of region.keys) {
-          for (const map of [this.owners,this.nearby]) {
+          for (const map of indexes) {
             const items=map.get(key)
             if (!items) continue
             const fresh=items.filter(o=>!remove.has(o))

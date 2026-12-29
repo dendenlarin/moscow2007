@@ -3,6 +3,7 @@ import {landings,waterline} from '../world/shipping.ts'
 import {DATUM,ground} from '../world/relief.ts'
 import {HOUSE,type CityData,type Feature} from '../world/tiles.ts'
 import {STUDY} from '../world/houses.ts'
+import {cheryomushkiStairs} from '../world/cheremushkinskaya.ts'
 import {centre,academic,petroDistrict,sadovoe,business,sport,ring,rail,waterViews as river} from '../world/landmarks.ts'
 import type {Plant} from './streets.ts'
 
@@ -165,6 +166,8 @@ export function facadeView(world:CityData,car:Vec,to:Target,trees:Plant[]=[]):Fa
     if(!home||dist2(f,to)<dist2(home,to))home=f
   }
   if(!home||home.height<3)return
+  // Вид с поворота во дворе, между кронами перед вторым подъездом.
+  if(home.seed===42735&&cheryomushkiStairs(home))return shot(8.7,16,-1367.9,6527.4,2.1,-1355.53,6518.9)
   const p=home.p,sign=area(p)>0?1:-1
   const h=clamp(home.height+1.6,5,96),base=ground(home.x,home.z)
   const walls=[]

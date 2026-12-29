@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {CHUNK, HOUSE, decodeFeature} from '../src/world/tiles'
 import {patchHouses,inFeature,CURRENT,STUDY,DISPUTED,HAS_HEIGHT,AGES,AGES_YEAR,AGES_FLOORS,APPROX,outlineYear,type Housing} from '../src/world/houses'
 import {AddressBook,approach,evidence,splitAddress} from '../src/world/addresses'
+import {facadeView,wallDistance} from '../src/render/facade-view'
 import {Motion,collidePolygon} from '../src/game/physics'
 import {catalog,json,city,roads as g,places} from './fixture'
 
@@ -177,6 +178,10 @@ test('Прямая ссылка выбирает точный корпус и н
   const w=city()
   await w.load(h,80)
   assert.ok(w.at(h.x,h.z).some(o=>o.seed===42735&&o.house?.street===h.street&&o.house.no===h.no))
+  const view=facadeView(w,road.target,h)
+  assert.ok(view&&view.height<10&&Math.hypot(view.x+1355.53,view.z-6518.9)<1)
+  const dx=view.x-view.cx,dz=view.z-view.cz,len=Math.hypot(dx,dz)
+  assert.ok(wallDistance(w,view,view.y,dx/len,dz/len,len)>len-.1,'Подъезд виден из двора')
   assert.equal(book.exact('Тверская 6',from),undefined)
   assert.equal(book.exact('Большая Черёмушкинская 2 к498',from),undefined)
   assert.equal(book.exact('Тверская',from),undefined)
