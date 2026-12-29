@@ -3,6 +3,7 @@ import {siteBases} from './site-bases.ts'
 import {isFillingStation,stationBases} from './academic-fuel.ts'
 import {academicBases} from './academic.ts'
 import {railBanks,lowerTracks,upperTracks} from './petro-rail.ts'
+import {petroPaths} from './petro-paths.ts'
 import {railBases,excavation,pavelSite,kurskSteps} from './railways.ts'
 import {bridgeWay,luzhnikiRail} from './river-crossings.ts'
 import {fortressBases,wallSeed} from './fortress.ts'
@@ -202,6 +203,7 @@ export class CityData {
     const layers=raw.map(rows=>rows.map(row=>
       this.mapOnly&&row[0]!==HOUSE&&row[0]!==PATH ? undefined : decodeFeature(row,i*CHUNK,j*CHUNK)))
     if(housing)patchHouses(housing,layers,i*CHUNK,j*CHUNK)
+    if(file==='-2_-5')layers.push(petroPaths(PATH))
     // Старый сплошной прямоугольник арки перекрывал центральный пролёт.
     // Два каменных устоя и выступы колонн зарегистрированы ниже.
     if(file==='-4_0')for(const layer of layers)for(const obj of layer){
