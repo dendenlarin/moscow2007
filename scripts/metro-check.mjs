@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import {preview} from 'vite'
+import {withBrowser} from './browser.mjs'
+
+const site=process.argv[2]
+const server=site?undefined:await preview({logLevel:'error',preview:{host:'127.0.0.1',port:0}})
+const url=site??'http://127.0.0.1:'+server.httpServer.address().port+'/'
+const snap=(page,name)=>page.screenshot({path:'.cache/screen-metro-'+name+'.jpg',quality:90})
+const init=page=>page.addInitScript(()=>localStorage.setItem('moskva-09.v1',JSON.stringify({
+  settings:{quality:'low',station:0,hints:false,traffic:0}
+})))
+const options={viewport:{width:896,height:512}}
+const wait=(page,predicate)=>page.waitForFunction(predicate,undefined,{timeout:165000})
+
+try{
+  await withBrowser(async open=>{
+    const from=url+'?metro=akademicheskaya'
+    const page=await open(from+'&to=profsoyuznaya',options,init)
+    await wait(page,()=>document.querySelector('#walking').textContent.includes('Сесть до станции «Профсоюзная'))
+    await snap(page,'platform')
+    const before=await page.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.includes('/map/')).length)
+    await page.keyboard.press('KeyE')
+    await wait(page,()=>document.body.classList.contains('passenger'))
+    await snap(page,'inside')
+    await page.keyboard.press('KeyC')
+    await wait(page,()=>document.body.classList.contains('cab-view')&&
+      parseInt(document.querySelector('#walking').textContent.match(/(\d+) с/)?.[1])<=21)
+    await snap(page,'tunnel')
+    await page.locator('#walking').click()
+    await wait(page,()=>!document.body.classList.contains('cab-view'))
+    await wait(page,()=>!document.body.classList.contains('passenger')&&document.querySelector('#road').textContent==='Профсоюзная')
+    await snap(page,'arrival')
+    const after=await page.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.includes('/map/')).length)
+    assert.equal(after,before,'В тоннеле не должны загружаться уличные кварталы')
+    console.log('Клавиатура и нажатие подсказки, Академическая → Профсоюзная, запросы карты',before,after)
+    await page.close()
+    const street=await open(from+'&entrance=18820',options,init)
+    await wait(street,()=>document.querySelector('#walking').textContent.includes('В метро'))
+    await snap(street,'entrance')
+    await street.keyboard.press('KeyE')
+    await wait(street,()=>document.querySelector('#walking').textContent.includes('Выход в город'))
+    await snap(street,'stairs')
+    await street.keyboard.press('KeyF')
+    await wait(street,()=>document.querySelector('#loading').hidden&&!document.body.classList.contains('subway'))
+    assert.match(await street.locator('#walking').innerText(),/В метро/)
+    console.log('Вход 18820 с улицы и возврат на тротуар прошли')
+  })
+}finally{
+  await server?.close()
+}

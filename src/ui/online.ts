@@ -5,7 +5,7 @@ import {duration} from '../game/journey.ts'
 import type {Player} from '../game/player.ts'
 import {distance,formatDistance} from '../math.ts'
 import type {Online} from '../net/client.ts'
-import {bitAway,bitFoot,cleanCode,courses,nameLimit,peopleColors,roomSize} from '../net/protocol.ts'
+import {bitAway,bitFoot,bitMetro,bitTransit,cleanCode,courses,nameLimit,peopleColors,roomSize} from '../net/protocol.ts'
 import type {Stage} from '../render/stage.ts'
 import {$,escapeText,icon,label,show} from './icon.ts'
 
@@ -142,7 +142,7 @@ const projected=new Vector3()
 export class FriendLabels {
   private labels=new Map<number,HTMLDivElement>()
   private racing=false
-  draw(net:Online,hero:Player,stage:Stage){
+  draw(net:Online,hero:Player,stage:Stage,camera=stage.camera){
     for(const [id,tag] of this.labels)if(!net.friends.has(id)){
       tag.remove();this.labels.delete(id)
     }
@@ -157,8 +157,8 @@ export class FriendLabels {
       }
       const d=distance(f,hero.motion)
       const p=f.pose,tall=p.k==='bus'||p.k==='van'
-      const point=projected.set(f.x,ground(f.x,f.z)+p.y+(p.f&bitFoot?2.16:tall?3.5:2.27),f.z).project(stage.camera)
-      const omit=f.id===net.driver || d>175 || point.z>=1 || point.z< -1 || Math.abs(point.x)>.98 || Math.abs(point.y)>.97
+      const point=projected.set(f.x,ground(f.x,f.z)+p.y+(p.f&bitFoot?2.16:tall?3.5:2.27),f.z).project(camera)
+      const omit=!!(p.f&bitMetro)!==hero.inMetro || !!(p.f&bitTransit) || f.id===net.driver || d>175 || point.z>=1 || point.z< -1 || Math.abs(point.x)>.98 || Math.abs(point.y)>.97
       tag.hidden=omit
       if(omit)continue
       const rider=net.passengerOf(f.id)

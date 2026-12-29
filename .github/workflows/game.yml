@@ -44,6 +44,20 @@ jobs:
       - run: npm run build
         env:
           MSK_RADIO_PATH: /music/radio2007-6e27292fd7e7.mp3
+      - name: Проехать перегон и выйти в город в Chrome
+        if: github.event_name == 'pull_request' && contains(github.head_ref, '-metro')
+        run: node scripts/metro-check.mjs
+        env:
+          MSK_BROWSER: chrome
+          MSK_TIMEOUT: 150000
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.event_name == 'pull_request' && contains(github.head_ref, '-metro')
+        with:
+          name: metro
+          path: .cache/screen-metro-*.jpg
+          retention-days: 1
+          include-hidden-files: true
+          if-no-files-found: ignore
       - name: Проверить чистую установку с 12 локальными комнатами
         run: |
           printf '{"version":"%s"}' "$GITHUB_SHA" > dist/version.json

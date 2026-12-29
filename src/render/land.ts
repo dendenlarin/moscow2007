@@ -3,6 +3,7 @@ import {miniField} from './minifield.ts'
 import {fitness} from './fitness.ts'
 import {yardObject} from './yard-objects.ts'
 import {track} from './railway.ts'
+import {streetEntrance} from '../world/metro.ts'
 import {metroExit} from '../world/academic.ts'
 import {embankment} from './quays.ts'
 import {carPark,courtyardLane,playground,rink} from './yards.ts'
@@ -144,6 +145,19 @@ export function terrain(b: Batch, decor: Decor, g: Roads, city: CityData, f: Fea
   } else if(kind===STOP || kind===METRO || kind===KIOSK) {
     if(kind===STOP&&p.length===10)return // Платформы трамвая собираются с табличками в roadside.
     if(kind===METRO&&(metroExit(f.x,f.z,f.seed)||Math.hypot(f.x-2095.8,f.z-843.1)<35))return
+    if(kind===METRO){
+      const entry=streetEntrance(f.x,f.z,f.seed)
+      if(entry){
+        const {x,z,heading:h}=entry.outside
+        for(const side of [1,-1]){
+          const u=x+side*1.86*Math.cos(h)-1.48*Math.sin(h),v=z+side*1.86*Math.sin(h)+1.48*Math.cos(h)
+          if(city.blocked(u,v,.64)||!clearOfRoads(g,u,v,.56))continue
+          decor.props.push({x:u,z:v,y:.043,kind:'metro',heading:h})
+          break
+        }
+        return
+      }
+    }
     const near=g.nearest(f,80,(_,attr)=>(attr&15)<=6)
     if(!near)return
     const h=near.heading, d=(f.x-near.x)*Math.cos(h)+(f.z-near.z)*Math.sin(h)

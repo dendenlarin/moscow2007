@@ -13,6 +13,8 @@ import { Fleet } from './render/fleet.ts'
 import { Stage } from './render/stage.ts'
 import { Actors } from './render/actors.ts'
 import { Guide,Rain } from './render/guide.ts'
+import { Commute } from './game/commute.ts'
+import { MetroActors } from './render/metro-actors.ts'
 import { Player } from './game/player.ts'
 import { Traffic } from './game/traffic.ts'
 import { Input } from './game/inputs.ts'
@@ -87,6 +89,9 @@ async function start(){
   }
   const spawn=arrival??home
   if(spawn)hero.teleport(spawn.target)
+  const trip=new Commute(hero)
+  const metroStart=!invited&&!spawn&&trip.start(query.get('metro')??'',query.get('to'),Number(query.get('entrance')))
+  let underground:MetroActors|undefined
   const traffic=new Traffic(roads)
   traffic.density=s.traffic
   const fleet=new Fleet(stage)
@@ -116,17 +121,23 @@ async function start(){
   void atlas.load().then(()=>menu.map?.resize()).catch(()=>hud.message('Обзорная карта загружена без парков и рек'))
   const draw=(dt=0,snap=false)=>{
     const rear=input.keys.has('KeyV')
-    stage.carKind=hero.vehicle.kind
-    stage.frame(p,dt,hero.walking,snap,rear)
-    actors.update(hero,traffic,dt,net)
-    fleet.update(p,net.active?net.time*.001:stage.clock)
-    guide.update(p,stage,j)
-    rain.update(p,stage)
-    stage.draw()
+    let camera=stage.camera
+    if(hero.inMetro){
+      underground??=new MetroActors()
+      camera=underground.draw(stage,trip,net,dt,rear)
+    }else{
+      stage.carKind=hero.vehicle.kind
+      stage.frame(p,dt,hero.walking,snap,rear)
+      actors.update(hero,traffic,dt,net)
+      fleet.update(p,net.active?net.time*.001:stage.clock)
+      guide.update(p,stage,j)
+      rain.update(p,stage)
+      stage.draw()
+    }
     if(!hiddenHud){
-      hud.draw(hero,j,traffic,stage,s,dt,stage.yaw+(rear?Math.PI:0),snap)
+      hud.draw(hero,j,traffic,stage,s,dt,stage.yaw+(rear?Math.PI:0),snap,trip)
       hud.sound(s,sound.active)
-      tags.draw(net,hero,stage)
+      tags.draw(net,hero,stage,camera)
     }
   }
   const screen=(page:Page|null)=>{
@@ -149,6 +160,8 @@ async function start(){
     try{
       await stage.city.prepare(dest)
       j.cancel()
+      if(hero.inMetro)underground?.leave()
+      trip.reset()
       hero.teleport(dest)
       if(h!==undefined)p.heading=h
       if(job===4&&!net.active)s.minutes=22*60+17
@@ -173,7 +186,35 @@ async function start(){
     }
   }
   const room=session(net,hero,traffic,j,hud,menu,move,()=>screen(null),()=>draw(0,true),failure)
+  const exitMetro=async(e:NonNullable<typeof trip.exit>)=>{
+    loading=true
+    input.clear()
+    sound.pause(true)
+    progress('Выходим в город…',42)
+    try{
+      await stage.city.prepare(e.outside)
+      trip.leave(e)
+      underground?.leave()
+      if(!net.active)traffic.reset(p)
+      else net.transmit(true)
+      stage.shadowDirty=true
+      draw(0,true)
+      persist()
+    }catch(error){
+      if(!hero.inMetro)throw error
+      console.warn('Не загрузился выход',error)
+      hud.message('Не получилось загрузить квартал. Попробуй ещё раз')
+    }finally{
+      loading=false
+      acc=0
+      prev=performance.now()
+      show('loading',false)
+      sound.pause(false)
+    }
+  }
   const reset=()=>{
+    if(hero.inMetro){void move(hero.road).catch(failure);return}
+    trip.reset()
     hero.reset()
     input.clear()
     stage.shake=0
@@ -186,6 +227,11 @@ async function start(){
   }
   const action=(type:string,i=-1)=>{
     if(lost||loading)return
+    if((hero.inMetro||hero.riding)&&['garage','buy'].includes(type)){
+      if(menu.visible)screen(null)
+      hud.message('Гараж доступен на улице · R к машине')
+      return
+    }
     if(net.driver&&['jobs','garage','begin','buy','teleport','nearby','reset','race','race-academy'].includes(type)){
       if(menu.visible)screen(null)
       hud.message('Сначала выйди из машины друга · E')
@@ -234,7 +280,22 @@ async function start(){
       case 'buy':if(menu.pick()){screen(null);draw(0,true);hud.message('Можно ехать')}return
       case 'cancel':j.cancel();screen(null);hud.message('Свободная поездка');return
       case 'reset':if(menu.visible)screen(null);reset();return
-      case 'interact':room.interact(stage.city);return
+      case 'interact':{
+        if(menu.visible||buffering)return
+        const exit=trip.exit
+        if(exit){void exitMetro(exit).catch(failure);return}
+        if(trip.ride.metroRide){
+          if(i===1){trip.camera();draw(0,true)}
+          return
+        }
+        if(hero.walking&&trip.interact()){
+          input.clear()
+          acc=0
+          if(net.active)net.transmit(true)
+          draw(0,true)
+        }else room.interact(stage.city)
+        return
+      }
       case 'station':
         if(!hasRadio)return
         s.station=s.station?0:1
@@ -278,6 +339,7 @@ async function start(){
         if(menu.page==='pause'){stage.rain=Number(s.rain);draw()}
         break
       case 'camera':
+        if(hero.inMetro){trip.camera();draw(0,true);return}
         s.camera=stage.mode=stage.mode==='chase'?'follow':stage.mode==='follow'?'wide':stage.mode==='wide'?'north':'chase'
         if(!menu.visible)hud.message(cameras[s.camera],1.7)
         draw(0,true)
@@ -293,7 +355,7 @@ async function start(){
     const btn=e.target.closest<HTMLButtonElement>('[data-do]')
     if(!btn||btn.disabled)return
     btn.blur()
-    action(btn.dataset.do!,Number(btn.dataset.i))
+    action(btn.dataset.do!,btn.id==='walking'?1:Number(btn.dataset.i))
   })
   document.addEventListener('input',e=>{
     if(!(e.target instanceof HTMLInputElement))return
@@ -360,10 +422,13 @@ async function start(){
   })
 
   progress('Загружаем квартал…',72)
-  await stage.city.prepare(p)
-  traffic.reset(p)
+  if(!hero.inMetro){
+    await stage.city.prepare(p)
+    traffic.reset(p)
+  }
   progress('Выезжаем на улицу…',95)
   draw(0,true)
+  if(metroStart&&hero.inMetro)hud.message('Линия 6  ·  '+trip.title,2.2)
   if(home){
     if(stage.mode==='chase')stage.chase.inspect(p,home.house,undefined,stage.city.viewTrees(home.house))
     hud.message(home.title,3)
@@ -391,7 +456,7 @@ async function start(){
         stage.daytime(s.minutes)
         stage.rain=mix(stage.rain,Number(s.rain),ease(1.7,dt))
         if(!s.rain && stage.rain<.002)stage.rain=0
-        if(!world.readyAround(p)){
+        if(!hero.inMetro&&!world.readyAround(p)){
           if(!buffering){
             buffering=true
             input.clear()
@@ -410,19 +475,21 @@ async function start(){
         }
         acc+=dt
         const controls=input.read()
-        if(!net.active)traffic.update(p,dt,stage.clock,hero.wanted,hero.walking?undefined:hero.vehicle.kind)
-        if(net.driver)acc=0
+        if(!net.active&&!hero.inMetro)traffic.update(p,dt,stage.clock,hero.wanted,hero.walking?undefined:hero.vehicle.kind)
+        if(net.driver||hero.riding)acc=0
         else if(net.frozen){p.stop();acc=0}
         while(acc>=step){
-          hero.update(step,controls,stage.yaw,stage.rain,stage.city,traffic.cars,traffic.trams.cars)
+          if(hero.inMetro)trip.walk(controls,stage.yaw,step)
+          else hero.update(step,controls,stage.yaw,stage.rain,stage.city,traffic.cars,traffic.trams.cars)
           acc-=step
         }
+        trip.update(dt)
         if(net.active){
           room.step()
           hero.wanted=0
         }
-        j.update(dt,net.racing||!!net.driver)
-        sound.update(hero,traffic,!net.driver&&input.keys.has('KeyH'),stage.rain,stage.yaw+(input.keys.has('KeyV')?Math.PI:0))
+        j.update(dt,net.racing||!!net.driver||hero.inMetro||hero.riding)
+        sound.update(hero,traffic,!net.driver&&input.keys.has('KeyH'),stage.rain,stage.yaw+(input.keys.has('KeyV')?Math.PI:0),trip.ride)
         draw(dt)
         saveIn-=dt
         if(saveIn<=0)persist()
@@ -435,7 +502,7 @@ async function start(){
       await move(roads.place(project(lat,lon),street),-1,h)
       return p
     }
-    Object.assign(window,{preview:{stage,roads,net,p,hero,j,save,atlas,hud,menu,sound,traffic,world,go,draw,move,action,pause:(v:boolean)=>paused=v}})
+    Object.assign(window,{preview:{trip,stage,roads,net,p,hero,j,save,atlas,hud,menu,sound,traffic,world,go,draw,move,action,pause:(v:boolean)=>paused=v}})
   }
   requestAnimationFrame(loop)
 }
