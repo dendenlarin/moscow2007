@@ -14,6 +14,7 @@ import { Stage } from './render/stage.ts'
 import { Actors } from './render/actors.ts'
 import { Guide,Rain } from './render/guide.ts'
 import { StreetTransit } from './game/street-transit.ts'
+import { metroTrees } from './render/metro-trees.ts'
 import { registerMouths } from './world/metro-south.ts'
 import { Commute } from './game/commute.ts'
 import { MetroActors } from './render/metro-actors.ts'
@@ -92,7 +93,8 @@ async function start(){
   const spawn=arrival??home
   if(spawn)hero.teleport(spawn.target)
   const trip=new Commute(hero)
-  registerMouths(model,trip.metro.stations)
+  const mouths=registerMouths(model,trip.metro.stations)
+  stage.city.blocksMetroView=metroTrees(trip.metro.entrances,mouths)
   const metroStart=!invited&&!spawn&&trip.start(query.get('metro')??'',query.get('to'),Number(query.get('entrance')))
   let underground:MetroActors|undefined
   const traffic=new Traffic(roads)
@@ -113,7 +115,7 @@ async function start(){
   const actors=new Actors(stage),guide=new Guide(stage,roads),rain=new Rain(stage)
   const net=new Online(hero,traffic,s)
   const tags=new FriendLabels()
-  const atlas=new Atlas(roads,world,j,net,trip.metro,traffic.buses)
+  const atlas=new Atlas(roads,world,j,net,trip,traffic.buses)
   const hud=new Hud(atlas)
   const menu=new Menu(stage,hero,atlas,j,save)
   const sound=new Sound(s)
@@ -284,6 +286,10 @@ async function start(){
       case 'route':{
         const place=menu.map?.selected
         if(place){
+          if(hero.inMetro&&place.stop?.station){
+            if(trip.chooseStation(place.stop.station))screen(null)
+            return
+          }
           j.mark(place.target,place.title)
           screen(null)
           if(!j.route)hud.message('Связного пути нет. Отметка осталась на карте')

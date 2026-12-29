@@ -41,6 +41,11 @@ async function transport(page,phone){
 }
 
 const tours={
+  'trees-academic':{
+    library:'metro=profsoyuznaya&entrance=18073',academy:'metro=akademicheskaya&entrance=36833',
+    steps:'metro=cheryomushki&entrance=86272',warm:'metro=teplystan&entrance=17230',
+    phone:'metro=profsoyuznaya&entrance=18073',bitza:'metro=novoyasenevskaya&entrance=11380'
+  },
   'transport-academic':{lines:'place=academy',phone:'place=academy'},
   'prof-academic':{
     inion:'place=inion',library:'metro=profsoyuznaya&entrance=18073',

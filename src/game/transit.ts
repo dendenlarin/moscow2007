@@ -128,6 +128,7 @@ export class TransitRide{
   private street?:StreetRide
   private retry=0
   metroRide?:MetroRide
+  boarding?:MetroRide
   elapsed=0
   exitRequested=false
   pose?:TransitPose
@@ -140,7 +141,7 @@ export class TransitRide{
   get tail(){return this.street?.tail}
 
   reset(){
-    this.street=this.metroRide=this.pose=undefined
+    this.street=this.metroRide=this.boarding=this.pose=undefined
     this.elapsed=this.retry=0
     this.exitRequested=false
     this.hint=this.action=''
@@ -171,6 +172,7 @@ export class TransitRide{
   }
 
   private step(dt:number,p:TransitFrame,press:boolean){
+    this.boarding=undefined
     if(this.metroRide){
       const r=this.metroRide
       if(!p.metro){this.reset();return true}
@@ -202,7 +204,7 @@ export class TransitRide{
       if(!r||!valid(r.departure)||!valid(r.arrival)||Math.abs(r.departure.y-p.y)>.35||
         !Number.isFinite(r.duration)||r.duration<=0)return false
       this.hint='Метро до станции «'+r.name+'»'
-      if(!press){this.action='Сесть';return true}
+      if(!press){this.boarding=r;this.action='Сесть';return true}
       const pose=r.pose(0)
       if(!valid(pose)){this.hint='Поезд недоступен';return true}
       this.metroRide=r

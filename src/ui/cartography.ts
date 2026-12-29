@@ -75,8 +75,8 @@ export class Atlas {
   get relief(){return this.heights}
   set relief(v:boolean){this.heights=v;this.background=undefined}
   private transit?:MapLine[]
-  get lines(){return this.transit??=transitMap(this.roads,this.metro,this.buses.lines)}
-  constructor(g:Roads,world:CityData,j:Journey,net:Online,private metro:Commute['metro'],private buses:BusService) {
+  get lines(){return this.transit??=transitMap(this.roads,this.trip.metro,this.buses.lines)}
+  constructor(g:Roads,world:CityData,j:Journey,net:Online,readonly trip:Commute,private buses:BusService) {
     this.net=net
     this.world=world
     this.districts=world.forMap()
