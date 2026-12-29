@@ -37,6 +37,7 @@ export class ChaseCamera {
   private smoothFov=57
   private rotation=0
   yaw=0
+  invertMouseY=false
   constructor(world:CityData,canvas:HTMLCanvasElement,private roads?:Roads) {
     this.world=world
     let x=0,y=0,id=-1
@@ -52,9 +53,11 @@ export class ChaseCamera {
     canvas.addEventListener('pointermove',e=>{
       if(e.pointerId!==id || !this.dragging)return
       const dx=(e.clientX-x)*.006,dy=(e.clientY-y)*.005
-      if(this.walking)this.rotation-=dx
-      else this.orbit=angleDiff(0,this.orbit-dx)
-      this.pitch=clamp(this.pitch+dy,-.26,.85)
+      // Мышью поворачиваем взгляд. Пальцем тянем саму сцену за точку касания.
+      const mouse=e.pointerType==='mouse',turn=mouse?dx:-dx
+      if(this.walking)this.rotation+=turn
+      else this.orbit=angleDiff(0,this.orbit+turn)
+      this.pitch=clamp(this.pitch+(mouse&&this.invertMouseY?-dy:dy),-.26,.85)
       x=e.clientX;y=e.clientY
     })
     canvas.addEventListener('lostpointercapture',e=>{

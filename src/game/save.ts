@@ -21,10 +21,10 @@ export const isCar=(name:unknown):name is CarKind=>kinds.includes(name as CarKin
 
 export type Settings={
   quality:Quality;camera:CameraMode;zoom:number;minutes:number;automatic:boolean;rain:boolean;
-  volume:number;station:number;traffic:number;fps:boolean;hints:boolean;muted:boolean
+  volume:number;station:number;traffic:number;fps:boolean;hints:boolean;muted:boolean;invertMouseY:boolean
 }
 export const defaults:Settings={quality:'auto',camera:'chase',zoom:1,minutes:17*60+32,
-  automatic:true,rain:false,volume:.6,station:1,traffic:1,fps:false,hints:true,muted:false}
+  automatic:true,rain:false,volume:.6,station:1,traffic:1,fps:false,hints:true,muted:false,invertMouseY:false}
 // Встроенная копия карты на том же сервере не должна менять позицию в основной игре.
 const key=globalThis.window?.__cityFiles&&location.protocol!=='file:'?'moskva-09.archive.v1':'moskva-09.v1'
 

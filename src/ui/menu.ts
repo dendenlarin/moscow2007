@@ -156,6 +156,7 @@ export class Menu {
       <section class="switches"><h2>Поездка</h2>
         ${row('Графика','quality',values.quality[s.quality])}
         ${row('Камера','camera',cameras[s.camera])}
+        ${toggle('Инверсия мыши по вертикали','invert-y',s.invertMouseY)}
         ${this.atlas.net.active?row('Транспорт','online','Общий'):row('Транспорт','traffic',values.density[densities.indexOf(s.traffic)]??'Обычно')}
         ${this.atlas.net.active&&!this.atlas.net.owner?row('Время и погода','online','У создателя'):`
         ${row('Время суток','time',duration(s.minutes))}
