@@ -6,12 +6,15 @@ export type Control = { steer:number;gas:number;handbrake:boolean;boost:boolean 
 export const idle:Control={steer:0,gas:0,handbrake:false,boost:false}
 export const power:Record<CarKind,[number,number,number]>={
   sedan:[8.55,59,1],classic:[5.5,43,1.04],hatch:[6.75,47,1.13],
-  suv:[7.2,50,.92],van:[4.55,37,.79],taxi:[7.1,50,.99],bus:[3.35,29,.54],police:[8.1,57,1.05]
+  suv:[7.2,50,.92],van:[4.55,37,.79],taxi:[7.1,50,.99],bus:[3.35,29,.54],police:[8.1,57,1.05],
+  wagon:[5.15,41,1.02],compact:[4.95,39,1.23],delivery:[3.92,35,.76],
+  executive:[8.7,62,.94],trail:[5.8,43,1.07],bike:[11.7,61,1.26]
 }
 
 // Игровые массы в кг. Момент инерции прямоугольника относительно центра кузова.
 export const carMass:Record<CarKind,number>={
-  sedan:1480,classic:1040,hatch:1080,suv:2180,van:2520,taxi:1560,bus:10500,police:1260
+  sedan:1480,classic:1040,hatch:1080,suv:2180,van:2520,taxi:1560,bus:10500,police:1260,
+  wagon:1170,compact:760,delivery:2350,executive:1950,trail:1330,bike:282
 }
 function inverseInertia(kind:CarKind){
   const {body,length}=shapes[kind]
@@ -104,7 +107,8 @@ export class Motion {
     this.z+=this.vz*dt
     this.speed=speed; this.slip=side
     this.drift=drift || Math.abs(side)>3.3
-    this.roll=mix(this.roll,clamp(-this.yaw*speed*.0037,-.071,.071),ease(9,dt))
+    const bank=kind==='bike'?clamp(-Math.atan(this.steeringYaw*speed/13),-.55,.55):clamp(-this.yaw*speed*.0037,-.071,.071)
+    this.roll=mix(this.roll,bank,ease(kind==='bike'?6.8:9,dt))
     this.pitch=mix(this.pitch,clamp((df-Math.sign(speed)*slow)*.0035,-.05,.043),ease(6,dt))
     const normalized=Math.abs(speed)*59/maxSpeed
     const gear=speed<-.25?-1:normalized<11?1:normalized<20?2:normalized<31?3:normalized<44?4:5

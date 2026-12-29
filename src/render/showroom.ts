@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { CarEffects } from './car-effects.ts'
 import { CAR_SIZE,makeCar,type CarKind } from '../models/cars.ts'
 import type { Stage } from './stage.ts'
 
@@ -8,6 +9,7 @@ export class Showroom {
   private scene=new T.Scene()
   private camera=new T.PerspectiveCamera(33,1,.05,95)
   private car?:T.Group
+  private effects=new CarEffects()
   private platform=new T.Group()
   private shadow:T.Mesh
   private area?:HTMLElement
@@ -74,11 +76,13 @@ export class Showroom {
     }
     el.onlostpointercapture=()=>{this.idle=performance.now()+3600}
   }
-  choose(kind:CarKind,color:number){
+  choose(kind:CarKind,color:number,dents=0){
     if(this.car)this.scene.remove(this.car)
     const size=CAR_SIZE[kind]
     this.car=makeCar(kind,color,true)
-    this.extent=size.length
+    this.effects.attach(this.car)
+    this.effects.update(kind,0,0,0,0,false,0,0,dents)
+    this.extent=kind==='bike'?2.98:size.length
     this.scene.add(this.car)
     this.shadow.scale.set(size.width*1.65,size.length*1.48,1)
     this.platform.scale.set(size.length,1,size.length)

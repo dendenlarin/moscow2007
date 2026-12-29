@@ -15,7 +15,13 @@ export const vehicles:Record<CarKind,{name:string;price:number;paint:number}>={
   van:{name:'Маршрутка',price:2200,paint:0xf5c265},
   suv:{name:'Внедорожник',price:3500,paint:0x23252a},
   police:{name:'Патрульная',price:5000,paint:0xf1f1ee},
-  bus:{name:'Автобус',price:6200,paint:0xeee7d9}
+  bus:{name:'Автобус',price:6200,paint:0xeee7d9},
+  wagon:{name:'Универсал',price:0,paint:0x375979},
+  compact:{name:'Малолитражка',price:450,paint:0x527969},
+  delivery:{name:'Грузовой фургон',price:1500,paint:0xe8eced},
+  executive:{name:'Представительский',price:4900,paint:0x191925},
+  trail:{name:'Вездеход',price:2000,paint:0x59724c},
+  bike:{name:'Мотоцикл',price:0,paint:0xab2b24}
 }
 export const kinds=Object.keys(vehicles) as CarKind[]
 export const colors=[0xc9291b,0xf5b328,0x437648,0x1e6099,0x473678,0xfff8e9,0x9aabb7,0x1d2129]
@@ -32,7 +38,7 @@ const key=globalThis.window?.__cityFiles&&location.protocol!=='file:'?'moskva-09
 
 export class Save {
   settings:Settings={...defaults}
-  owned=new Set<CarKind>(['classic','sedan'])
+  owned=new Set<CarKind>(['classic','sedan','wagon','bike'])
   paints:Partial<Record<CarKind,number>>={}
   available=true
   private data:Partial<{

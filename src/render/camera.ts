@@ -153,7 +153,7 @@ export class ChaseCamera {
     const zoomFactor=clamp(.05+.95*zoom,.7,1.98)
     const width=mobile?clamp(.85/camera.aspect,1,1.75):1
     const distance=(walking?3.7:Math.max(4.05+size.length*.65,5.6)+speed*1.35)*zoomFactor*width
-    const above=walking?1.08:Math.max(.66,size.roof*.5)
+    const above=walking?1.08:car==='bike'?.96:Math.max(.66,size.roof*.5)
     const rise=(walking?1.25:1.33+size.roof*.46+speed*.55)*zoomFactor*Math.sqrt(width)
     const pitch=clamp(Math.atan2(rise,distance)+this.pitch,-.075,1.29)
     const d=Math.hypot(distance,rise)

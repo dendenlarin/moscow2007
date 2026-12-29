@@ -41,8 +41,9 @@ function validPose(p:Pose){
 // цветами гаража и улицы, иначе на каждом клиенте будут расти кеши моделей.
 const palette=new Set([...colors,...paints,...Object.values(vehicles).map(v=>v.paint),
   0xf7b629,0xe8eced,0xf4eee1,0xedbd44,0xe9e9de,0xe6e9eb])
-function pose({x,z,y,h,vx,vz,k,c,f,dents}:Pose):Pose{
-  return {x,z,y,h,vx,vz,k,c:palette.has(c)?c:vehicles[k].paint,f,dents:readDents(dents)||undefined}
+function pose({x,z,y,h,vx,vz,k,c,f,dents,lean}:Pose):Pose{
+  return {x,z,y,h,vx,vz,k,c:palette.has(c)?c:vehicles[k].paint,f,dents:readDents(dents)||undefined,
+    lean:k==='bike'&&Number.isFinite(lean)?clamp(lean!,-.55,.55):undefined}
 }
 function weather(w:Weather) {
   return {minutes:Number.isFinite(w?.minutes)?clamp(w.minutes,0,1439.999):1052,automatic:!!w?.automatic,rain:!!w?.rain}

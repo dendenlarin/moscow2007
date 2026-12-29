@@ -1,7 +1,7 @@
 import { Builder, Panel, type P, type UV, sides, up, down, lerp, paint, black, rubber, steel, chrome, blue, TRIM, METAL } from './mesh.ts'
 
-export const cabinWidth = (m: Builder) => m.w - (m.tall ? 0.045 : m.kind === 'classic' ? 0.064 : 0.089)
-export const endWidth = (m: Builder) => m.w - (m.tall ? 0.038 : m.kind === 'classic' ? 0.049 : 0.075)
+export const cabinWidth = (m: Builder) => m.w - (m.tall ? 0.045 : m.square ? 0.064 : 0.089)
+export const endWidth = (m: Builder) => m.w - (m.tall ? 0.038 : m.square ? 0.049 : 0.075)
 export const shoulder = (m: Builder) => m.tall ? 0.053 : 0.069
 
 /** Нижняя кромка борта. Дуга продолжается внутрь кузова до тёмной ниши. */
@@ -9,10 +9,12 @@ function arches(m: Builder, sign: number) {
   const panel = m.side(sign)
   const { wheel: r, axles } = m.s
   const path: UV[] = []
-  const segments = m.d ? 16 : 8
-  const opening = r + (m.kind === 'suv' ? 0.071 : m.tall ? 0.061 : 0.038)
-  const lip = m.kind === 'suv' ? 0.065 : m.tall ? 0.032 : 0.022
-  const trim = m.kind === 'suv' || m.kind === 'hatch' || m.kind === 'bus'
+  const segments = m.d ? 16 : m.light ? 6 : 8
+  const opening = r + (m.offroad ? 0.071 : m.tall ? 0.061 : 0.038)
+  const lip = m.offroad ? 0.065 : m.tall ? 0.032 : 0.022
+  const trim = m.offroad || m.kind === 'hatch' || m.kind === 'bus'
+  // Тонкая кромка в потоке сливается с нишей. У широких накладок остаётся свой профиль.
+  const hasLip = !m.light || trim, raised = trim ? 0.021 : 0.011
   for (const z of axles) {
     const arc = (radius: number): UV[] => {
       // Малый уклон у порога сохраняет выпуклость ниши даже при высоком клиренсе.
@@ -31,13 +33,14 @@ function arches(m: Builder, sign: number) {
     panel.poly(inner, 0x101217, inset, TRIM)
     for (let i = 1; i < inner.length; i++) {
       const a = inner[i-1], b = inner[i], c = outer[i], e = outer[i-1]
-      const raised = trim ? 0.021 : 0.011
-      m.face([panel.at(...a, raised), panel.at(...b, raised), panel.at(...c, 0), panel.at(...e, 0)],
+      const start = hasLip ? panel.at(...a,raised) : panel.at(...e,0)
+      const end = hasLip ? panel.at(...b,raised) : panel.at(...c,0)
+      if (hasLip) m.face([start,end,panel.at(...c, 0),panel.at(...e, 0)],
         trim ? rubber : paint.sky, [sign, 0, 0], trim ? TRIM : undefined)
-      m.face([panel.at(...a, inset), panel.at(...a, raised), panel.at(...b, raised), panel.at(...b, inset)],
+      m.face([panel.at(...a, inset),start,end,panel.at(...b, inset)],
         0x14161b, [0, r-(a[1]+b[1])/2, z-(a[0]+b[0])/2], TRIM)
     }
-    if (m.d && (m.tall || m.kind === 'suv' || m.kind === 'classic')) {
+    if (m.d && (m.tall || m.offroad || m.square || m.kind === 'delivery')) {
       m.block(sign*(m.w-r*0.35), m.low+0.012, z+opening+0.017, r*0.58, m.low*0.74, 0.024, black)
     }
   }
@@ -49,7 +52,7 @@ function flanks(m: Builder) {
   const [front, , , back] = m.s.cabin
   const [nose, belt, tail] = m.s.deck
   const outer = endWidth(m), inner = cabinWidth(m)
-  const cut = m.tall ? 0.072 : m.kind === 'classic' ? 0.087 : 0.162
+  const cut = m.tall ? 0.072 : m.square ? 0.087 : 0.162
   const deck = (z: number) => z < front ? lerp(nose, belt, (z-f)/(front-f))
     : z > back ? lerp(belt, tail, (z-back)/(b-back)) : belt
   const at = (z: number) => lerp(outer, w, Math.min(1, (z-f)/cut, (b-z)/cut))
@@ -60,6 +63,14 @@ function flanks(m: Builder) {
   for (const sign of sides) {
     const side: P = [sign, 0, 0]
     const path: UV[] = [[f, low+0.05], [f+cut, low], ...arches(m, sign), [b-cut, low], [b, low+0.05]]
+    // У длинной двери угол капота может попасть между двумя вершинами арок.
+    // Делим борт там же, где меняется уклон верхней кромки, иначе виден просвет.
+    if (m.s.interior) for (const z of [front,back]) {
+      const i = path.findIndex(([u]) => u > z)
+      if (i <= 0 || path[i-1][0] === z) continue
+      const [a,y] = path[i-1], [c,v] = path[i]
+      path.splice(i,0,[z,lerp(y,v,(z-a)/(c-a))])
+    }
     for (let i = 1; i < path.length; i++) {
       const [a,y] = path[i-1], [c,v] = path[i]
       const left = sign*at(a), right = sign*at(c)
@@ -98,13 +109,22 @@ function deck(m: Builder, sign: number) {
   const width = cabinWidth(m)
   const plane = new Panel(m, up, (x, v, d) => [x, lerp(h,belt,(v-z)/(base-z)) + d, v])
   const length = Math.abs(z-base), center = (z+base)/2
-  if (length < 0.19) {
+  if (length < 0.19 || (!hood && m.kind === 'delivery')) {
     plane.rect(0,center,width*2,length,paint.sky,0,0)
     return
   }
+  if (m.light) {
+    const ridge = width*0.72
+    plane.rect(0,center,2*ridge,length,paint.sky,0,0)
+    for (const s of sides) {
+      plane.poly([[s*ridge,z],[s*width,z],[s*width,base],[s*ridge,base]],
+        [paint.edge,paint.base,paint.base,paint.edge],0,0)
+    }
+    return
+  }
 
-  const raised = sporty ? 0.023 : m.kind === 'suv' ? 0.039 : 0.014
-  const ridge = sporty ? 0.301 : m.kind === 'classic' ? 0.548 : width*0.59
+  const raised = sporty ? 0.023 : m.offroad ? 0.039 : 0.014
+  const ridge = sporty ? 0.301 : m.square ? 0.548 : width*0.59
   const outside = sporty ? 0.576 : width*0.815
   const end = z - sign*0.064, start = base + sign*0.082
   plane.rect(0,(z+end)/2,width*2,0.064,paint.sky,0,0)
@@ -151,30 +171,34 @@ export function bumperDepth(m: Builder) {
 
 export function bumperY(m: Builder) {
   return m.kind === 'bus' ? 0.48 : m.kind === 'van' ? 0.527 : m.kind === 'suv' ? 0.514
-    : m.kind === 'classic' ? 0.447 : 0.403
+    : m.kind === 'trail' ? 0.476 : m.kind === 'compact' ? 0.369 : m.kind === 'delivery' ? 0.498
+    : m.square ? 0.447 : 0.403
 }
 
 function bumper(m: Builder, sign: number) {
   const classic = m.kind === 'classic'
-  const coated = m.kind === 'sedan' || m.kind === 'taxi' || m.kind === 'police'
+  const coated = m.kind === 'sedan' || m.kind === 'taxi' || m.kind === 'police' || m.kind === 'executive'
   const y = bumperY(m)
-  const h = classic ? 0.054 : m.tall ? 0.128 : m.kind === 'suv' ? 0.121 : 0.103
+  const h = classic ? 0.054 : m.tall ? 0.128 : m.offroad ? 0.121 : m.kind === 'compact' ? 0.086 : 0.103
   const depth = bumperDepth(m)-0.011
   const end = sign < 0 ? m.f : m.b
+  const reach = m.kind === 'compact' || m.kind === 'trail' ? 0.208 : 0.337
   const rim = (height: number, inset: number) => {
     const p = (s: number, w: number, d: number): P => [s*(m.w+w), height, end+sign*d]
-    return [p(-1,0.006-inset,-0.337), p(-1,0.016-inset,-0.076),
+    return [p(-1,0.006-inset,-reach), p(-1,0.016-inset,-0.076),
       p(-1,-0.094,depth-inset), p(1,-0.094,depth-inset),
-      p(1,0.016-inset,-0.076), p(1,0.006-inset,-0.337)]
+      p(1,0.016-inset,-0.076), p(1,0.006-inset,-reach)]
   }
-  const rings = [rim(y-h,0.024), rim(y-h*0.43,0), rim(y+h*0.44,0), rim(y+h,0.022), rim(y+h+0.009,depth+0.015)]
+  const rings = m.light ? [rim(y-h,0), rim(y+h,0), rim(y+h+0.009,depth+0.015)]
+    : [rim(y-h,0.024), rim(y-h*0.43,0), rim(y+h*0.44,0), rim(y+h,0.022), rim(y+h+0.009,depth+0.015)]
   const color = classic ? chrome : coated ? paint.base : rubber
   for (let i = 1; i < rings.length; i++) {
     const a = rings[i-1], b = rings[i]
     for (let j = 1; j < a.length; j++) {
-      const out: P = [j-3, i === 4 ? 1 : 0, sign]
-      const c = i === 2 ? (classic ? black : coated ? paint.shade : 0x1b2029)
-        : i === 4 ? (classic ? chrome : coated ? paint.edge : 0x3e454f) : color
+      const top = i === rings.length-1
+      const out: P = [j-3, top ? 1 : 0, sign]
+      const c = top ? (classic ? chrome : coated ? paint.edge : 0x3e454f)
+        : i === 2 ? (classic ? black : coated ? paint.shade : 0x1b2029) : color
       m.face([a[j-1],a[j],b[j],b[j-1]], c, out, classic ? METAL : coated ? 0 : TRIM)
     }
   }

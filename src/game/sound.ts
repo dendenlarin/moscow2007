@@ -233,7 +233,8 @@ export class Sound {
     }
     const on=driving?1:0
     if(this.engine){
-      const size=hero.vehicle.kind==='bus'||hero.vehicle.kind==='suv'||hero.vehicle.kind==='van'?.78:1
+      const kind=hero.vehicle.kind
+      const size=kind==='bike'?1.68:kind==='bus'||kind==='suv'||kind==='van'||kind==='delivery'?.78:kind==='compact'?1.2:1
       set(this.engine.gain.gain,on*(.165+m.throttle*.245+v*.097+(m.boosting?.09:0)),t)
       set(this.engine.src.playbackRate,size*(.21+m.rpm*.000194+Math.sin(22*t)*.003),t,.038)
     }

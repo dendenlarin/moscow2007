@@ -120,9 +120,9 @@ export class Actors {
     this.allDecals=[this.shadows,this.glow,this.halo,this.spots,this.tracks,this.dust]
   }
 
-  private car(v:Vehicle,player:boolean,brake:boolean,police:boolean,roll=0,pitch=0,friend=-1,parked=false,visibility=1){
+  private car(v:Vehicle,player:boolean,brake:boolean,police:boolean,roll=0,pitch=0,friend=-1,parked=false,visibility=1,riders:0|1|2=parked?0:1){
     const dents=v.dents??0
-    const key=v.kind+':'+v.color
+    const key=v.kind+':'+v.color+(v.kind==='bike'?':'+riders:'')
     const {x,z,heading:h}=v
     // Между пакетами положение друга продолжаем по местному профилю.
     const ramp=player||friend>=0?crossingPose(this.stage.roads,x,z,h,v.kind):undefined
@@ -135,7 +135,7 @@ export class Actors {
     if(player) {
       if(key!==this.current || !this.playerCar){
         if(this.playerCar)this.stage.scene.remove(this.playerCar)
-        this.playerCar=makeCar(v.kind,v.color,true)
+        this.playerCar=makeCar(v.kind,v.color,true,riders)
         this.effects.attach(this.playerCar)
         this.stage.scene.add(this.playerCar)
         this.current=key
@@ -147,7 +147,7 @@ export class Actors {
       const o=this.friends[friend]
       if(o.key!==key || !o.car){
         if(o.car)this.stage.scene.remove(o.car)
-        o.car=makeCar(v.kind,v.color,true)
+        o.car=makeCar(v.kind,v.color,true,riders)
         o.fx??=new CarEffects()
         o.fx.attach(o.car)
         this.stage.scene.add(o.car)
@@ -159,7 +159,7 @@ export class Actors {
     } else {
       let m=this.autos.get(key)
       if(!m) {
-        const car=makeCar(v.kind,v.color).children[0] as T.Mesh
+        const car=makeCar(v.kind,v.color,false,riders).children[0] as T.Mesh
         m=new T.InstancedMesh(car.geometry,car.material,36)
         m.name=key
         m.count=0;m.receiveShadow=true
@@ -184,6 +184,7 @@ export class Actors {
     const n=Math.max(this.stage.night,clamp((-y-2)*.24,0,.8))
     const active=!parked&&(player||friend>=0||brake||n>.1)
     if(active)for(const side of [-1,1]){
+      if(front.x===0&&side===-1)continue
       const rx=x+side*rear.x*cs-sn*rear.z,rz=z+side*rear.x*sn+cs*rear.z
       const ax=x+side*front.x*cs-sn*front.z,az=z+side*front.x*sn+cs*front.z
       const d=brake?1.18:.66
@@ -215,8 +216,9 @@ export class Actors {
     const h=m.heading,dx=Math.sin(h),dz=-Math.cos(h)
     if(skidding && distance>.27) {
       this.lastSkid={x:m.x,z:m.z}
-      for(const side of [-.77,.77]){
-        const x=m.x-dz*side-dx*1.41,z=m.z+dx*side-dz*1.41
+      const bike=player.vehicle.kind==='bike',axle=bike?.65:1.41
+      for(const side of bike?[0]:[-.77,.77]){
+        const x=m.x-dz*side-dx*axle,z=m.z+dx*side-dz*axle
         const level=crossingPose(this.stage.roads,x,z,h)?.y??m.y
         this.trails.push({x,z,y:level+.012,heading:h,len:clamp(distance,.33,1.5)+.1,life:5})
         if(this.smoke.length<40)this.smoke.push({x,z,y:m.y+.18,heading:Math.random()*TAU,len:1.55,life:.86})
@@ -259,8 +261,11 @@ export class Actors {
       this.shadows.add(m.x,m.y+.01,m.z,m.heading,.79,.98,0x282426)
     } else {
       const car=hero.vehicle
-      this.car({x:m.x,y:m.y,z:m.z,heading:m.heading,...car},true,m.brake,car.kind==='police'&&m.boosting)
-      this.effects.update(car.kind,dt,m.speed,m.steer,stage.night,m.brake,m.roll,m.pitch,car.dents)
+      const bike=car.kind==='bike'
+      const riders=bike&&(net.driver||net.passengerOf(net.id))?2:1
+      this.car({x:m.x,y:m.y,z:m.z,heading:m.heading,...car},true,m.brake,car.kind==='police'&&m.boosting,
+        bike?m.roll:0,0,-1,false,1,riders)
+      this.effects.update(car.kind,dt,m.speed,m.steer,stage.night,m.brake,bike?0:m.roll,m.pitch,car.dents)
     }
     for(const o of this.friends)if(o){
       if(o.car)o.car.visible=false
@@ -286,7 +291,8 @@ export class Actors {
       }else {
         const vehicle={x,y,z,heading:h,kind:k,color:c,vx,vz,dents:f.pose.dents}
         this.friendCars.push(vehicle)
-        this.car(vehicle,false,!!(flags&bitBrake),!!(flags&bitSiren),0,0,f.slot)
+        this.car(vehicle,false,!!(flags&bitBrake),!!(flags&bitSiren),f.pose.lean??0,0,f.slot,false,1,
+          k==='bike'&&net.passengerOf(f.id)?2:1)
         o.fx!.update(k,dt,vx*Math.sin(h)-vz*Math.cos(h),0,stage.night,!!(flags&bitBrake),0,0,f.pose.dents)
       }
     }

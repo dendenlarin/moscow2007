@@ -79,7 +79,7 @@ export class Player {
     const id=place.id
     const offset=drivingOffset(this.roads,id,Math.min(1,((this.roads.attr[id]>>>4)&15)-1))
     const pt=place.court===undefined?this.roads.point(id,place.t,offset):place
-    this.motion.snap({...pt,y:pt.y+.09})
+    this.motion.snap({...pt,y:pt.y+.09,kind:this.car.kind})
     this.prior={x:Infinity,z:Infinity}
     this.offRoad=false
     this.screenRoad=pt.court===undefined?this.roads.name(id)||'Москва':driveway
@@ -122,6 +122,7 @@ export class Player {
       m.stop()
     }
     this.passenger.dents=readDents(p.dents)
+    m.roll=p.lean??0
     m.x=p.x;m.z=p.z;m.y=p.y;m.heading=p.h
     m.vx=p.vx;m.vz=p.vz
     m.speed=p.vx*Math.sin(p.h)-p.vz*Math.cos(p.h)

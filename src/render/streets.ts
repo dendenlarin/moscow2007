@@ -32,7 +32,7 @@ export interface Decor {
 }
 export const groundY=.085
 export { paints }
-const parkedModels:CarKind[]=['classic','hatch','sedan','classic','suv','hatch','van','sedan']
+const parkedModels:CarKind[]=['classic','hatch','sedan','classic','suv','hatch','van','sedan','wagon','compact','trail','classic','bike','wagon','compact','hatch']
 const chalk=0xe6e1d4
 const cableStreets=new Set(['Тверская улица','1-я Тверская-Ямская улица','Моховая улица',
   'улица Охотный Ряд','Театральный проезд','проспект Мира','Ленинградский проспект','Ленинский проспект',

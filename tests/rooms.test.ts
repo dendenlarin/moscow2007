@@ -397,3 +397,20 @@ test('Пассажир и наблюдатель видят повреждённ
   hero.leaveSeat()
   assert.ok(!hero.car.dents)
 })
+
+test('Мотоцикл в комнате сохраняет наклон и допускает второго седока',async t=>{
+  const {join}=await harness(t),a=await join(),b=await join(a.code)
+  a.send({type:'move',pose:{...start,k:'bike',lean:-.43}})
+  const frame=await b.read('frame',f=>f.poses.some(([id,p])=>id===a.id&&p.k==='bike'))
+  const p=frame.poses.find(([id])=>id===a.id)![1]
+  assert.equal(p.lean,-.43)
+  b.send({type:'move',pose:{...start,f:bitFoot}})
+  b.send({type:'seat',driver:a.id})
+  await a.read('roster',r=>r.members.some(m=>m.id===b.id&&m.driver===a.id))
+  const {hero}=fixture()
+  hero.ride(p,.02)
+  assert.equal(hero.vehicle.kind,'bike')
+  assert.equal(hero.motion.roll,-.43)
+  hero.leaveSeat()
+  assert.equal(hero.vehicle.kind,'sedan')
+})
