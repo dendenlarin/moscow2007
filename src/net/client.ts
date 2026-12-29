@@ -52,6 +52,7 @@ export class Friend {
     Object.assign(r,from)
     r.dents=from.dents;r.lean=from.lean
     if(!b){
+      if(from.f&bitAway)return
       const seconds=clamp((t-first.t)*.001,0,.18)
       r.x+=r.vx*seconds;r.z+=r.vz*seconds
       return
