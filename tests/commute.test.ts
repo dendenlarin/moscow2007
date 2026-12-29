@@ -30,7 +30,8 @@ test('Вход с улицы. Обычным шагом через все пер
     assert.equal(trip.station,s)
     const x=(e.inside.x-s.x)*s.tz-(e.inside.z-s.z)*s.tx
     const z=(e.inside.x-s.x)*s.tx+(e.inside.z-s.z)*s.tz
-    const hall=s.rooms.find(r=>r.zone==='passage'&&r.a.z*z>0)!
+    const hall=s.rooms.filter(r=>r.half>3&&r.zone==='passage'&&r.a.z*z>0)
+      .reduce((a,b)=>Math.abs(a.a.z-z)<Math.abs(b.a.z-z)?a:b)
     const cross=(hall.a.z+hall.b.z)/2
     const a=metroPoint(s,x,cross),b=metroPoint(s,0,cross)
     for(const to of [a,b,s])walk(trip,to)
@@ -46,7 +47,7 @@ test('Вход с улицы. Обычным шагом через все пер
   }
 })
 
-test('Поездки из ссылки в четырёх направлениях. Камера, ограничения платформы, высота сетевого игрока и прибытие',()=>{
+test('Поездки из ссылки по всем перегонам в обе стороны. Камера, ограничения платформы, высота сетевого игрока и прибытие',()=>{
   const {hero}=fixture(),trip=new Commute(hero),m=hero.motion
   assert.ok(!trip.start('левый-адрес',null,0))
   for(const t of trip.metro.trains){
@@ -63,7 +64,7 @@ test('Поездки из ссылки в четырёх направления�
     for(let i=0;i<700;i++){
       trip.update(t.duration/701)
       const pose=snapshot(hero,false)
-      assert.ok(pose.y> -42&&pose.y<42)
+      assert.ok(pose.y> -80&&pose.y<42,t.from.name+' '+pose.y)
       assert.ok(distance(m,r.pose(trip.ride.elapsed))<.001)
       if(i===350){
         assert.ok(trip.interact())

@@ -1,4 +1,5 @@
 import {createMetro,type MetroEntrance,type MetroFloor,type MetroPose} from '../world/metro.ts'
+import {northBelt} from '../world/metro-north.ts'
 import {ground} from '../world/relief.ts'
 import type {StreetTransit} from './street-transit.ts'
 import type {Player} from './player.ts'
@@ -45,6 +46,9 @@ export class Commute {
     if(hero.inMetro&&ride.action)return 'E · Сесть до станции «'+this.metro.board(hero.motion.x,hero.motion.z)?.name+'»'
     if(ride.hint)return (ride.action?'E · '+ride.action+'  /  ':'')+ride.hint
     if(hero.inMetro&&this.floor){
+      const deep=(this.station?.depth??0)>40
+      if(deep&&this.floor.zone==='stairs')return 'Эскалатор  ·  Середина для прохода пешком'
+      if(deep&&this.floor.zone==='platform')return 'К открытым дверям  ·  Выход через эскалатор'
       if(this.floor.zone==='platform')return 'К открытым дверям  ·  Выходы в торцах'
       if(this.floor.zone==='passage')return 'К поездам через турникеты'
       if(this.floor.zone==='lobby')return 'Вниз к поездам  ·  Наверх в город'
@@ -66,7 +70,7 @@ export class Commute {
     const station=this.metro.stations.find(s=>s.id===from)
     if(!station)return false
     const e=station.entrances.find(e=>e.seed===door)??station.entrances[0]
-    const r=this.metro.rides.filter(r=>r.from===from&&r.to===to)[15]
+    const r=this.metro.rides.filter(r=>r.from===from&&r.to===to)[12]
     const hero=this.hero
     const road=hero.roads.stop(e.outside,160,0)
     if(!road)return false
@@ -143,10 +147,14 @@ export class Commute {
   walk(input:Control,yaw:number,dt:number){
     const s=this.station
     if(!s||this.ride.active)return
-    const m=this.hero.motion,n=Math.max(1,Math.ceil(dt*6.8/.18))
+    const m=this.hero.motion,n=Math.max(1,Math.ceil(dt*7.55/.18))
     for(let i=0;i<n;i++){
       const {x,z}=m,y=this.y
       m.walk(input,yaw,dt/n)
+      if(this.floor?.zone==='stairs'){
+        const shift=northBelt(s,m)*dt/n
+        m.x+=s.tx*shift;m.z+=s.tz*shift
+      }
       if(m.x===x&&m.z===z)continue
       const dx=m.x-x,dz=m.z-z
       if(this.step(m.x,m.z,y))continue

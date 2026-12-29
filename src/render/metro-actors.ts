@@ -104,7 +104,8 @@ export class MetroActors {
     if(station){
       for(const longitudinal of [-68,-58,-42,-37,-21,-8,5,12,24,33,45,56,69]){
         const side=longitudinal%2===0?1:-1
-        const point=metroPoint(station,side*3.12,longitudinal+.45)
+        const point=metroPoint(station,side*(station.depth>40?station.halfWidth-1.6:3.12),longitudinal+.45)
+        if(trip.metro.floor(point.x,point.z,station.y)?.zone!=='platform')continue
         const d=dist2(point,camera.position)
         if(d>(stage.lowDetail?29:51)**2||d<1.6)continue
         const body=this.waiting[count]??=makePerson(count+2)

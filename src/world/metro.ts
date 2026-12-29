@@ -1,8 +1,10 @@
 import {clamp,dist2,mix,type Vec} from '../math.ts'
 import {portals} from './academic.ts'
+import {northRail,northStations,northTunnels} from './metro-north.ts'
+import {southStations,southTunnels} from './metro-south.ts'
 import {ground} from './relief.ts'
 
-export type MetroId='leninsky'|'akademicheskaya'|'profsoyuznaya'
+export type MetroId='oktyabrskaya'|'shabolovskaya'|'leninsky'|'akademicheskaya'|'profsoyuznaya'|'cheryomushki'|'kaluzhskaya'
 export type MetroPoint=Vec & {y:number}
 export type MetroPose=MetroPoint & {heading:number}
 type Height=(x:number,z:number)=>number
@@ -43,7 +45,7 @@ const margin=.31,stairHalf=2.84,passageHalf=2.55,lobbyHalf=3.68
 const hallHeight=3.28
 const pt=(x:number,y:number,z:number):MetroPoint=>({x,y,z})
 
-function station(id:MetroId,name:string,depth:number,north:Vec,south:Vec,halfWidth:number,height:Height):MetroStation {
+export function station(id:MetroId,name:string,depth:number,north:Vec,south:Vec,halfWidth:number,height:Height):MetroStation {
   const x=(north.x+south.x)/2,z=(north.z+south.z)/2
   const length=Math.hypot(south.x-north.x,south.z-north.z)
   const tx=(south.x-north.x)/length,tz=(south.z-north.z)/length
@@ -60,11 +62,11 @@ function station(id:MetroId,name:string,depth:number,north:Vec,south:Vec,halfWid
 }
 
 type Door=Vec & {seed:number; top?:Vec; bottom?:Vec}
-const door=(seed:number,x:number,z:number,bottom?:Vec):Door=>({seed,x,z,bottom})
+export const door=(seed:number,x:number,z:number,bottom?:Vec):Door=>({seed,x,z,bottom})
 
 // Один поперечный переход, турникеты и лестница к торцу острова.
 // У наземного павильона поперечный зал находится на уровне улицы.
-function concourse(s:MetroStation,line:number,doors:Door[],height:Height,pavilionWidth=0){
+export function concourse(s:MetroStation,line:number,doors:Door[],height:Height,pavilionWidth=0){
   const sign=Math.sign(line),p=metroPoint(s,0,line)
   // Поперечный пол должен проходить над сводами высотой 3,38 м.
   const y=pavilionWidth?height(doors[0].x,doors[0].z):Math.max(s.y+3.68,height(p.x,p.z)-4.08)
@@ -114,7 +116,7 @@ function concourse(s:MetroStation,line:number,doors:Door[],height:Height,pavilio
 
 // Отсекаем проёмы соседних комнат на общей границе. Тот же остаток
 // стены участвует и в отрисовке, и в проверке углов прохода.
-function walls(s:MetroStation){
+export function walls(s:MetroStation){
   for(const room of s.rooms){
     const {a,b,half,height,zone}=room
     if(zone!=='platform')for(const side of sides){
@@ -161,14 +163,14 @@ function stationsFor(height:Height){
   concourse(len,121,[door(6969,-2200.2,4812.1)],height,14.45)
   const stations=[len,ak,prof]
   for(const s of stations)walls(s)
-  return stations
+  return [...northStations(height),...stations,...southStations(height)]
 }
 
 // У павильонов Ленинского проспекта и лестниц Профсоюзной перенос
 // знака «М» на ближайшую магистраль уводил его от настоящего входа.
 let streetDoors:MetroEntrance[]|undefined
 export function streetEntrance(x:number,z:number,seed:number){
-  if(x> -1900||x< -3700||z<4550||z>8150)return
+  if(!(x>=-3700&&x<=-1900&&z>=4550&&z<=8150||x>=-741&&x<=-447&&z>=2090&&z<=3480))return
   streetDoors??=stationsFor(()=>0).flatMap(s=>s.id==='akademicheskaya'?[]:s.entrances)
   return streetDoors.find(e=>e.seed===seed&&Math.abs(e.x-x)<.15&&Math.abs(e.z-z)<.15)
 }
@@ -182,7 +184,7 @@ function surface(s:MetroStation,x:number,z:number,nearY:number|undefined):MetroF
     if(delta>=best)continue
     room=r;level=y;best=delta
   }
-  if(!room)return
+  if(!room||northRail(s,room,x,margin))return
   for(const w of s.walls){
     if(w.a.z!==w.b.z||Math.abs(z-w.a.z)>=margin||Math.abs(level-w.a.y)>1)continue
     if(x>w.a.x-margin&&x<w.b.x+margin)return
@@ -214,7 +216,7 @@ export type MetroRide={
 
 // Игровая ось по серединам двух линий местной выборки. На концах
 // касательные совпадают с перронами. Оба тоннеля и вагоны берут одни сечения.
-function tunnel(north:MetroStation,south:MetroStation,bends:number[][]):MetroTunnel {
+export function tunnel(north:MetroStation,south:MetroStation,bends:number[][]):MetroTunnel {
   const path=[metroPoint(north,0,north.halfLength),...bends.map(([x,z])=>({x,z})),metroPoint(south,0,-south.halfLength)]
   const tangents=path.map((_,i)=>{
     if(i===0)return north
@@ -303,12 +305,14 @@ function boardingPoints(t:MetroTrain):MetroRide[] {
 
 /** Нужен уже загруженный рельеф. Высоты вычисляются один раз при создании плана. */
 export function createMetro(height:Height=ground){
-  const stations=stationsFor(height),[len,ak,prof]=stations
+  const stations=stationsFor(height),[ok,sh,len,ak,prof,ch,ka]=stations
   const entrances=stations.flatMap(s=>s.entrances)
   const tunnels=[
+    ...northTunnels(ok,sh,len),
     tunnel(len,ak,[[-2211,4817],[-2519,5194],[-2571,5268],[-2617,5357],[-2638,5425],
       [-2732,5929],[-2750,6023],[-2809,6674],[-2821,6721],[-2838,6765],[-2856,6802]]),
-    tunnel(ak,prof,[[-3011,7067],[-3112,7244],[-3346,7629],[-3537.5,7932.1]])
+    tunnel(ak,prof,[[-3011,7067],[-3112,7244],[-3346,7629],[-3537.5,7932.1]]),
+    ...southTunnels(prof,ch,ka)
   ]
   const trains=tunnels.flatMap(link=>sides.map(side=>train(link,side)))
   const rides=trains.flatMap(boardingPoints)
@@ -324,7 +328,8 @@ export function createMetro(height:Height=ground){
   function floor(x:number,z:number,nearY?:number){
     if(!Number.isFinite(x)||!Number.isFinite(z))return
     for(const s of stations){
-      if(Math.abs(x-s.x)>150||Math.abs(z-s.z)>150)continue
+      const extent=s.id==='kaluzhskaya'?225:160
+      if(Math.abs(x-s.x)>extent||Math.abs(z-s.z)>extent)continue
       const p=local(s,{x,z})
       return surface(s,p.x,p.z,nearY)
     }

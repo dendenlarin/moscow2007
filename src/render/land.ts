@@ -3,6 +3,8 @@ import {miniField} from './minifield.ts'
 import {fitness} from './fitness.ts'
 import {yardObject} from './yard-objects.ts'
 import {track} from './railway.ts'
+import {southMouth} from './metro-south.ts'
+import {southMouths} from '../world/metro-south.ts'
 import {streetEntrance} from '../world/metro.ts'
 import {metroExit} from '../world/academic.ts'
 import {embankment} from './quays.ts'
@@ -146,6 +148,11 @@ export function terrain(b: Batch, decor: Decor, g: Roads, city: CityData, f: Fea
     if(kind===STOP&&p.length===10)return // Платформы трамвая собираются с табличками в roadside.
     if(kind===METRO&&(metroExit(f.x,f.z,f.seed)||Math.hypot(f.x-2095.8,f.z-843.1)<35))return
     if(kind===METRO){
+      const mouths=relief&&southMouths(relief,f.x,f.z,f.seed)
+      if(mouths){
+        for(const p of mouths)southMouth(b,p,decor)
+        return
+      }
       const entry=streetEntrance(f.x,f.z,f.seed)
       if(entry){
         const {x,z,heading:h}=entry.outside

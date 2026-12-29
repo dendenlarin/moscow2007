@@ -8,12 +8,14 @@ import {createMetro,metroDoors,metroPoint,trackOffset,type MetroStation} from '.
 import {clearOfRoads} from '../src/render/streets.ts'
 import {MetroView} from '../src/render/metro.ts'
 
-const metro=createMetro(),[len,ak,prof]=metro.stations
+const metro=createMetro(),[ok,sh,len,ak,prof,ch,ka]=metro.stations
 const close=(a:number,b:number,eps=1e-6)=>assert.ok(Math.abs(a-b)<eps,a+' ≠ '+b)
 
 test('Оси платформ по локальной карте, глубина от рельефа и независимость от высотного нуля',()=>{
   assert.deepEqual(metro.stations.map(s=>[s.id,s.depth,s.entrances.length]),[
-    ['leninsky',16,2],['akademicheskaya',8.5,8],['profsoyuznaya',7,6]
+    ['oktyabrskaya',50,1],['shabolovskaya',46.5,1],
+    ['leninsky',16,2],['akademicheskaya',8.5,8],['profsoyuznaya',7,6],
+    ['cheryomushki',8.5,8],['kaluzhskaya',10,10]
   ])
   for(const [s,north,south] of [
     [ak,{x:-2882.7,z:6856.4},{x:-2965.9,z:6992.3}],
@@ -27,7 +29,7 @@ test('Оси платформ по локальной карте, глубина
     close(s.y,model.ground(s.x,s.z)-s.depth)
     close(shifted.stations[i].y,s.y+13)
     close(dir(s.heading).x,s.tx);close(dir(s.heading).z,s.tz)
-    assert.ok(s.tx<0&&s.tz>0)
+    assert.ok((s===sh?s.tx>0:s.tx<0)&&s.tz>0)
     assert.equal(metro.floor(s.x,s.z)?.zone,'platform')
     assert.equal(metro.exit(s.x,s.z),undefined)
     assert.equal(metro.board(s.x,s.z),undefined)
@@ -39,14 +41,16 @@ test('Оси платформ по локальной карте, глубина
 
 test('Каждый вход соответствует точке карты, выход ставит ноги вне стен, вырезов и асфальта',async()=>{
   const world=city(),nodes=new Set<string>()
-  for(const [layer,i,j] of [['grounds',-2,3],['archive',-2,3],['archive',-1,2],['archive',-2,2]] as const){
+  for(const [layer,i,j] of [['grounds',-2,3],['archive',-2,3],['archive',-1,2],['archive',-2,2],['archive',-1,1]] as const){
     for(const [kind,,,seed,x,z] of json('map/'+layer+'/'+i+'_'+j+'.bin')){
       if(kind===14)nodes.add([seed,(20480*i+x)/10,(20480*j+z)/10].join())
     }
   }
-  assert.equal(new Set(metro.entrances.map(e=>e.id)).size,16)
+  assert.equal(new Set(metro.entrances.map(e=>e.id)).size,36)
   for(const e of metro.entrances){
-    assert.ok(nodes.has([e.seed,e.x,e.z].join()),e.id)
+    // На юге из 10 условных значков восстановлено 18 отдельных лестниц.
+    // Соответствие каждого марша архиву проверяет metro-south.test.ts.
+    if(e.station!==ch.id&&e.station!==ka.id)assert.ok(nodes.has([e.seed,e.x,e.z].join()),e.id)
     assert.equal(metro.entrance(e.x,e.z),e)
     assert.equal(metro.exit(e.inside.x,e.inside.z),e)
     const {x,y,z}=e.outside
@@ -72,7 +76,8 @@ function local(s:MetroStation,p:Vec){
 test('С каждой верхней ступени через переход, кассы и открытый турникет до центра платформы и обратно',()=>{
   for(const s of metro.stations)for(const e of s.entrances){
     const start=local(s,e.inside)
-    const cross=s.rooms.find(r=>r.zone==='passage'&&r.a.z*start.z>0)!
+    const cross=s.rooms.filter(r=>r.half>3&&r.zone==='passage'&&r.a.z*start.z>0)
+      .reduce((a,b)=>Math.abs(a.a.z-start.z)<Math.abs(b.a.z-start.z)?a:b)
     const z=(cross.a.z+cross.b.z)/2
     const way=[start,{x:start.x,z},{x:0,z},{x:0,z:0}]
     const zones=new Set<string>()
@@ -116,8 +121,8 @@ test('Пути, зазор вдоль края, все сплошные пред
 })
 
 test('Два непрерывных пути на перегон, касательные, высоты и рельсы совпадают на торцах',()=>{
-  assert.equal(metro.tunnels.length,2)
-  assert.deepEqual(metro.tunnels.map(t=>[t.north.id,t.south.id]),[[len.id,ak.id],[ak.id,prof.id]])
+  assert.equal(metro.tunnels.length,6)
+  assert.deepEqual(metro.tunnels.map(t=>[t.north.id,t.south.id]),[[ok.id,sh.id],[sh.id,len.id],[len.id,ak.id],[ak.id,prof.id],[prof.id,ch.id],[ch.id,ka.id]])
   for(const link of metro.tunnels){
     const [south,north]=metro.trains.filter(t=>t.tunnel===link)
     assert.equal(south.from,link.north);assert.equal(north.from,link.south)
@@ -154,8 +159,8 @@ test('Два непрерывных пути на перегон, касател
 })
 
 test('Посадка в обе стороны, разгон после закрытия дверей и высадка на доступную сторону',()=>{
-  assert.equal(metro.trains.length,4)
-  assert.equal(metro.rides.length,4*8*4)
+  assert.equal(metro.trains.length,12)
+  assert.equal(metro.rides.length,12*8*4)
   assert.equal(new Set(metro.rides.map(r=>r.id)).size,metro.rides.length)
   for(const train of metro.trains){
     assert.equal(train.state(0).doors,1)
