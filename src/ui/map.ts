@@ -1,3 +1,4 @@
+import type {StopPin,MapLine} from '../world/transit-map.ts'
 import {elevation} from '../world/relief.ts'
 import {probeHeight} from './topography.ts'
 import {showProfile} from './profile.ts'
@@ -19,8 +20,10 @@ export function mapPanel(){
       <canvas id="big-map" aria-label="Схема дорог Москвы. Нажмите на улицу, чтобы выбрать цель"></canvas>
       <section id="map-panel" class="map-panel">
         <label class="search">${icon('find')}<input type="search" autocomplete="off" id="search" placeholder="Улица, дом или место" aria-label="Поиск по карте"></label>
+        <div id="line-picker" hidden></div>
         <div id="map-list" class="scroll"></div>
       </section>
+      <button id="transit" data-do="transit" title="Показать рейсы и станции" aria-pressed="false">${icon('transit',20)} Транспорт</button>
       <button id="relief" data-do="relief" title="Карта высот" aria-pressed="false" aria-label="Рельеф">${icon('relief',20)}<span>Рельеф</span></button>
       <div id="legend" hidden><div><span>Высота</span><strong id="height"></strong></div><i></i><div><span>110 м</span><span>180</span><span>255 м</span></div></div>
       <div class="map-tools">
@@ -35,7 +38,7 @@ export function mapPanel(){
   `
 }
 
-type Anchor=Pick<Place,'target'|'title'|'view'>&{house?:AddressInfo}
+type Anchor=Pick<Place,'target'|'title'|'view'>&{house?:AddressInfo;stop?:StopPin}
 const normal=cleanName
 const compact=()=>innerWidth<740 || innerHeight<500
 export class BigMap {
@@ -50,7 +53,9 @@ export class BigMap {
   private wide=0
   private tall=0
   private shift=0
-  private markers:{p:Vec;place:Place;width:number}[]=[]
+  private markers:{p:Vec;place:Anchor;width:number}[]=[]
+  private lines?:MapLine[]
+  private stops:StopPin[]=[]
   private results:Anchor[]=[]
   private dragging=false
   private pressed:Vec={x:0,z:0}
@@ -80,7 +85,7 @@ export class BigMap {
       if(e.key!=='Enter')return
       e.preventDefault()
       const current=this.search.value
-      if(splitAddress(current).no)await this.searching
+      if(!this.lines&&splitAddress(current).no)await this.searching
       if(this.canvas.isConnected&&this.search.value===current&&this.results.length)this.choose(this.results[0],true)
     })
     this.canvas.addEventListener('wheel',e=>{
@@ -176,7 +181,7 @@ export class BigMap {
     label('height','≈ '+Math.round(h)+' м')
   }
   private ensureBook(){
-    if(this.book||this.searching)return
+    if(this.lines||this.book||this.searching)return
     this.unavailable=false
     this.searching=openAddresses().then(book=>{this.book=book}).catch(()=>{this.unavailable=true})
       .finally(()=>{
@@ -236,7 +241,45 @@ export class BigMap {
     }
     this.choose({title:target.court!==undefined?'Дворовый проезд':g.name(target.id)||'Точка на карте',target})
   }
+  private setLines(active:boolean,i=-1){
+    const select=$('line-picker')
+    show('line-picker',active)
+    $('transit').setAttribute('aria-pressed',String(active))
+    this.search.placeholder=active?'Остановка или номер':'Улица, дом или место'
+    this.search.value=''
+    const all=active?this.atlas.lines:[]
+    this.lines=active?(all[i]?[all[i]]:all):undefined
+    this.stops=this.lines?.flatMap(l=>l.stops)??[]
+    select.innerHTML=active?['Все',...all.map(l=>l.number)].map((name,k)=>
+      '<button data-do="line" data-i="'+(k-1)+'" style="--ink:'+(all[k-1]?.color??gold)+'" aria-pressed="'+(k-1===i)+'" title="'+(all[k-1]?.title??'Все линии')+'">'+name+'</button>').join(''):''
+    this.selected=undefined
+    this.preview=null
+    this.probe=undefined
+    show('destination',false)
+    if(active){
+      // Вне района маршрутов начинаем с ближайшего участка, в районе оставляем текущий масштаб.
+      if(!this.stops.some(s=>dist2(s,this.center)<(Math.min(this.wide,this.tall)*.36/this.k)**2)){
+        const p=this.hero.motion
+        const closest=this.stops.reduce<StopPin|undefined>((a,b)=>a&&dist2(a,p)<dist2(b,p)?a:b,undefined)
+        if(closest){this.center={x:closest.x,z:closest.z};this.k=.106}
+      }
+    }
+    this.list()
+    if(compact())show('map-list',false)
+  }
   private list(){
+    if(this.lines){
+      const q=normal(this.search.value),p=this.hero.motion
+      const rows=this.stops.filter(s=>!s.entrance&&normal(s.title).includes(q))
+        .sort((a,b)=>dist2(a,p)-dist2(b,p))
+      this.results=rows.map(stop=>({title:stop.title,target:stop.target,stop}))
+      const list=$('map-list')
+      list.innerHTML=rows.map((s,i)=>'<button data-do="select" data-i="'+i+'"><b class="service-number" style="--ink:'+s.color+'">'+s.number+'</b><span>'+escapeText(s.label)+'</span><small>'+formatDistance(distance(p,s))+'</small></button>').join('')||
+        '<p class="no-matches">Нет остановок. Выбери все линии или сократи запрос.</p>'
+      list.scrollTop=0
+      show('map-list',true)
+      return
+    }
     const query=normal(this.search.value)
     const g=this.atlas.roads
     this.results=this.atlas.places.filter(p=>!query||normal(p.title).includes(query)||
@@ -287,7 +330,7 @@ export class BigMap {
     const g=this.atlas.roads,where=this.journey
     const name=place.target.court!==undefined?'Дворовый проезд':g.name(place.target.id)
     const house=place.house
-    const about=house?evidence(house):place.view
+    const about=house?evidence(house):place.stop?{facts:'От дороги до посадки около '+formatDistance(distance(place.target,place.stop)),note:place.stop.note}:place.view
     $('destination').innerHTML=`
       <div class="destination-title">
         ${icon('pin',22)}
@@ -306,6 +349,7 @@ export class BigMap {
     this.profile()
     if(focus){
       this.center=house?{x:(house.x+place.target.x)*.5,z:(house.z+place.target.z)*.5}:{x:place.target.x,z:place.target.z}
+      if(place.stop)this.center={x:(place.stop.x+place.target.x)/2,z:(place.stop.z+place.target.z)/2}
       this.k=house?clamp(Math.min(this.tall*.38,this.wide*.52)/(80+distance(house,place.target)),.68,2.12):Math.max(this.k,.4)
       this.frameProfile()
     }
@@ -313,7 +357,16 @@ export class BigMap {
   }
   action(type:string,i:number){
     switch(type){
-      case 'relief':this.toggleRelief(!this.atlas.relief);break
+      case 'transit':{
+        if(this.atlas.relief)this.toggleRelief(false)
+        this.setLines(!this.lines)
+        break
+      }
+      case 'line':this.setLines(true,i);break
+      case 'relief':
+        if(this.lines)this.setLines(false)
+        this.toggleRelief(!this.atlas.relief)
+        break
       case 'myself':this.center={x:this.hero.motion.x,z:this.hero.motion.z};this.k=.29;break
       case 'fit':{
         const [l,t,r,b]=this.atlas.roads.meta.bounds
@@ -362,25 +415,52 @@ export class BigMap {
     paintRoute(ctx,this.center,this.k,this.preview??this.journey.route)
     const player=this.from(this.hero.motion)
     this.markers.length=0
+    if(this.lines){
+      ctx.save()
+      ctx.scale(this.k,this.k)
+      ctx.translate(-this.center.x,-this.center.z)
+      ctx.lineWidth=4/this.k
+      ctx.lineJoin='round'
+      for(const line of this.lines){
+        ctx.beginPath()
+        for(const q of line.path)ctx.lineTo(q.x,q.z)
+        ctx.strokeStyle=line.color
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
     ctx.textAlign='left'
     ctx.font='800 13px '+font
     ctx.lineJoin='round'
-    for(const place of this.atlas.places) {
-      const o=this.from(place.target)
-      if(Math.abs(o.x)>w*.5+this.shift||Math.abs(o.z)>h/2 || dist2(o,player)<18**2)continue
-      const near=this.markers.some(q=>dist2(q.p,o)<18**2)
-      if(near)continue
-      const width=ctx.measureText(place.title).width+18
-      const visible=!this.markers.some(q=>Math.abs(o.z-q.p.z)<26 && o.x-q.p.x<q.width+7 && q.p.x-o.x<width+7)
-      ctx.beginPath();ctx.arc(o.x,o.z,5.3,0,Math.PI*2)
-      ctx.fillStyle='#ffcb6b';ctx.fill()
+    for(const place of this.lines?this.stops:this.atlas.places){
+      const stop='entrance' in place?place:undefined
+      if(stop?.entrance&&this.k<.48)continue
+      const o=this.from(stop??place.target)
+      if(Math.abs(o.x)>w*.5+this.shift||Math.abs(o.z)>h/2 || !stop&&dist2(o,player)<18**2)continue
+      if(this.markers.some(q=>dist2(q.p,o)<(stop?9:18)**2))continue
+      const title=stop?.label??place.title
+      const width=ctx.measureText(title).width+18
+      const visible=!stop?.entrance&&(!stop||this.k>.052||stop.number==='М6')&&
+        !this.markers.some(q=>Math.abs(o.z-q.p.z)<26 && o.x-q.p.x<q.width+7 && q.p.x-o.x<width+7)
+      ctx.beginPath();ctx.arc(o.x,o.z,stop?.entrance?4:5.3,0,Math.PI*2)
+      ctx.fillStyle=stop?.color??'#ffcb6b';ctx.fill()
       ctx.strokeStyle='#131b21';ctx.lineWidth=2.6;ctx.stroke()
       if(visible) {
         ctx.lineWidth=4
-        ctx.strokeText(place.title,o.x+10,o.z+5)
-        ctx.fillStyle='#fff9eb';ctx.fillText(place.title,o.x+10,o.z+5)
+        ctx.strokeText(title,o.x+10,o.z+5)
+        ctx.fillStyle='#fff9eb';ctx.fillText(title,o.x+10,o.z+5)
       }
-      this.markers.push({p:o,place,width:visible?width:0})
+      this.markers.push({p:o,place:stop?{title:stop.title,target:stop.target,stop}:place,width:visible?width:0})
+    }
+    if(this.selected?.stop){
+      const a=this.from(this.selected.stop),b=this.from(this.selected.target)
+      ctx.save()
+      ctx.strokeStyle='#fff5d8';ctx.lineWidth=2.4
+      ctx.setLineDash([3,5])
+      ctx.beginPath();ctx.moveTo(a.x,a.z);ctx.lineTo(b.x,b.z);ctx.stroke()
+      ctx.setLineDash([])
+      ctx.beginPath();ctx.arc(a.x,a.z,9,0,Math.PI*2);ctx.stroke()
+      ctx.restore()
     }
     const dest=this.selected?.target ?? this.journey.target
     if(dest){
@@ -407,6 +487,7 @@ export class BigMap {
     label('scale',sc>=1000?sc/1000+' км':sc+' м')
     $('scale').style.width=sc*this.k+'px'
     const tip=document.querySelector<HTMLElement>('.map-tip')!
+    tip.textContent=this.lines?'Выбери остановку или вход в метро':'Выбери точку на карте'
     tip.hidden=this.atlas.relief||!!this.selected||!$('destination').hidden
   }
 }

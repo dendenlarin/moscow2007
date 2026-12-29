@@ -50,6 +50,14 @@ export class TramService{
     this.received.clear()
   }
 
+  stopName(id:number){
+    const t=this.received.get(id)??this.visible.find(train=>train.id===id)
+    if(!t)return
+    const open='doors' in t?t.doors>0:opening(t)>0
+    const next=platforms.find(stop=>stop.s>=t.s+(open?-.25:.01))??platforms[0]
+    return (open?'':'→ ')+next.name
+  }
+
   private show(trainId:number,s:number,speed:number,doors=0){
     const first=carriage(s)
     const rear=carriage(s-16.4)

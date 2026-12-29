@@ -248,3 +248,27 @@
   .destination-title span {font-size:11px}
   .map-actions button {min-height:36px}
 }
+
+/* На карте загородные интервалы и близкие пары остановок различаем цветом линии. */
+#transit {position:absolute;top:var(--pad);right:calc(var(--right) + 188px);display:flex;align-items:center;justify-content:center;gap:8px;
+  height:44px;padding:0 15px;font-size:14px;font-weight:800;background:#12191fef;box-shadow:var(--shadow);border:var(--thin);border-radius:8px}
+#transit[aria-pressed=true] {color:#171a1c;background:var(--gold)}
+#line-picker {display:flex;gap:5px;padding:9px 10px;border-bottom:var(--thin)}
+#line-picker button,.service-number {background:color-mix(in srgb,var(--ink) 12%,#151c21);color:var(--ink);font-weight:850;font-size:13px;border-radius:6px;padding:6px 4px;line-height:1.15;text-align:center}
+#line-picker button {flex:1;min-width:0;min-height:33px}
+#line-picker button[aria-pressed=true] {color:#11181c;background:var(--ink)}
+.service-number {flex:0 0 42px;font-size:12px}
+#map-list .service-number+span {overflow-wrap:anywhere}
+@media (max-width:740px),(max-height:500px){
+  #transit {right:calc(var(--right) + 183px);font-size:13px;padding:0 10px}
+  #line-picker {padding:5px 7px;gap:4px}
+}
+@media (max-width:650px){
+  #transit {top:calc(var(--pad) + 53px);left:calc(var(--left) + 112px);right:auto;height:38px;min-height:38px}
+  .map-panel:has(#line-picker:not([hidden]))~#transit,.map-panel:has(#line-picker:not([hidden]))~#relief {top:calc(var(--pad) + 98px)}
+  .city-map:has(#legend:not([hidden])) #transit {top:calc(var(--pad) + 101px);left:var(--left)}
+}
+@media (max-width:355px){
+  #transit svg {display:none}
+  #transit {left:calc(var(--left) + 108px)}
+}

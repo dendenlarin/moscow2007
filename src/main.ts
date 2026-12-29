@@ -113,7 +113,7 @@ async function start(){
   const actors=new Actors(stage),guide=new Guide(stage,roads),rain=new Rain(stage)
   const net=new Online(hero,traffic,s)
   const tags=new FriendLabels()
-  const atlas=new Atlas(roads,world,j,net)
+  const atlas=new Atlas(roads,world,j,net,trip.metro,traffic.buses)
   const hud=new Hud(atlas)
   const menu=new Menu(stage,hero,atlas,j,save)
   const sound=new Sound(s)

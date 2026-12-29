@@ -43,8 +43,8 @@ export class StreetTransit {
     return p
   }
 
-  stopName(id:number){
-    return this.traffic.buses.stopName(id)
+  stopName(id:number,tram=false){
+    return (tram?this.traffic.trams:this.traffic.buses).stopName(id)
   }
 
   get hint(){

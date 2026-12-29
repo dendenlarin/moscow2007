@@ -11,8 +11,9 @@ const line=route.path.map(([x,z],i)=>{
   if(i)total+=Math.hypot(x-route.path[i-1][0],z-route.path[i-1][1])*.01
   return {x:x*.01,z:z*.01,s:total}
 })
+export const tramPath:readonly {x:number;z:number}[]=line
 export const loopLength=total
-export const platforms=route.stops.map(([seed,s])=>({seed,s:s*.1}))
+export const platforms=route.stops.map(([seed,s],i)=>({seed,s:s*.1,name:route.names[i]}))
 export const wrapTrack=(s:number)=>s>=0&&s<total?s:(s%total+total)%total
 
 export function onRails(s:number){

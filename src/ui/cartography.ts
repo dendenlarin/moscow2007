@@ -1,3 +1,5 @@
+import {transitMap,type MapLine} from '../world/transit-map.ts'
+import type {BusService} from '../game/buses.ts'
 import type {Commute} from '../game/commute.ts'
 import {bitMetro} from '../net/protocol.ts'
 import {paintRelief} from './topography.ts'
@@ -72,7 +74,9 @@ export class Atlas {
   private heights=false
   get relief(){return this.heights}
   set relief(v:boolean){this.heights=v;this.background=undefined}
-  constructor(g:Roads,world:CityData,j:Journey,net:Online) {
+  private transit?:MapLine[]
+  get lines(){return this.transit??=transitMap(this.roads,this.metro,this.buses.lines)}
+  constructor(g:Roads,world:CityData,j:Journey,net:Online,private metro:Commute['metro'],private buses:BusService) {
     this.net=net
     this.world=world
     this.districts=world.forMap()
