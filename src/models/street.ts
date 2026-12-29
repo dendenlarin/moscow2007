@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { PedestrianImpact } from '../game/pedestrian-impact.ts'
 import { Geometry, paint } from './street/geometry.ts'
 import { signage } from './street/atlas.ts'
 import { kiosk, flowers } from './street/shops.ts'
@@ -314,7 +315,7 @@ export function poseWaitingPerson(group: THREE.Group, time: number, phase: numbe
   // Переносим таз по дуге вокруг щиколоток, сохраняя обе подошвы на месте.
   const reach = (hip - ankle) * scale
   bones[pelvis].position.set(-reach * Math.sin(shift), ankle * scale + reach * Math.cos(shift), 0)
-  bones[pelvis].rotation.y = 0
+  bones[pelvis].rotation.set(0, 0, 0)
   for (let i = 0; i < 2; i++) {
     bones[thigh + i].rotation.set(0, 0, shift)
     bones[shin + i].rotation.x = 0
@@ -324,7 +325,7 @@ export function poseWaitingPerson(group: THREE.Group, time: number, phase: numbe
   bones[head].rotation.set(-0.04 - 0.56 * down, (0.12 * bias - 0.65 * road) * (1 - down) + 0.32 * down, 0.32 * shift)
   bones[arm].rotation.set(-0.08 + 0.04 * bias + 0.59 * sleeve, -0.82 * sleeve * sleeve, 0)
   bones[forearm].rotation.x = 0.18 - 0.08 * bias + 1.32 * sleeve
-  bones[arm + 1].rotation.x = -0.08 - 0.05 * bias + 0.5 * shift
+  bones[arm + 1].rotation.set(-0.08 - 0.05 * bias + 0.5 * shift, 0, 0)
   bones[forearm + 1].rotation.x = 0.2 + 0.09 * bias - 0.4 * shift
 }
 
@@ -359,7 +360,95 @@ export function posePerson(group: THREE.Group, phase: number, speed: number): vo
     height = Math.max(height, reach)
   }
   bones[pelvis].position.set(0, (height + run * 0.084 * swing * swing) * scale, 0)
-  bones[pelvis].rotation.y = -0.115 * swing
+  bones[pelvis].rotation.set(0, -0.115 * swing, 0)
   bones[spine].rotation.set(-lean, (0.222 + 0.098 * run) * swing, 0.025 * swing)
   bones[head].rotation.set(lean * 0.694, -(0.091 + 0.074 * run) * swing, -0.018 * swing)
+}
+
+// Промежуточный кадр для перехода от походки или ожидания к реакции и обратно.
+// Один буфер на все вызовы. Положение меняется только у таза, остальные кости вращаются.
+const previous = new Float64Array(3 + 13 * 3)
+
+/** Накладываем на обычную позу взрослого прохожего. Поворот группы уже
+ * направляет спину по импульсу. Зеркальный вариант меняет опорную руку. */
+export function poseImpactPerson(group: THREE.Group, hit: PedestrianImpact, mirror: number) {
+  const mesh = group.children[0] as THREE.SkinnedMesh
+  const bones = mesh.skeleton.bones
+  const scale: number = mesh.userData.scale
+  const { smoothstep, lerp } = THREE.MathUtils
+  const weight = hit.returning ? 1 - smoothstep(hit.blend, 0, 1)
+    : smoothstep(hit.flight ? hit.fall : hit.step, 0, 0.24)
+  if (weight < 1) {
+    bones[pelvis].position.toArray(previous)
+    for (let i = 0; i < bones.length; i++) {
+      const { x, y, z } = bones[i].rotation
+      previous[3 + i * 3] = x
+      previous[4 + i * 3] = y
+      previous[5 + i * 3] = z
+    }
+  }
+  if (hit.returning) {
+    posePerson(group, hit.stride, hit.speed)
+  } else if (!hit.flight) {
+    const brace = Math.sin(Math.PI * hit.step)
+    posePerson(group, mirror * (1.5 - 4.2 * hit.step), brace * 1.65)
+    bones[spine].rotation.x += 0.24 * brace
+    bones[head].rotation.x -= 0.33 * brace
+    for (let i = 0; i < 2; i++) {
+      bones[arm + i].rotation.z = (i ? 1 : -1) * 0.68 * brace
+      bones[forearm + i].rotation.x += 0.46 * brace
+    }
+  } else {
+    const air = Math.sin(Math.PI * hit.fall)
+    const down = smoothstep(hit.fall, 0, 1)
+    // Сначала поднять голову и плечи, подтянуть стопы под таз, затем распрямить ноги.
+    const sit = smoothstep(hit.rise, 0, 0.53)
+    const plant = smoothstep(hit.rise, 0.16, 0.63)
+    const stand = smoothstep(hit.rise, 0.57, 1)
+    const brace = smoothstep(hit.rise, 0.07, 0.2) - smoothstep(hit.rise, 0.2, 0.4)
+    const crouch = plant - stand
+    const lying = down * (1 - plant)
+    const tilt = 1.49 * lying - 0.18 * crouch
+    const trunk = 1.42 * down * (1 - sit) - 0.59 * (sit - stand)
+    const lean = mirror * (sit - stand)
+    bones[pelvis].rotation.set(tilt, 0, 0)
+    bones[spine].rotation.set(trunk - tilt, 0.12 * lean, 0.13 * lean)
+    bones[head].rotation.set(-0.23 * lying - 0.24 * air + 0.32 * crouch, -0.18 * mirror * lying, 0)
+
+    // У рюкзака и хвоста волос своя толщина. Считаем опору по профилю
+    // модели, пятке и носку без обхода вершин деформированной сетки.
+    const back = Math.max(0.16, mesh.geometry.boundingBox!.max.z / scale - 0.01)
+    let height = back
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, sign = side * mirror
+      const rest = 1.91 + 0.12 * sign
+      const heel = 1.14
+      const reach = back - (hip - knee) * Math.cos(rest) - ankle * Math.cos(heel) - 0.098 * Math.sin(heel)
+      const shinRest = Math.acos(THREE.MathUtils.clamp(reach / (knee - ankle), -1, 1))
+      const upper = rest * lying + (0.53 + 0.20 * sign) * air + 1.19 * crouch
+      const lower = shinRest * lying - (0.39 - 0.16 * sign) * air - 1.04 * crouch
+      const pitch = heel * lying - 0.27 * air
+      // Углы сегментов выше абсолютные. Скелету нужны повороты относительно родителя.
+      bones[thigh + i].rotation.set(upper - tilt, 0, 0)
+      bones[shin + i].rotation.x = lower - upper
+      bones[foot + i].rotation.set(pitch - lower, 0, 0)
+      height = Math.max(height, (hip - knee) * Math.cos(upper) + (knee - ankle) * Math.cos(lower)
+        + ankle * Math.cos(pitch) + (pitch > 0 ? 0.098 : -0.218) * Math.sin(pitch))
+      const push = sit - stand
+      const support = sign > 0 ? brace : 0
+      const spread = 0.43 * lying + (0.74 - 0.24 * sign) * air + 0.58 * push + 0.06 * support
+      bones[arm + i].rotation.set((0.58 + 0.41 * sign) * air - 0.13 * lying
+        + (sign > 0 ? -0.33 : 1.23) * push - 0.65 * support, 0, side * spread)
+      bones[forearm + i].rotation.x = 0.19 * lying + 0.67 * air + 0.51 * push
+    }
+    bones[pelvis].position.set(0, height * scale, 0)
+  }
+  if (weight < 1) {
+    const p = bones[pelvis].position
+    p.set(lerp(previous[0], p.x, weight), lerp(previous[1], p.y, weight), lerp(previous[2], p.z, weight))
+    for (let i = 0; i < bones.length; i++) {
+      const r = bones[i].rotation, j = 3 + i * 3
+      r.set(lerp(previous[j], r.x, weight), lerp(previous[j + 1], r.y, weight), lerp(previous[j + 2], r.z, weight))
+    }
+  }
 }

@@ -107,7 +107,7 @@ export class City {
   private krymsky?:T.Mesh
   private monuments:Monuments
   private shadowChanged=false
-  private world:CityData
+  readonly world:CityData
   private roads:Roads
   private mat:Materials
   readonly parked: Parked[]=[]
