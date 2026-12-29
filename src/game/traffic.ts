@@ -1,16 +1,19 @@
 import { CAR_SIZE, paints, type CarKind } from '../models/cars/spec.ts'
 import { angleDiff, clamp, dist2, ease, mix, randomSequence, type Vec } from '../math.ts'
-import { laneCount, ONE, LINK, roadClass, Roads, drivable, QUIET, type RoadPoint } from '../world/roads.ts'
+import { laneCount, ONE, LINK, roadClass, Roads, drivable } from '../world/roads.ts'
 import { drivingOffset } from '../world/route.ts'
-import {TramService} from './trams.ts'
 import {laneBlend,stepDriverContact} from './car-contact.ts'
+import { Flow, MAX_STEP } from './flow.ts'
+import { TramService } from './trams.ts'
 import type { Motion, Vehicle } from './physics.ts'
 
-export type Focus=Vec & {speed:number;heading:number;y:number}
+export type Focus=Vec & {speed:number;heading:number;y:number;kind?:CarKind}
 export interface Driver extends Vehicle {
   id:number
   edge:number;from:number;done:number;lane:number;speed:number;cruise:number
   steer:number;stop:number;phase:number;brake:boolean;active:boolean;patrol:boolean
+  coasting?:boolean
+  exit?:{edge:number;node:number;lane:number;turn:number}
 }
 const models:CarKind[]=['classic','hatch','sedan','classic','hatch','taxi','van','sedan','suv',
   'sedan','classic','hatch','sedan','taxi','classic','suv','police','bus','sedan','hatch','van','sedan']
@@ -20,6 +23,20 @@ const modelColor=(kind:CarKind,rnd:number)=> kind==='taxi'?0xf7b629:
 
 export const signalRed=(heading:number,time:number)=>((Math.floor(time/11)+(Math.abs(Math.sin(heading))>.71?1:0))&1)===0
 
+// Радиусы считаются от игрока во всех направлениях, в том числе за спиной.
+// Между последней видимой машиной, первым пакетом и спавном есть запас
+// на встречное движение и интервал сетевых снимков.
+export const TRAFFIC_VIEW=150
+export const TRAFFIC_SNAPSHOT=TRAFFIC_VIEW+24
+const entry=TRAFFIC_SNAPSHOT+16,outer=entry+54,release=outer+24
+const refresh=.42
+
+// Не ведём транзит через дворы и однопутные двусторонние проезды.
+// Для нечётного числа полос не дублируем крайний встречный ряд.
+const usable=(i:number,f:number)=>drivable(i,f)&&roadClass(f)<=6&&(!!(f&ONE)||laneCount(f)>=2)
+const lanes=(f:number)=>f&ONE?laneCount(f):laneCount(f)>>1
+const capacity=(density:number)=>Math.round(36*clamp(density,0,1.3)**1.65)
+
 export class Traffic {
   readonly trams=new TramService()
   cars:Driver[]=[]
@@ -27,225 +44,322 @@ export class Traffic {
   private serial=0
   private respawn=0
   private g: Roads
+  private flow=new Flow()
+  private views:Vec[]=[]
+  private pool:{edge:number;rank:number}[]=[]
   density=1
   constructor(roads:Roads) {this.g=roads}
   reset(p:Vec){
     this.cars.length=0
     this.trams.reset()
-    if(this.density)this.trams.simulate([{...p, y:0, speed:0,heading:0}],[],0)
     this.random=randomSequence(Math.round(31*p.x+p.z))
-    this.seed(p,true)
-    this.respawn=.4
+    this.views=[]
+    if(this.density){
+      const hero={...p,y:0,speed:0,heading:0}
+      this.trams.simulate([hero],[],0)
+      this.seed(hero,[hero],true,false)
+    }
+    this.views.push({x:p.x,z:p.z})
+    this.respawn=refresh
   }
 
-  private spawn(edge:number,t:number,lane:number,reverse:boolean,p:Vec,near:boolean,patrol=false) {
+  private through(edge:number,node:number){
     const g=this.g
-    const pt=g.point(edge,t,drivingOffset(g,edge,lane,t)*(reverse?-1:1))
-    const d2=dist2(pt,p)
-    if(d2<(near?12:57)**2 || d2>168**2)return
-    if(this.trams.entering(pt))return
-    for(const o of this.cars) {
-      if(!o.active)continue
-      const x=pt.x-o.x,z=pt.z-o.z
-      if(x*x+z*z>260) continue
-      const side=Math.abs(x*Math.cos(o.heading)+z*Math.sin(o.heading))
-      if(side<2.1 && x*x+z*z<178 || side>=2.1 && x*x+z*z<15)return
-    }
-    const kind=patrol?'police':models[Math.floor(this.random()*models.length)]
-    const cruise=(.69+this.random()*.43)*(kind==='bus'?.77:1)
-    const car:Driver={id:++this.serial,x:pt.x,z:pt.z,y:pt.y+.089,edge,from:reverse?g.b[edge]:g.a[edge],
-      done:(reverse?1-t:t)*g.len[edge],lane,kind,color:modelColor(kind,this.random()),heading:pt.heading+(reverse?Math.PI:0),
-      speed:speeds[roadClass(g.attr[edge])]*cruise,cruise,steer:0,stop:0,phase:this.random()*6.28,brake:false,active:true,patrol}
-    this.cars.push(car)
-    return car
-  }
-
-  private seed(p:Vec,near:boolean,extra=0) {
-    const g=this.g
-    const pool:number[]=[]
-    const limit=Math.round(this.density*63)+extra
-    if(limit<=this.cars.length)return
-    if(!near){
-      // Отпускаем накопившуюся очередь на зелёный, прежде чем
-      // добавлять поток на подходах к тому же перекрёстку.
-      let waiting=0
-      for(const c of this.cars)if(c.speed<1&&dist2(c,p)<168**2&&++waiting>=9)return
-    }
-    g.nearby(p.x,p.z,175,i=>{
-      const a=g.a[i],b=g.b[i],e=roadClass(g.attr[i])
-      if(!drivable(i,g.attr[i]) || e>6 || g.len[i]<4)return
-      const d=((g.x[a]+g.x[b])*.5-p.x)**2+((g.z[a]+g.z[b])*.5-p.z)**2
-      if(d<184**2 && (near || d>37**2))pool.push(i)
-    })
-    for(let i=pool.length-1;i>0;i--) {
-      const k=Math.floor(this.random()*(i+1)),v=pool[i]
-      pool[i]=pool[k]; pool[k]=v
-    }
-    if(near){
-      const metric=(i:number)=>dist2(g.point(i,.5),p)/(roadClass(g.attr[i])<4?1.7:1)
-      pool.sort((a,b)=>metric(a)-metric(b))
-    }
-    for(const i of pool){
-      const f=g.attr[i],n=laneCount(f),one=!!(f&ONE),perDir=one?n:Math.max(1,n>>1)
-      const rate=g.len[i]/((f&LINK)?85:roadClass(f)<3?48:71)*this.density
-      for(let j=0;j<n && this.cars.length<limit;j++) {
-        if(this.random()>rate)continue
-        const backward=!one && j>=perDir
-        this.spawn(i,.08+this.random()*.84,j%perDir,backward,p,near)
-      }
-      if(this.cars.length>=limit)break
-    }
-  }
-
-  private next(car:Driver) {
-    const g=this.g,node=g.other(car.edge,car.from)
-    let choice=-1,score=-Infinity
-    for(let j=g.offsets[node];j<g.offsets[node+1];j++) {
-      const i=g.edges[j]
-      if(!g.canGo(i,node) || g.attr[i]&QUIET || roadClass(g.attr[i])>6)continue
-      const h=g.heading(i,g.b[i]===node)
-      const bend=Math.abs(angleDiff(car.heading,h))
-      const weight=(g.title[i]===g.title[car.edge]?1.7:0)-bend*1.25
-        -roadClass(g.attr[i])*.21+this.random()*2.9-(i===car.edge?10:0)
-      if(weight>score){score=weight;choice=i}
-    }
-    if(choice<0){car.active=false;return}
-    car.done-=g.len[car.edge]
-    car.from=node;car.edge=choice
-    const lanes=laneCount(g.attr[choice])
-    car.lane=clamp(car.lane,0,Math.max(0,(g.attr[choice]&ONE?lanes:lanes>>1)-1))
-  }
-
-  // У сужения водитель из соседнего ряда заранее занимает место
-  // в общей очереди. Иначе на коротких звеньях его зажимают сбоку.
-  private merging(c:Driver){
-    const g=this.g,i=c.edge
-    if(!(g.attr[i]&ONE)||g.len[i]-c.done>14||laneCount(g.attr[i])<2)return false
-    const node=g.b[i]
     for(let k=g.offsets[node];k<g.offsets[node+1];k++){
-      const n=g.edges[k]
-      if(g.a[n]===node&&g.title[n]===g.title[i]&&laneCount(g.attr[n])<laneCount(g.attr[i]))return true
+      const i=g.edges[k]
+      if(i!==edge&&g.len[i]>.1&&g.canGo(i,node)&&usable(i,g.attr[i]))return true
     }
     return false
   }
 
-  private carAhead(c:Driver,heroes:Focus[]) {
-    const u=Math.sin(c.heading),v=-Math.cos(c.heading)
-    let gap=34,target=100
-    const check=(o:Driver)=>{
-      const dx=o.x-c.x,dz=o.z-c.z
-      if(Math.abs(dx)>40 || Math.abs(dz)>40)return
-      const forward=u*dx+v*dz,side=Math.abs(-v*dx+u*dz)
-      if(side>4.3 || forward<=.1 || forward>39)return
-      if(side>2.05&&(c.lane===o.lane||this.g.title[c.edge]!==this.g.title[o.edge]||!this.merging(o)))return
-      const cos=Math.cos(o.heading-c.heading)
-      if(cos<-.4)return
-      let clear=forward-(CAR_SIZE[c.kind].length+CAR_SIZE[o.kind].length)*.5
-      if(cos<.87){
-        // На перекрёстке первым выезжает тот, кто дальше вошёл
-        // в пересечение. Иначе два водителя ждут друг друга.
-        const other=dz*Math.cos(o.heading)-dx*Math.sin(o.heading)
-        if(other>0&&(other>forward||other===forward&&c.id<o.id))return
-        clear=forward-CAR_SIZE[c.kind].length*.5-CAR_SIZE[o.kind].width*.5
-      }
-      const speed=o.speed*Math.max(0,cos)
-      c.speed=Math.min(c.speed,Math.sqrt(speed*speed+16*Math.max(0,clear-1.1)))
-      if(clear<gap){gap=clear;target=Math.max(0,speed+(clear-Math.min(4,2+speed*.28))*.85)}
-    }
-    for(const hero of heroes){
-      if(Math.abs(hero.y-c.y)>2.5)continue
-      // При въезде в район сгенерированный водитель может сразу
-      // оказаться в пределах тормозного пути. Учитываем угол машины,
-      // стоящей поперёк улицы, и уклон на съездах.
-      const dx=hero.x-c.x,dz=hero.z-c.z,forward=u*dx+v*dz
-      if(forward<=0||forward>62)continue
-      const cos=Math.cos(hero.heading-c.heading),sin=Math.abs(Math.sin(hero.heading-c.heading))
-      const halfW=CAR_SIZE[c.kind].width*.5+1.06*Math.abs(cos)+2.5*sin
-      if(Math.abs(-v*dx+u*dz)>halfW+.32)continue
-      const free=forward-CAR_SIZE[c.kind].length*.5-2.52*Math.abs(cos)-sin*1.1
-      const velocity=Math.max(0,hero.speed*cos)
-      if(free<gap){
-        gap=free
-        target=Math.max(0,velocity+(free-4)*.79)
-      }
-      const safe=Math.sqrt(velocity*velocity+16*Math.max(0,free-1.6))
-      if(c.speed>safe){c.speed=safe;c.brake=true}
-    }
-    for(const car of this.cars) if(car!==c && car.active && Math.abs(car.y-c.y)<2.5)check(car)
-    if(gap<1.6)target=0
-    return this.trams.cars.length?this.trams.limit(c,u,v,target):target
+  private observed(p:Vec){
+    for(const q of this.views)if(dist2(p,q)<90**2)return true
+    return false
   }
 
-  update(p:Motion,dt:number,time:number,wanted:number) {
-    this.simulate([p],dt,time,wanted)
+  private spawn(edge:number,t:number,lane:number,reverse:boolean,p:Focus,heroes:Focus[],
+    initial:boolean,patrol:boolean,min:number,max:number){
+    const g=this.g,dir=reverse?-1:1
+    const pt=g.point(edge,t,dir*drivingOffset(g,edge,lane,reverse?1-t:t))
+    const d2=dist2(pt,p)
+    if(d2<min*min||d2>max*max)return
+    // При входе второго игрока начальную расстановку можно показать
+    // только в той части нового района, которую никто ещё не наблюдал.
+    for(const h of heroes)if(h!==p&&dist2(pt,h)<entry**2){
+      if(!initial||this.observed(h)||dist2(pt,h)<38**2)return
+    }
+    if(initial)for(const h of this.views)if(dist2(pt,h)<entry**2)return
+
+    const heading=pt.heading+(reverse?Math.PI:0)
+    const u=Math.sin(heading),v=-Math.cos(heading)
+    const base=speeds[roadClass(g.attr[edge])]
+    if(!initial){
+      // При движении игрока упреждаем область интереса. Медленная машина
+      // в том же направлении впереди тоже приближается относительно него.
+      const vx=u*base-Math.sin(p.heading)*p.speed,vz=v*base+Math.cos(p.heading)*p.speed
+      const approach=(pt.x-p.x)*vx+(pt.z-p.z)*vz
+      if(approach>=0)return
+      // Преимущество получают траектории, попадающие в видимый круг.
+      // Оставляем шанс боковым улицам, с которых можно повернуть к нему.
+      if(approach*approach<(d2-TRAFFIC_VIEW**2)*(vx*vx+vz*vz)&&this.random()>.25)return
+    }
+    if(!this.through(edge,reverse?g.a[edge]:g.b[edge])||this.trams.entering(pt))return
+    const kind=patrol?'police':models[Math.floor(this.random()*models.length)]
+    const size=CAR_SIZE[kind]
+    if(size.length>8&&roadClass(g.attr[edge])>4)return
+    const cruise=(.69+this.random()*.43)*(kind==='bus'?.77:1)
+    let queued=0
+    for(const o of this.cars){
+      const dx=o.x-pt.x,dz=o.z-pt.z,d=dx*dx+dz*dz
+      if(Math.abs(pt.y+.089-o.y)>=2.5)continue
+      // Затор перед одним светофором не перекрывает приток в соседний
+      // квартал. Не подпираем неподвижную очередь в своём ряду.
+      if(!initial&&o.speed<1&&d<outer**2&&dx*u+dz*v>0&&Math.abs(dz*u-dx*v)<2.6&&
+        Math.cos(heading-o.heading)>.8&&++queued>=2)return
+      if(d>56**2)continue
+      const other=CAR_SIZE[o.kind]
+      // При рождении оставляем место и для разворота кузова. На одной
+      // полосе добавляем запас по большей из двух скоростей.
+      const room=(size.length+other.length)*.5+1.6
+      if(d<room*room)return
+      const gap=room+Math.max(9,base*cruise,o.speed)*(this.density<.65?1.65:1.05)
+      if(d<gap*gap&&(Math.abs(dz*u-dx*v)<2.6||
+        Math.abs(dx*Math.cos(o.heading)+dz*Math.sin(o.heading))<2.6))return
+    }
+    const car:Driver={id:++this.serial,x:pt.x,z:pt.z,y:pt.y+.089,edge,from:reverse?g.b[edge]:g.a[edge],
+      done:(reverse?1-t:t)*g.len[edge],lane,kind,color:modelColor(kind,this.random()),heading,
+      speed:base*cruise,cruise,steer:0,stop:0,phase:this.random()*6.28,brake:false,active:true,patrol}
+    this.cars.push(car)
+    return d2
+  }
+
+  private seed(p:Focus,heroes:Focus[],initial:boolean,patrol:boolean){
+    const g=this.g,pool=this.pool,limit=capacity(this.density)
+    if(!limit)return
+    let count=0,inner=0,visible=0
+    for(const c of this.cars){
+      const d=dist2(p,c)
+      if(d>release**2)continue
+      count++
+      if(d<98**2)inner++
+      if(d<TRAFFIC_VIEW**2)visible++
+    }
+    const add=initial?Math.ceil(limit*.75):Math.ceil(limit*.1)
+    const quota=Math.min(limit-count,add,limit*heroes.length-this.cars.length)
+    if(quota<=0)return
+    const safe=this.density<.65?38:this.density<.9?25:18
+    const max=initial?entry:outer
+    let n=0
+    g.nearby(p.x,p.z,max+18,i=>{
+      const f=g.attr[i]
+      if(g.len[i]<4||!usable(i,f))return
+      const a=g.a[i],b=g.b[i]
+      const d=((g.x[a]+g.x[b])*.5-p.x)**2+((g.z[a]+g.z[b])*.5-p.z)**2
+      const reach=(g.len[i]+g.width[i])*.5
+      if(d>(max+reach)**2||!initial&&d<(entry-reach)**2)return
+      const item=pool[n++]??={edge:0,rank:0}
+      item.edge=i
+      item.rank=d/(roadClass(f)<4?1.7:1)
+    })
+    pool.length=n
+    for(let i=n-1;i>0;i--){
+      const k=Math.floor(this.random()*(i+1)),v=pool[i]
+      pool[i]=pool[k];pool[k]=v
+    }
+    if(initial)pool.sort((a,b)=>a.rank-b.rank)
+    // На магистралях вероятность выше, чем на жилой улице или съезде.
+    // Длина звена даёт улицам одинаковый шанс при разном дроблении графа.
+    const load=this.density**1.4
+    let placed=0
+    for(const {edge:i} of pool){
+      const f=g.attr[i],perDir=lanes(f),total=f&ONE?perDir:perDir*2
+      const rate=g.len[i]*load/(f&LINK?110:roadClass(f)<3?64:roadClass(f)<5?81:112)
+      const first=Math.floor(this.random()*total)
+      for(let k=0;k<total;k++){
+        if(this.random()>rate)continue
+        const j=(first+k)%total
+        let min=entry
+        if(initial)min=visible>=Math.ceil(limit*.52)?TRAFFIC_VIEW:inner>=Math.ceil(limit*.26)?98:safe
+        const d=this.spawn(i,.08+this.random()*.84,j%perDir,j>=perDir,p,heroes,initial,patrol,min,max)
+        if(d===undefined)continue
+        patrol=false
+        if(d<98**2)inner++
+        if(d<TRAFFIC_VIEW**2)visible++
+        if(++placed>=quota)return
+      }
+    }
+  }
+
+  private replenish(heroes:Focus[],wanted:number){
+    // Освобождаем место только за последним наблюдателем. Если водитель
+    // уже уходит из района, не держим за ним место во всём внешнем кольце.
+    let kept=0
+    for(const c of this.cars){
+      if(!c.active)continue
+      for(const h of heroes){
+        const d=dist2(c,h)
+        if(d>release**2||d>entry**2&&c.speed<.1)continue
+        if(d>(entry+18)**2){
+          const vx=Math.sin(c.heading)*c.speed-Math.sin(h.heading)*h.speed
+          const vz=Math.cos(h.heading)*h.speed-Math.cos(c.heading)*c.speed
+          if((c.x-h.x)*vx+(c.z-h.z)*vz>=0)continue
+        }
+        this.cars[kept++]=c
+        break
+      }
+    }
+    this.cars.length=kept
+    let patrol=false
+    if(wanted>0&&!this.cars.some(c=>c.patrol)){
+      // Видимая легковая машина не должна на глазах менять модель.
+      const police=this.cars.find(c=>c.kind==='police')
+      if(police)police.patrol=true
+      else patrol=true
+    }
+    for(let i=0;i<heroes.length;i++){
+      const h=heroes[i]
+      if(heroes.some((other,j)=>j<i&&dist2(h,other)<90**2))continue
+      this.seed(h,heroes,!this.observed(h),i===0&&patrol)
+    }
+    this.views=heroes.map(({x,z})=>({x,z}))
+  }
+
+  private next(car:Driver) {
+    const g=this.g,node=g.other(car.edge,car.from)
+    const direction=g.heading(car.edge,g.b[car.edge]===car.from)
+    let edge=-1,score=-Infinity,turn=0
+    for(let j=g.offsets[node];j<g.offsets[node+1];j++) {
+      const i=g.edges[j]
+      if(i===car.edge||g.len[i]<=.1||!g.canGo(i,node)||!usable(i,g.attr[i]))continue
+      const h=g.heading(i,g.b[i]===node)
+      const angle=angleDiff(direction,h),bend=Math.abs(angle)
+      if(bend>2.65)continue
+      const weight=(g.title[i]===g.title[car.edge]?1.7:0)-bend*1.25
+        -roadClass(g.attr[i])*.21+this.random()*2.9-(this.through(i,g.other(i,node))?0:8)
+      if(weight>score){score=weight;edge=i;turn=angle}
+    }
+    const lane=edge<0?car.lane:Math.min(car.lane,lanes(g.attr[edge])-1)
+    return {edge,node,lane,turn}
+  }
+
+  private step(heroes:Focus[],dt:number,time:number,wanted:number){
+    const g=this.g,cars=this.cars
+    this.flow.begin(heroes)
+    for(let i=0;i<cars.length;i++){
+      const c=cars[i]
+      if(!c.active)continue
+      // Сначала двигаем задетый кузов по инерции. Водители увидят его
+      // в новом месте, но повторного шага по полосе в этом такте не будет.
+      c.coasting=stepDriverContact(c,dt,g)
+      const remaining=g.len[c.edge]-c.done
+      // Выбор сохраняется и при остановке. Машина не меняет намерение
+      // перед самым перекрёстком от кадра к кадру.
+      if(remaining<=Math.max(26,c.speed*1.6))c.exit??=this.next(c)
+      this.flow.add(i,c,remaining)
+    }
+    for(let i=0;i<cars.length;i++){
+      const c=cars[i]
+      if(!c.active||c.coasting||c.stop>0)continue
+      const body=this.flow.ahead(i)
+      const edge=c.edge,node=g.other(edge,c.from)
+      const paint=g.courts?.paint.get(edge)
+      const stop=paint&&(c.from===g.a[edge]?paint.forward:paint.backward)
+      const red=paint?stop&&signalRed(stop.heading,time):g.pointFlags[node]===1&&signalRed(c.heading,time)
+      if(!wanted)c.patrol=false
+      const desired=speeds[roadClass(g.attr[edge])]*c.cruise*(c.patrol?1.45:1)
+      let target=Math.min(body.limit,desired)
+      if(red&&!c.patrol){
+        if(stop){
+          const clear=stop.line-c.done-body.l-.85
+          if(clear> -1.5)target=Math.min(target,clear<=0?0:Math.min(clear*1.15,Math.sqrt(13*clear)))
+        }else if(body.remaining>3)target=Math.min(target,Math.max(0,(body.remaining-7)*1.15))
+      }
+      if(c.exit?.edge===-1){
+        // Тупик без разрешённого продолжения. Остаёмся у края,
+        // пока все игроки не покинут район.
+        const clear=body.remaining-body.l-.5
+        target=Math.min(target,clear<.2?0:clear)
+      }else if(c.exit&&Math.abs(c.exit.turn)>.38){
+        const corner=(body.l>4?4:6)/Math.max(.7,Math.abs(c.exit.turn)*.7)
+        target=Math.min(target,Math.sqrt(corner*corner+10*Math.max(0,body.remaining-body.l)))
+      }
+      const before=c.speed
+      if(this.trams.cars.length)target=this.trams.limit(c,body.u,body.v,target)
+      c.speed+=clamp(target-c.speed,-9.6*dt,3.8*dt)
+      if(c.speed*c.speed>body.safe)c.speed=Math.sqrt(body.safe)
+      c.brake=target<1||c.speed<before-.8*dt
+    }
+    for(let i=0;i<cars.length;i++){
+      const c=cars[i]
+      if(!c.active||c.coasting)continue
+      if(c.stop>0){c.stop-=dt;c.brake=true;continue}
+      if(c.speed>0)this.advance(i,c,dt)
+    }
+  }
+
+  private advance(index:number,c:Driver,dt:number){
+    const g=this.g,travel=c.speed*dt
+    let edge=c.edge,lane=c.lane,from=c.from,done=c.done+travel
+    if(done>=g.len[edge]){
+      if(!c.exit||c.exit.edge<0){c.speed=0;c.brake=true;return}
+      from=c.exit.node
+      // Очень короткое звено тоже получает отдельный шаг для выбора
+      // полосы и проверки выхода. Остаток не переносит через два узла.
+      done=Math.min(done-g.len[edge],g.len[c.exit.edge])
+      edge=c.exit.edge
+      lane=c.exit.lane
+    }
+    const to=g.other(edge,from),len=g.len[edge]
+    const offset=drivingOffset(g,edge,lane,done/len)
+    const ux=(g.x[to]-g.x[from])/len,uz=(g.z[to]-g.z[from])/len
+    const goalX=g.x[from]+ux*done-uz*offset,goalZ=g.z[from]+uz*done+ux*offset
+    let direction=Math.atan2(ux,-uz)
+    const length=CAR_SIZE[c.kind].length
+    if(edge===c.edge&&c.exit&&c.exit.edge>=0){
+      const look=length*.5+2,remaining=g.len[edge]-done
+      if(remaining<look)direction+=c.exit.turn*.45*(1-remaining/look)
+    }
+    // На стыке дорог центры полос могут отстоять на несколько метров.
+    // Ограничены и ход центра, и поворот кузова за пройденный путь.
+    const delta=angleDiff(c.heading,direction)
+    const moving=dt*Math.min(1,c.speed/4)
+    const rotation=Math.min(.2,travel*(length>8?.17:.32))
+    const turn=clamp(delta*ease(8.7,moving),-rotation,rotation)
+    const heading=c.heading+turn,u=Math.sin(heading),v=-Math.cos(heading)
+    const alpha=laneBlend(c,{x:goalX,z:goalZ},ease(19,moving),dt)
+    let dx=mix(u*travel,goalX-c.x,alpha)
+    let dz=mix(v*travel,goalZ-c.z,alpha)
+    const max=Math.min(MAX_STEP,1.35*travel),d=dx*dx+dz*dz
+    if(d>max*max){
+      const k=max/Math.sqrt(d)
+      dx*=k;dz*=k
+    }
+    // На съезде высота над землёй меняется и поперёк настила.
+    const x=c.x+dx,z=c.z+dz,y=g.levelAt(edge,x,z)+.089
+    if(!this.flow.move(index,x,z,y,u,v,turn)){
+      c.speed=0;c.brake=true
+      return
+    }
+    if(edge!==c.edge)c.exit=undefined
+    c.edge=edge;c.from=from;c.lane=lane;c.done=done
+    c.x=x;c.z=z;c.y=y;c.heading=heading;c.steer=delta
+  }
+
+  update(p:Motion,dt:number,time:number,wanted:number,kind?:CarKind) {
+    const {x,z,y,speed,heading}=p
+    this.simulate([{x,z,y,speed,heading,kind}],dt,time,wanted)
   }
   simulate(heroes:Focus[],dt:number,time:number,wanted=0) {
-    const p=heroes[0]
-    if(!p)return
-    const g=this.g
+    if(!heroes.length)return
     if(this.density)this.trams.simulate(heroes,this.cars,dt)
     this.respawn-=dt
-    if(this.respawn<=0) {
-      this.respawn=.43
-      this.cars=this.cars.filter(c=>c.active && heroes.some(h=>dist2(c,h)<187**2))
-      const centers:Focus[]=[]
-      for(const h of heroes){
-        if(centers.some(q=>dist2(q,h)<175**2))continue
-        const hasCars=this.cars.some(c=>dist2(c,h)<120**2)
-        this.seed(h,heroes.length>1&&!hasCars,centers.length*29)
-        centers.push(h)
-      }
-      if(wanted>0 && !this.cars.some(c=>c.patrol)){
-        const police=this.cars.filter(c=>dist2(p,c)>42**2 && dist2(p,c)<115**2)
-          .sort((a,b)=>dist2(a,p)-dist2(b,p))[0]
-        if(police){
-          police.patrol=true
-          police.kind='police'
-          police.color=0xe6e9eb
-        }
-      }
+    if(this.respawn<=0||heroes.some(p=>!this.observed(p))) {
+      this.respawn=refresh
+      this.replenish(heroes,wanted)
     }
-    for(const car of this.cars) {
-      if(!car.active) continue
-      if(stepDriverContact(car,dt,g))continue
-      if(car.stop>0){car.stop-=dt;car.brake=true;continue}
-      const i=car.edge,next=g.other(i,car.from)
-      const remaining=g.len[i]-car.done
-      const paint=g.courts?.paint.get(i)
-      const stop=paint&&(car.from===g.a[i]?paint.forward:paint.backward)
-      const red=paint?stop&&signalRed(stop.heading,time):g.pointFlags[next]===1&&signalRed(car.heading,time)
-      if(car.patrol && !wanted)car.patrol=false
-      const desired=speeds[roadClass(g.attr[i])]*car.cruise*(car.patrol?1.45:1)
-      let redLimit=Infinity
-      if(red&&!car.patrol){
-        if(stop){
-          const clear=stop.line-car.done-CAR_SIZE[car.kind].length*.5-.85
-          if(clear> -1.5)redLimit=clear<=0?0:Math.min(clear*1.15,Math.sqrt(13*clear))
-        }else if(remaining>3)redLimit=Math.max(0,(remaining-7)*1.15)
-      }
-      const ahead=this.carAhead(car,heroes)
-      const target=Math.min(desired,redLimit,ahead)
-      car.brake=target<car.speed-1 || target<1
-      car.speed+=clamp(target-car.speed,-9.6*dt,3.8*dt)
-      // Доворот кузова к следующей полосе — часть движения. При полной
-      // остановке он иначе продолжает толкать стоящую рядом машину.
-      if(car.speed===0)continue
-      car.done+=dt*car.speed
-      for(let n=0; car.active && car.done>=g.len[car.edge] && n<12;n++) this.next(car)
-      if(!car.active)continue
-      const id=car.edge,reverse=g.b[id]===car.from
-      const t=car.done/g.len[id]
-      const offset=drivingOffset(g,id,car.lane,t)
-      const newPos=g.point(id,reverse?1-t:t,reverse?-offset:offset)
-      const direction=newPos.heading+(reverse?Math.PI:0)
-      const delta=angleDiff(car.heading,direction)
-      const moving=dt*Math.min(1,car.speed/4)
-      car.heading+=delta*ease(8.7,moving)
-      const alpha=laneBlend(car,newPos,ease(19,moving),dt)
-      car.x=mix(car.x+Math.sin(car.heading)*car.speed*dt,newPos.x,alpha)
-      car.z=mix(car.z-Math.cos(car.heading)*car.speed*dt,newPos.z,alpha)
-      car.y=newPos.y+.089
-      car.steer=delta
-    }
+    if(!this.cars.length||dt<=0)return
+    // Обычному кадру и серверным 20 Гц хватает одного прохода.
+    const n=Math.min(3,Math.ceil(dt/.05))
+    for(let k=0;k<n;k++)this.step(heroes,dt/n,time+k*dt/n,wanted)
   }
 }

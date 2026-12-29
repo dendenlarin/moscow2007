@@ -410,7 +410,7 @@ async function start(){
         }
         acc+=dt
         const controls=input.read()
-        if(!net.active)traffic.update(p,dt,stage.clock,hero.wanted)
+        if(!net.active)traffic.update(p,dt,stage.clock,hero.wanted,hero.walking?undefined:hero.vehicle.kind)
         if(net.driver)acc=0
         else if(net.frozen){p.stop();acc=0}
         while(acc>=step){
