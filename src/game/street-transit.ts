@@ -1,0 +1,60 @@
+import {CAR_SIZE} from '../models/cars/spec.ts'
+import {dist2} from '../math.ts'
+import {clearOfRoads} from '../render/streets.ts'
+import {parapet} from '../world/quays.ts'
+import {ground} from '../world/relief.ts'
+import {WATER,type CityData} from '../world/tiles.ts'
+import {carriage,platforms} from '../world/tram-route.ts'
+import {collideBox} from './physics.ts'
+import type {Player,Street} from './player.ts'
+import type {Traffic} from './traffic.ts'
+import {waitingPoint,type TransitCoach,type TransitFrame,type TransitPose} from './transit.ts'
+
+const probe={push(){}}
+
+export class StreetTransit {
+  private waiting?:TransitPose
+  constructor(private hero:Player,private world:CityData,private street:Street,private traffic:Traffic){}
+
+  /** Проезжая часть, пути и ограды исключаются до проверки припаркованных машин.
+   * Вызывается при выходе, для точки старта и у открытых дверей посреди улицы. */
+  sidewalk=(x:number,z:number,nearY:number)=>{
+    const y=ground(x,z)+.09
+    const {hero,world,street,traffic}=this,r=.4
+    if(Math.abs(y-nearY)>.8||!clearOfRoads(hero.roads,x,z,r)||world.onTrack(x,z,.6)||
+      !world.readyAround({x,z},1)||world.blocked(x,z,r)||world.has(x,z,WATER)||parapet(x,z,r))return
+    for(const b of street.obstacles)if(collideBox(probe,x,z,r,b))return
+    for(const list of [traffic.cars,street.parked,hero.emptyCars])for(const v of list){
+      if((x-v.x)**2+(z-v.z)**2>65||('active' in v?!v.active:hero.taken.has(v.key)))continue
+      const {width:w,length:d}=CAR_SIZE[v.kind]
+      if(collideBox(probe,x,z,r,{x:v.x,z:v.z,heading:v.heading,w,d}))return
+    }
+    return y
+  }
+
+  frame(p:TransitFrame){
+    p.trams=this.traffic.trams.cars
+    p.curbBoarding=true
+    p.sidewalk=this.sidewalk
+    return p
+  }
+
+  get hint(){
+    if(!this.waiting||!this.hero.walking)return ''
+    if(this.hero.riding||dist2(this.waiting,this.hero.motion)>9){this.waiting=undefined;return ''}
+    return 'Трамвай № 26  ·  Ждём открытия дверей'
+  }
+
+  // Улицу вокруг точки ожидания загружаем до выбора тротуара.
+  start(){
+    const stop=platforms.find(s=>s.seed===35920)!
+    const v:TransitCoach={...carriage(stop.s),trainId:0,tail:false,doors:1,speed:0}
+    const p=waitingPoint(v,this.sidewalk)
+    if(!p)return false
+    this.waiting=p
+    this.hero.walking=true
+    this.hero.motion.snap({...p,y:p.y-ground(p.x,p.z)})
+    this.hero.invalidateCars()
+    return true
+  }
+}

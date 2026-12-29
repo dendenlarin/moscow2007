@@ -81,6 +81,9 @@ const stops=stations.flatMap((ids,side)=>ids.map(id=>{
     if(d<best){best=d;at=along[i-1]+dist(a,b)*t}
   }
   if(!at)throw Error('Посадка вне пути '+id)
+  // На Загородном метка пути оказывается напротив глухой стены.
+  // Доводим оба вагона до открытой стороны квартала, не меняя ось пути.
+  if(id===3865)at+=49
   return [id,Math.round(at*10)]
 }))
 for(let i=1;i<stops.length;i++)if(stops[i][1]-stops[i-1][1]<900)

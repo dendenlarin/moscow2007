@@ -332,7 +332,7 @@ class Room {
       this.idleAt=this.syncAt=0
     }
     if(driving&&!idle){
-      const centers=movers.filter(p=>!(p.pose.f&bitMetro)).map(({pose:p})=>({x:p.x,z:p.z,y:p.y,speed:p.vx*Math.sin(p.h)-p.vz*Math.cos(p.h),heading:p.h,kind:p.f&bitFoot?undefined:p.k}))
+      const centers=movers.filter(p=>!(p.pose.f&bitMetro)).map(({pose:p})=>({x:p.x,z:p.z,y:p.y,speed:p.vx*Math.sin(p.h)-p.vz*Math.cos(p.h),heading:p.h,kind:p.f&bitFoot?undefined:p.k,riding:!!(p.f&bitTransit)}))
       if(centers.length){
         this.traffic.simulate(centers,dt,this.seconds)
         chainContacts(this.traffic.cars)

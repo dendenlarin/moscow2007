@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict'
+import {preview} from 'vite'
+import {withBrowser} from './browser.mjs'
+
+const site=process.argv[2]
+const server=site?undefined:await preview({logLevel:'error',preview:{host:'127.0.0.1',port:0}})
+const url=site??'http://127.0.0.1:'+server.httpServer.address().port+'/'
+const snap=(page,name)=>page.screenshot({path:'.cache/screen-ride-'+name+'.jpg',quality:90})
+const init=page=>page.addInitScript(()=>localStorage.setItem('moskva-09.v1',JSON.stringify({
+  settings:{quality:'low',station:0,hints:false,traffic:1}
+})))
+
+try{
+  await withBrowser(async open=>{
+    for(const [kind,line] of [['tram','Трамвай № 26']]){
+      const page=await open(url+'?transit='+kind,{viewport:{width:896,height:512}},init)
+      try{
+        const button=page.locator('#walking')
+        await page.waitForFunction(()=>document.querySelector('#walking').textContent.includes('Сесть  /  '))
+        assert.ok((await button.innerText()).includes(line))
+        await snap(page,kind+'-stop')
+        await page.keyboard.press('KeyE')
+        await page.waitForFunction(()=>document.body.classList.contains('passenger'))
+        await snap(page,kind+'-aboard')
+        await button.click()
+        await page.waitForFunction(()=>!document.body.classList.contains('passenger'))
+        await snap(page,kind+'-exit')
+        console.log(line,'посадка по E с улицы и выход на тротуар по нажатию подсказки')
+      }catch(error){
+        console.log(kind,await page.locator('#walking').textContent())
+        await snap(page,kind+'-error')
+        throw error
+      }finally{await page.close()}
+    }
+  })
+}finally{await server?.close()}

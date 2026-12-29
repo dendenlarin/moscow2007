@@ -13,6 +13,7 @@ import { Fleet } from './render/fleet.ts'
 import { Stage } from './render/stage.ts'
 import { Actors } from './render/actors.ts'
 import { Guide,Rain } from './render/guide.ts'
+import { StreetTransit } from './game/street-transit.ts'
 import { Commute } from './game/commute.ts'
 import { MetroActors } from './render/metro-actors.ts'
 import { Player } from './game/player.ts'
@@ -93,7 +94,11 @@ async function start(){
   const metroStart=!invited&&!spawn&&trip.start(query.get('metro')??'',query.get('to'),Number(query.get('entrance')))
   let underground:MetroActors|undefined
   const traffic=new Traffic(roads)
+  const tramStart=!invited&&!spawn&&!metroStart&&query.get('transit')==='tram'
+  if(tramStart)hero.teleport(j.places.tram.target)
+  trip.street=new StreetTransit(hero,world,stage.city,traffic)
   traffic.density=s.traffic
+  traffic.transitOnly=tramStart&&!s.traffic
   const fleet=new Fleet(stage)
   const actors=new Actors(stage),guide=new Guide(stage,roads),rain=new Rain(stage)
   const net=new Online(hero,traffic,s)
@@ -126,8 +131,10 @@ async function start(){
       underground??=new MetroActors()
       camera=underground.draw(stage,trip,net,dt,rear)
     }else{
-      stage.carKind=hero.vehicle.kind
-      stage.frame(p,dt,hero.walking,snap,rear)
+      stage.carKind=hero.riding?trip.ride.kind==='van'?'van':'bus':hero.vehicle.kind
+      // Ракурс с правой стороны: из точки строго за первым вагоном виден только второй.
+      const focus=hero.riding?{x:p.x,z:p.z,y:p.y,heading:p.heading-.72,speed:p.speed}:p
+      stage.frame(focus,dt,hero.walking&&!hero.riding,snap,rear)
       actors.update(hero,traffic,dt,net)
       fleet.update(p,net.active?net.time*.001:stage.clock)
       guide.update(p,stage,j)
@@ -288,11 +295,12 @@ async function start(){
           if(i===1){trip.camera();draw(0,true)}
           return
         }
+        const wasRiding=hero.riding
         if(hero.walking&&trip.interact()){
           input.clear()
           acc=0
           if(net.active)net.transmit(true)
-          draw(0,true)
+          draw(0,!wasRiding||!hero.riding)
         }else room.interact(stage.city)
         return
       }
@@ -320,6 +328,8 @@ async function start(){
         draw()
         break
       case 'traffic':
+        if(hero.riding&&!hero.inMetro){hud.message('Сначала выйди на остановке');return}
+        traffic.transitOnly=false
         s.traffic=densities[(densities.indexOf(s.traffic)+1)%densities.length]
         traffic.density=s.traffic
         traffic.reset(p);draw()
@@ -424,6 +434,7 @@ async function start(){
   progress('Загружаем квартал…',72)
   if(!hero.inMetro){
     await stage.city.prepare(p)
+    if(tramStart&&!trip.street.start())hud.message('Подойди к остановке трамвая № 26',3)
     traffic.reset(p)
   }
   progress('Выезжаем на улицу…',95)
@@ -475,7 +486,7 @@ async function start(){
         }
         acc+=dt
         const controls=input.read()
-        if(!net.active&&!hero.inMetro)traffic.update(p,dt,stage.clock,hero.wanted,hero.walking?undefined:hero.vehicle.kind)
+        if(!net.active&&!hero.inMetro)traffic.update(p,dt,stage.clock,hero.wanted,hero.walking?undefined:hero.vehicle.kind,hero.riding)
         if(net.driver||hero.riding)acc=0
         else if(net.frozen){p.stop();acc=0}
         while(acc>=step){

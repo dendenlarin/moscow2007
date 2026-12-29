@@ -44,6 +44,19 @@ jobs:
       - run: npm run build
         env:
           MSK_RADIO_PATH: /music/radio2007-6e27292fd7e7.mp3
+      - name: Проверить посадку на улице в Chrome
+        if: github.event_name == 'pull_request' && (endsWith(github.head_ref, '-tram') || endsWith(github.head_ref, '-bus'))
+        run: node scripts/ride-check.mjs
+        env:
+          MSK_BROWSER: chrome
+          MSK_TIMEOUT: 150000
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.event_name == 'pull_request' && (endsWith(github.head_ref, '-tram') || endsWith(github.head_ref, '-bus'))
+        with:
+          name: ride
+          path: .cache/screen-ride-*.jpg
+          retention-days: 1
+          if-no-files-found: ignore
       - name: Проехать перегон и выйти в город в Chrome
         if: github.event_name == 'pull_request' && contains(github.head_ref, '-metro')
         run: node scripts/metro-check.mjs

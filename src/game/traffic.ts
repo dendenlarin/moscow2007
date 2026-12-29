@@ -7,7 +7,7 @@ import { Flow, MAX_STEP } from './flow.ts'
 import { TramService } from './trams.ts'
 import type { Motion, Vehicle } from './physics.ts'
 
-export type Focus=Vec & {speed:number;heading:number;y:number;kind?:CarKind}
+export type Focus=Vec & {speed:number;heading:number;y:number;kind?:CarKind;riding?:boolean}
 export interface Driver extends Vehicle {
   id:number
   edge:number;from:number;done:number;lane:number;speed:number;cruise:number
@@ -49,13 +49,14 @@ export class Traffic {
   private views:Vec[]=[]
   private pool:{edge:number;rank:number}[]=[]
   density=1
+  transitOnly=false
   constructor(roads:Roads) {this.g=roads}
   reset(p:Vec){
     this.cars.length=0
-    this.trams.reset()
+    this.trams.reset(true)
     this.random=randomSequence(Math.round(31*p.x+p.z))
     this.views=[]
-    if(this.density){
+    if(this.density||this.transitOnly){
       const hero={...p,y:0,speed:0,heading:0}
       this.trams.simulate([hero],[],0)
       this.seed(hero,[hero],true,false)
@@ -346,13 +347,13 @@ export class Traffic {
     c.x=x;c.z=z;c.y=y;c.heading=heading;c.steer=delta
   }
 
-  update(p:Motion,dt:number,time:number,wanted:number,kind?:CarKind) {
+  update(p:Motion,dt:number,time:number,wanted:number,kind?:CarKind,riding=false) {
     const {x,z,y,speed,heading}=p
-    this.simulate([{x,z,y,speed,heading,kind}],dt,time,wanted)
+    this.simulate([{x,z,y,speed,heading,kind,riding}],dt,time,wanted)
   }
   simulate(heroes:Focus[],dt:number,time:number,wanted=0) {
     if(!heroes.length)return
-    if(this.density)this.trams.simulate(heroes,this.cars,dt)
+    if(this.density||this.transitOnly)this.trams.simulate(heroes,this.cars,dt)
     this.respawn-=dt
     if(this.respawn<=0||heroes.some(p=>!this.observed(p))) {
       this.respawn=refresh

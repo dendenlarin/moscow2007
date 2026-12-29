@@ -254,12 +254,12 @@ export class Actors {
     for(const d of this.allDecals)d.reset()
     if(this.playerCar)this.playerCar.visible=false
     this.playerBody.visible=hero.walking&&!hero.riding
-    if(hero.walking) {
+    if(this.playerBody.visible) {
       this.playerBody.position.set(m.x,m.y+ground(m.x,m.z),m.z)
       this.playerBody.rotation.y=-m.heading
       posePerson(this.playerBody,m.steps,m.speed)
       this.shadows.add(m.x,m.y+.01,m.z,m.heading,.79,.98,0x282426)
-    } else {
+    } else if(!hero.walking){
       const car=hero.vehicle
       const bike=car.kind==='bike'
       const riders=bike&&(net.driver||net.passengerOf(net.id))?2:1

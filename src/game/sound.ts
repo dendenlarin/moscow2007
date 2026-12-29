@@ -261,7 +261,7 @@ export class Sound {
       set(this.engine.gain.gain,on*(.165+m.throttle*.245+v*.097+(m.boosting?.09:0)),t)
       set(this.engine.src.playbackRate,size*(.21+m.rpm*.000194+Math.sin(22*t)*.003),t,.038)
     }
-    if(this.city)set(this.city.gain.gain,hero.inMetro?0:hero.walking?.69:.36-v*.18,t,.24)
+    if(this.city)set(this.city.gain.gain,hero.inMetro?0:hero.riding?.35:hero.walking?.69:.36-v*.18,t,.24)
     const slip=m.drift?clamp(Math.abs(m.slip)*.16+.2,.22,1):m.brake && v>.21?.33:0
     set(this.skid.osc.frequency,910+v*420+Math.sin(t*56)*41,t,.015)
     set(this.skid.gain.gain,on*slip*.068,t,.034)
