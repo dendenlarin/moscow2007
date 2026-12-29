@@ -154,7 +154,8 @@ export function southPortals(s:MetroStation){
     const top={...metroPoint(s,a.x,a.z),y:a.y},bottom={...metroPoint(s,b.x,b.z),y:b.y}
     const corner=(p:Vec,side:number)=>metroPoint(s,p.x+side*dir*(half+.12),p.z)
     const rim={x:a.x,z:a.z+dir*.15}
-    const ring=[corner(rim,-1),corner(rim,1),corner(b,1),corner(b,-1)].flatMap(p=>[p.x,p.z])
+    // У excavate внутренняя часть выреза должна быть справа от каждого ребра.
+    const ring=[corner(rim,1),corner(rim,-1),corner(b,-1),corner(b,1)].flatMap(p=>[p.x,p.z])
     return {e,top,bottom,half,ring}
   })
 }

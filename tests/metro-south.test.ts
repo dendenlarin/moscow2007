@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {city,json,model,roads} from './fixture.ts'
-import {dir,distance,mix,type Vec} from '../src/math.ts'
+import {dir,distance,mix,gridKey,type Vec} from '../src/math.ts'
 import {createMetro,metroPoint,type MetroStation} from '../src/world/metro.ts'
 import {registerMouths,southMouths,southEscalator,southPortals,southStreet} from '../src/world/metro-south.ts'
+import {excavate,type Point} from '../src/render/surface.ts'
 import {Batch} from '../src/render/batch.ts'
 import {clearOfRoads,type Prop} from '../src/render/streets.ts'
 import {kaluzhskayaColumn,southDecor,southMouth} from '../src/render/metro-south.ts'
@@ -44,7 +45,12 @@ test('Юг. Десять архивных точек дают 18 отдельн�
     await world.load(s,245)
     for(const {e,top,bottom,half} of southPortals(s)){
       assert.ok(keys.has(e.seed))
-      assert.ok(model.cuts.blocked((top.x+bottom.x)/2,(top.z+bottom.z)/2),e.id)
+      const midX=(top.x+bottom.x)/2,midZ=(top.z+bottom.z)/2
+      assert.ok(model.cuts.blocked(midX,midZ),e.id)
+      // Проверка inside не зависит от обхода, а обрезка графики зависит.
+      const square:Point[]=[[-.1,-.1],[.1,-.1],[.1,.1],[-.1,.1]].map(([u,v])=>[midX+u,0,midZ+v,0,0])
+      const cuts=model.cuts.byCell.get(gridKey(Math.floor(midX/model.cuts.size),Math.floor(midZ/model.cuts.size)))!
+      assert.equal(excavate(square,cuts).length,0,e.id)
       assert.ok(!model.cuts.blocked(top.x,top.z),e.id)
       close(distance(e.outside,top),0)
       close(distance(e.inside,top),0)
