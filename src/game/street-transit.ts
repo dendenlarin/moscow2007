@@ -53,6 +53,27 @@ export class StreetTransit {
     return this.line+'  ·  Ждём открытия дверей'
   }
 
+  // Под навесом поперечный взгляд прячет всю сцену за стенкой.
+  // Один раз при посадке или выходе выбираем свободный ракурс вдоль
+  // тротуара. Ручной поворот камеры после этого ничем не ограничен.
+  faceDoor(p:TransitPose,heading:number){
+    const near=this.street.obstacles.filter(b=>dist2(p,b)<100)
+    for(const angle of [1.32,1.02,.76,.53,.34,.19,.09,0]){
+      for(const h of [heading+Math.PI+angle,heading-angle]){
+        const u=Math.sin(h),v=-Math.cos(h)
+        let free=true
+        for(let d=.28;d<6.65;d+=.28){
+          if(near.some(b=>collideBox(probe,p.x-u*d,p.z-v*d,.25,b))){
+            free=false
+            break
+          }
+        }
+        if(free){p.heading=h;return}
+      }
+    }
+    p.heading=heading
+  }
+
   // Улицу вокруг точки ожидания загружаем до выбора тротуара.
   start(kind:'bus'|'van'|'tram'='tram'){
     const stop=platforms.find(s=>s.seed===35920)!
@@ -62,6 +83,7 @@ export class StreetTransit {
     this.line='trainId' in v?'Трамвай № 26':(v.kind==='bus'?'Автобус':'Маршрутка')+' № '+v.route
     const p=waitingPoint(v,this.sidewalk)
     if(!p)return false
+    if(kind!=='tram')this.faceDoor(p,v.heading)
     this.waiting=p
     this.hero.walking=true
     this.hero.motion.snap({...p,y:p.y-ground(p.x,p.z)})
