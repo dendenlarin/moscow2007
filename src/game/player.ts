@@ -1,4 +1,4 @@
-import { CAR_SIZE, type CarKind } from '../models/cars.ts'
+import { CAR_SIZE, type CarKind } from '../models/cars/spec.ts'
 import { radialSights } from '../models/sights.ts'
 import { dist2, clamp, mix, type Vec } from '../math.ts'
 import {parapet} from '../world/quays.ts'
@@ -14,7 +14,8 @@ import type { Parked, Block } from '../render/streets.ts'
 import {bitBrake,bitBoost,type Pose} from '../net/protocol.ts'
 import type { Driver } from './traffic.ts'
 import type { Coach } from './trams.ts'
-import { collideBox, collidePolygon, type Control, Motion, type Vehicle } from './physics.ts'
+import { collideBox, collidePolygon, type Control, Motion, SurfaceContacts } from './physics.ts'
+import { clearContact, collideCar, contactMotion, stepParkedContact, writeContactPose } from './car-contact.ts'
 
 export interface Street {
   parked:Parked[]
@@ -46,6 +47,8 @@ export class Player {
   private onBridge=false
   private inGallery=false
   private cached:Parked[]=[]
+  private moving:FreeCar[]=[]
+  private surfaces=new SurfaceContacts()
   private prior={x:Infinity,z:Infinity}
   private lastRoad=0
   private screenRoad=''
@@ -100,7 +103,10 @@ export class Player {
     for(const entries of [this.cached,traffic])for(const c of entries){
       if('active' in c && (!c.active || c.speed>4.5))continue
       const d=dist2(p,c)
-      if(d<best && Math.abs(c.y-p.y)<2.4){best=d;nearest=c}
+      if(d>=best||Math.abs(c.y+ground(c.x,c.z)-p.y-ground(p.x,p.z))>=2.4)continue
+      const body=contactMotion(c)
+      if(body&&body.vx*body.vx+body.vz*body.vz>4.5**2)continue
+      best=d;nearest=c
     }
     return nearest
   }
@@ -149,9 +155,10 @@ export class Player {
     this.lastRoad=0
   }
   interact(street:Street,traffic:Driver[]) {
+    if(this.passenger)return
     const m=this.motion
     if(!this.walking){
-      if(Math.abs(m.speed)>2.7) {
+      if(Math.hypot(m.vx,m.vz)>2.7) {
         this.events.message('Остановись, чтобы выйти')
         return
       }
@@ -173,6 +180,7 @@ export class Player {
     } else {
       const vehicle=this.vehicles(street,traffic)
       if(!vehicle){this.events.message('Подойди к стоящей машине');return}
+      clearContact(vehicle)
       if('active' in vehicle) {
         vehicle.active=false
         this.wanted=Math.max(this.wanted,32)
@@ -192,67 +200,106 @@ export class Player {
     this.vehicles(street,traffic)
   }
 
-  private collide(street:Street,traffic:Driver[],trams?:Coach[]) {
-    const m=this.motion
-    const r=this.walking?.31:this.dims.width*.43
-    const half=this.walking?0:this.dims.length*.5-r
-    const count=this.walking?1:Math.max(3,Math.ceil(half/r)+1)
+  private collideWorld(m:Motion,street:Street,trams?:Coach[]) {
+    const hero=m===this.motion,walking=hero&&this.walking,hit=this.surfaces
+    const dims=CAR_SIZE[m.kind]
+    const r=walking?.31:dims.width*.43
+    const half=walking?0:dims.length*.5-r
+    const count=walking?1:Math.max(3,Math.ceil(half/r)+1)
     const u=Math.sin(m.heading),v=-Math.cos(m.heading)
-    const carHits={w:0,d:0,heading:0,x:0,z:0}
-    let hitCar=false
     for(let i=0;i<count;i++){
-      const l=this.walking?0:mix(-half,half,i/(count-1))
+      const l=walking?0:mix(-half,half,i/(count-1))
       const x=m.x+u*l,z=m.z+v*l
       if(Math.abs(m.y)<2){
-        if(!this.onBridge){
+        if(hero ? !this.onBridge : Math.abs(m.y-.09)<.45){
           const touch=parapet(x,z,r)
-          if(touch)m.push(touch.nx,touch.nz,touch.overlap)
+          if(touch)hit.push(touch.nx,touch.nz,touch.overlap,0,0,x-r*touch.nx,z-r*touch.nz)
         }
         for(const f of this.city.at(x,z)) {
-          if(f.kind!==HOUSE || f.underpass&&this.inGallery || x+r<f.minX || x-r>f.maxX || z+r<f.minZ || z-r>f.maxZ)continue
-          if(f.arcade)for(const wall of f.arcade.walls)collidePolygon(m,x,z,r,wall)
-          else collidePolygon(m,x,z,r,f.p,f.holes)
+          if(f.kind!==HOUSE || f.underpass&&hero&&this.inGallery || x+r<f.minX || x-r>f.maxX || z+r<f.minZ || z-r>f.maxZ)continue
+          if(f.arcade)for(const wall of f.arcade.walls)collidePolygon(hit,x,z,r,wall)
+          else collidePolygon(hit,x,z,r,f.p,f.holes)
         }
-        for(const b of street.obstacles)collideBox(m,x,z,r,b)
+        for(const b of street.obstacles)collideBox(hit,x,z,r,b)
         for(const sight of radialSights) {
           const dx=x-sight.x,dz=z-sight.z
           const d2=dx*dx+dz*dz,max=sight.radius*.58+r
           if(d2<max*max && d2>.0001){
             const d=Math.sqrt(d2)
-            m.push(dx/d,dz/d,max-d)
+            hit.push(dx/d,dz/d,max-d,0,0,x-r*dx/d,z-r*dz/d)
           }
         }
       }
       if(trams)for(const coach of trams){
         if(dist2(coach,m)>13**2||Math.abs(m.y+ground(x,z)-coach.y)>2.1)continue
-        collideBox(m,x,z,r,coach,coach.ux*coach.speed,coach.uz*coach.speed)
-      }
-      for(const list of [this.cached,traffic]){
-        for(const other of list){
-          if(dist2(other,m)>16**2 || Math.abs(m.y-other.y)>2.1)continue
-          const ai='active'in other
-          if(ai && !other.active)continue
-          const size=CAR_SIZE[other.kind]
-          carHits.w=size.width*.88
-          carHits.d=size.length*.97
-          carHits.x=other.x;carHits.z=other.z;carHits.heading=other.heading
-          const v=ai?other.speed:0
-          if(collideBox(m,x,z,r,carHits,Math.sin(other.heading)*v*.65,-Math.cos(other.heading)*v*.65)){
-            if(ai) {
-              other.speed=0
-              other.stop=.92
-              if(other.kind==='police' && !this.walking && m.lastImpact>2)this.wanted=Math.max(30,this.wanted)
-            }
-            hitCar=true
-          }
-        }
+        collideBox(hit,x,z,r,coach,coach.ux*coach.speed,coach.uz*coach.speed)
       }
     }
+    hit.resolve(m)
+  }
+
+  private bump(m:Motion,other:FreeCar){
+    const hit=collideCar(m,other)
+    if(hit>0&&!this.moving.includes(other))this.moving.push(other)
+    return hit
+  }
+
+  private collide(dt:number,street:Street,traffic:Driver[],trams?:Coach[]) {
+    const m=this.motion,lists=[this.cached,traffic]
+    // Вне аварии обходим только пары с игроком. Задетые машины могут
+    // передать удар соседу и упереться в стену. NPC уже двигались в Traffic.
+    let active=0
+    for(const car of this.moving){
+      if('active' in car){
+        if(!car.active||!traffic.includes(car))continue
+      }else{
+        if(this.taken.has(car.key)||car.key.startsWith('mine-')&&!this.emptyCars.includes(car))continue
+        stepParkedContact(car,dt)
+      }
+      if(contactMotion(car))this.moving[active++]=car
+    }
+    this.moving.length=active
+    for(let i=active-1;i>=0;i--){
+      const car=this.moving[i],body=contactMotion(car)!
+      if(dist2(body,m)>44**2)continue
+      for(const list of lists)for(const other of list){
+        if(other===car||dist2(other,body)>12**2||this.moving.indexOf(other)>i)continue
+        this.bump(body,other)
+      }
+      writeContactPose(car,body)
+    }
+    let carImpact=0
+    for(const list of lists)for(const other of list){
+      if(dist2(other,m)>12**2||'active' in other&&!other.active)continue
+      if(this.walking){
+        // Пешеход не сдвигает машины. Водитель уступает, как и раньше.
+        if(Math.abs(m.y+ground(m.x,m.z)-other.y-ground(other.x,other.z))>2.1)continue
+        const size=CAR_SIZE[other.kind],body=contactMotion(other)
+        const speed='active' in other?other.speed:0
+        const box={x:other.x,z:other.z,heading:other.heading,w:size.width*.88,d:size.length*.97}
+        if(collideBox(m,m.x,m.z,.31,box,body?.vx??Math.sin(other.heading)*speed,body?.vz??-Math.cos(other.heading)*speed)
+          &&'active' in other&&!body){
+          other.speed=0;other.stop=.92
+        }
+      }else{
+        const hit=this.bump(m,other)
+        if('active' in other&&other.kind==='police'&&hit>2)this.wanted=Math.max(30,this.wanted)
+        carImpact=Math.max(carImpact,hit)
+      }
+    }
+    // Проверяем стену после передачи импульса, включая только что задетый кузов.
+    for(const car of this.moving){
+      const body=contactMotion(car)
+      if(!body||dist2(body,m)>44**2)continue
+      this.collideWorld(body,street,trams)
+      writeContactPose(car,body)
+    }
+    this.collideWorld(m,street,trams)
     if(!this.walking && m.lastImpact>3 && this.impactTime<=0) {
       this.impactTime=.37
       this.events.hit(m.lastImpact)
       this.damage=clamp(this.damage+Math.min(32,(m.lastImpact-2)*1.12),0,100)
-      if(hitCar && m.lastImpact>8)this.wanted=clamp(this.wanted+14,0,55)
+      if(carImpact>8)this.wanted=clamp(this.wanted+14,0,55)
       if(this.damage>=100){
         const bill=Math.min(this.cash,350)
         this.cash-=bill
@@ -264,6 +311,7 @@ export class Player {
   }
 
   update(dt:number,input:Control,camYaw:number,wet:number,street:Street,traffic:Driver[],trams?:Coach[]){
+    if(this.passenger)return
     const m=this.motion,g=this.roads
     this.impactTime-=dt
     this.penalty=Math.max(0,this.penalty-dt)
@@ -370,7 +418,7 @@ export class Player {
       else if(y0>=0&&y0<=.09)m.y=clamp(m.y,y0-dt,y0+dt)
     }
     this.vehicles(street,traffic)
-    this.collide(street,traffic,trams)
+    this.collide(dt,street,traffic,trams)
     if(!this.walking){
       this.distance+=Math.min(1,Math.hypot(m.x-x0,m.z-z0))
       this.speedRecord=Math.max(this.speedRecord,this.speedKmh)
