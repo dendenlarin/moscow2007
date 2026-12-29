@@ -215,6 +215,15 @@ export class BigMap {
     this.center.z=clamp(this.center.z,z,b)
   }
   private pick(p:Vec){
+    if(this.lines){
+      // На разных сторонах одной улицы остановки могут стоять ближе двух значков.
+      let best:Anchor|undefined,near=16**2
+      for(const m of this.markers){
+        const d=dist2(p,m.p)
+        if(d<near){best=m.place;near=d}
+      }
+      if(best)return this.choose(best)
+    }
     for(const {p:o,place,width} of this.markers){
       if(dist2(p,o)<17**2 || (width && p.x>=o.x && p.x<o.x+width && Math.abs(p.z-o.z)<14)){
         return this.choose(place)
@@ -330,7 +339,11 @@ export class BigMap {
     const g=this.atlas.roads,where=this.journey
     const name=place.target.court!==undefined?'Дворовый проезд':g.name(place.target.id)
     const house=place.house
-    const about=house?evidence(house):place.stop?{facts:'От дороги до посадки около '+formatDistance(distance(place.target,place.stop)),note:place.stop.note}:place.view
+    const d=place.stop&&distance(place.target,place.stop)
+    const about=house?evidence(house):place.stop?{
+      facts:d&&d>=5?'От дороги до точки около '+formatDistance(d):'У обочины',
+      note:place.stop.note
+    }:place.view
     $('destination').innerHTML=`
       <div class="destination-title">
         ${icon('pin',22)}

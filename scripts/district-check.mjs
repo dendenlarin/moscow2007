@@ -3,7 +3,45 @@ import {preview} from 'vite'
 import {withBrowser} from './browser.mjs'
 import assert from 'node:assert/strict'
 
+async function transport(page,phone){
+  const tap=target=>phone?target.tap():target.click()
+  const capture=name=>page.screenshot({path:'.cache/screen-tour-'+name+'.jpg',quality:90})
+  const layer=page.locator('#transit'),search=page.locator('#search'),list=page.locator('#map-list button')
+  await tap(layer)
+  await page.waitForSelector('#line-picker:visible')
+  assert.equal(await layer.getAttribute('aria-pressed'),'true')
+  assert.ok(await list.count()>=81)
+  for(const [number,count] of [['26',51],['196',12],['329м',8]]){
+    await tap(page.locator('#line-picker').getByText(number,{exact:true}))
+    assert.equal(await list.count(),count)
+  }
+  await tap(page.locator('#line-picker').getByText('Все',{exact:true}))
+  await capture(phone?'transport-mobile':'transport')
+  await tap(search)
+  await search.fill(phone?'196':'Коньково')
+  assert.equal(await list.count(),phone?12:1)
+  await tap(list.first())
+  await page.waitForSelector('#destination:visible')
+  assert.match(await page.locator('#destination h3').innerText(),phone?/196/:/Коньково/)
+  await capture(phone?'stop-mobile':'station')
+  if(!phone){
+    await tap(page.locator('#relief'))
+    assert.equal(await layer.getAttribute('aria-pressed'),'false')
+    await page.waitForSelector('#legend:visible')
+    await tap(layer)
+    assert.equal(await page.locator('#legend').isVisible(),false)
+    await tap(search)
+    await search.fill('Ферсмана')
+    await tap(list.first())
+  }
+  await tap(page.locator('#destination [data-do=route]'))
+  await page.waitForSelector('#big-map',{state:'detached'})
+  assert.doesNotMatch(await page.locator('#toast').textContent(),/Связного пути нет/)
+  console.log('Карта рейсов и маршрут до остановки',phone?'на телефоне':'на компьютере')
+}
+
 const tours={
+  'transport-academic':{lines:'place=academy',phone:'place=academy'},
   'prof-academic':{
     inion:'place=inion',library:'metro=profsoyuznaya&entrance=18073',
     northern:'metro=akademicheskaya&entrance=18820',das:'place=das',vavilova10:'address=Вавилова 10'
@@ -28,7 +66,9 @@ const init=page=>page.addInitScript(()=>localStorage.setItem('moskva-09.v1',JSON
 try{
   await withBrowser(async open=>{
     for(const [name,query] of Object.entries(tour[1])){
-      const page=await open(root+'?'+new URLSearchParams(query),options,init)
+      const phone=name==='phone'
+      const view=phone?{viewport:{width:390,height:844},hasTouch:true,isMobile:true}:options
+      const page=await open(root+'?'+new URLSearchParams(query),view,init)
       try{
         const road=await page.locator('#road').innerText()
         const toast=await page.locator('#toast').textContent()
@@ -40,7 +80,8 @@ try{
         if(query.startsWith('place=')){
           await page.keyboard.press('KeyM')
           await page.waitForFunction(()=>!!document.querySelector('#overlay canvas'))
-          await page.screenshot({path:'.cache/screen-tour-'+name+'-map.jpg',quality:88})
+          if(tour[0]==='transport-academic')await transport(page,phone)
+          else await page.screenshot({path:'.cache/screen-tour-'+name+'-map.jpg',quality:88})
         }
       }finally{await page.close()}
     }

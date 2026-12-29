@@ -77,7 +77,10 @@ test('За полный круг 51 посадка, двери открываю�
     if(head.doors>0){
       assert.equal(head.speed,0)
       assert.ok(platforms.some(p=>p.s===train.s))
-      if(head.doors===1)stops.add(train.s)
+      if(head.doors===1){
+        assert.equal(service.stopName(0),platforms.find(p=>p.s===train.s)?.name)
+        stops.add(train.s)
+      }
     }
   }
   assert.ok(length>=loopLength)
@@ -113,6 +116,7 @@ test('Комната передаёт координату одной парой
     assert.equal(remote.cars.length,data.length*2)
     assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<1.3)
     assert.ok(a.speed===0||b.doors===0)
+    if(a.doors>.9&&b.doors>.9)assert.equal(remote.stopName(b.trainId),local.trams.stopName(a.trainId))
   }
   remote.receive(local.trams.snapshot({x:0,z:0}))
   remote.interpolate(1/60,0)

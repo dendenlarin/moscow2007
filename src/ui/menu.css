@@ -249,7 +249,7 @@
   .map-actions button {min-height:36px}
 }
 
-/* На карте загородные интервалы и близкие пары остановок различаем цветом линии. */
+/* Номера рейсов на карте и в списке остановок выделены цветом линии. */
 #transit {position:absolute;top:var(--pad);right:calc(var(--right) + 188px);display:flex;align-items:center;justify-content:center;gap:8px;
   height:44px;padding:0 15px;font-size:14px;font-weight:800;background:#12191fef;box-shadow:var(--shadow);border:var(--thin);border-radius:8px}
 #transit[aria-pressed=true] {color:#171a1c;background:var(--gold)}
