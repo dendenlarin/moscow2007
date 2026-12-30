@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {heightCandidate,survey} from '../scripts/map-survey.ts'
+import {heightCandidate,survey,districtSurvey} from '../scripts/map-survey.ts'
+import {academic,districts,findDistrict,locate,sectorAt} from '../scripts/districts.ts'
 import {surveyStreets,type Hit} from '../scripts/survey-streets.ts'
 import {HOUSE,PATH,type CityData,type Feature} from '../src/world/tiles.ts'
 import {BRIDGE,TUNNEL,type Roads} from '../src/world/roads.ts'
@@ -53,4 +54,40 @@ test('Реальный район, оба берега шва у 1-й Дубро
   assert.equal(new Set(scan.hits.map(h=>h.key)).size,scan.hits.length)
   assert.ok(!scan.hits.some(h=>h.kind==='height-review'&&Math.hypot(h.x-3146.05,h.z-2484.95)<1))
   await assert.rejects(survey([0,2,1,1]),/границы/)
+})
+
+test('Граница 2009 года сохраняет анклавы Москвы, отсекает поздние расширения и делит стыки',()=>{
+  assert.equal(new Set(districts.map(d=>d.id)).size,125)
+  assert.equal(new Set(districts.map(d=>d.okrug)).size,10)
+  assert.equal(findDistrict(' черемушки '),findDistrict('Черёмушки'))
+  assert.equal(locate(-2899,6916)?.d.id,academic)
+  assert.equal(locate(-1250,6650)?.d.name,'Котловка')
+  assert.equal(locate(-12491,-25058)?.fringe,true)
+  assert.equal(locate(-26000,-26000)?.d.okrug,'ЗелАО')
+  assert.equal(locate(-31300,1200),undefined)
+  assert.equal(sectorAt(-3050,6299.9),1)
+  assert.equal(sectorAt(-2800.1,6300),2)
+  assert.equal(sectorAt(-2800,6300),3)
+  assert.equal(sectorAt(-3050.1,7220),4)
+  assert.equal(sectorAt(-3050,7220),5)
+})
+
+test('Каждый дом и каждое действующее ребро Академического получает один сектор',async()=>{
+  await assert.rejects(districtSurvey('Черёмушки',1),/секторы/)
+  await assert.rejects(districtSurvey(academic,6),/секторы/)
+  const {homes,edges,summary}=await districtSurvey('Академический')
+  assert.ok(homes.length>1100&&edges.length>1800)
+  assert.equal(summary[0].buildings,homes.length)
+  assert.equal(summary[0].roads,edges.length)
+  assert.equal(summary[0].fringe,0)
+  const keys=new Set(homes.map(h=>h.key)), ids=new Set(edges.map(e=>e.id))
+  assert.equal(keys.size,homes.length)
+  assert.equal(ids.size,edges.length)
+  for(let i=1;i<=5;i++){
+    const part=await districtSurvey(academic,i)
+    assert.ok(part.homes.length>100&&part.edges.length>200)
+    for(const h of part.homes)assert.ok(keys.delete(h.key))
+    for(const e of part.edges)assert.ok(ids.delete(e.id))
+  }
+  assert.equal(keys.size+ids.size,0)
 })

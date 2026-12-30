@@ -1,7 +1,9 @@
+import {eachWall} from './architecture.ts'
 import {profQuarterBuilding} from './prof-quarter.ts'
 import {profSquare} from './prof-square.ts'
 import {metroPavilion} from './metro-pavilions.ts'
 import {gagarinBuilding} from './gagarin-houses.ts'
+import {kanatchikovoBox} from './kanatchikovo-box.ts'
 import {kanatchikovoStation} from './kanatchikovo-station.ts'
 import {leninskyQuarter} from './leninsky-quarter.ts'
 import {schoolLaneHall} from './school-lane.ts'
@@ -43,7 +45,7 @@ import { area, clamp, inside, randomSequence, type Ring } from '../math.ts'
 import {drivable,type Roads} from '../world/roads.ts'
 import type {Address} from './plates.ts'
 import type { Feature,CityData } from '../world/tiles.ts'
-import { Batch, EMPIRE, STALIN, BRICK, PANEL, METAL, GLASS, SHOPS, GRAIN, FELT, BANNER, rgb, tint, white, type P3 } from './batch.ts'
+import { Batch, EMPIRE, STALIN, BRICK, PANEL, WINDOWS, BRICK_WINDOWS, METAL, GLASS, SHOPS, GRAIN, FELT, BANNER, rgb, tint, white, type P3 } from './batch.ts'
 
 const ivory=0xefe3c9
 const walls=[EMPIRE,STALIN,BRICK,PANEL,BRICK,PANEL,GLASS,METAL]
@@ -189,6 +191,18 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
   if(leninskyQuarter(b,f,plates))return true
   if(moskvaStore(b,f,plates))return true
+  // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
+  const brick=f.house?.material===1
+  if(f.planOnly&&f.style!==7&&!f.volumes&&!f.holes&&
+    ((!f.house?.levels&&f.height<5)||(brick&&f.house?.levels===2))){
+    const {p,height:h}=f,c=paint(f)
+    b.walls(p,-.12,.54,0x897e70,GRAIN)
+    eachWall(b,p,(a,w)=>a.panel(0,.42,0,w,h-.61,tint(c,.73),
+      w<1.8?GRAIN:brick?BRICK_WINDOWS:WINDOWS,Math.max(1,Math.round(w/3.15)),f.house?.levels||1,0,0,c))
+    b.walls(p,h-.19,.19,0xa69e90,METAL)
+    b.plane(p,h,0x908e88,FELT)
+    return true
+  }
   const flags=f.house?.flags??0
   if(flags&CURRENT&&f.house){
     if(kiosk(b,f,plates))return true
@@ -209,13 +223,16 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   return true
 }
 
-// Две застеклённые галереи на Вавилова опираются на соседние корпуса.
+// Галереи на Вавилова опираются на соседние корпуса.
 // Высота просвета оценочная. Замыкаем низ треугольниками от центра.
 function skybridge(b:Batch,f:Feature){
-  const p=ordered(f.p),h=f.height
-  b.level=ground(f.x,f.z)+5.2
+  // Для 11 с1 высота дана до верха всего здания, два нижних уровня открыты.
+  const levels=f.house?.levels||1,skip=f.minLevel??0
+  const offset=f.height*skip/levels
+  const p=ordered(f.p),h=f.height-offset
+  b.level=ground(f.x,f.z)+(skip?offset:5.2)
   b.walls(p,0,.32,0x787777,GRAIN)
-  b.walls(p,.32,h-.56,0x96a6a6,GLASS,8,(f.house?.levels||1)*.25)
+  b.walls(p,.32,h-.56,0x96a6a6,GLASS,8,(levels-skip)*.25)
   b.walls(p,h-.24,.24,0x86877f,METAL)
   b.plane(p,h,roofPaint(f),FELT)
   for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
@@ -229,7 +246,7 @@ export function farBuilding(b:Batch,f:Feature,world?:CityData) {
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f)
   if(kotlovkaEastBuilding(b,f))return
-  if(cheryomushkiBuilding(b,f)||rioMall(b,f)||kanatchikovoStation(b,f))return
+  if(cheryomushkiBuilding(b,f)||rioMall(b,f)||kanatchikovoStation(b,f)||kanatchikovoBox(b,f))return
   if(profQuarterBuilding(b,f))return
   if(southBuilding(b,f)||kanatchikovoHome(b,f))return
   const first=b.index.length
@@ -256,7 +273,7 @@ export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f,plates)
   if(kotlovkaEastBuilding(b,f,plates))return
-  if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates)||kanatchikovoStation(b,f,plates))return
+  if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates)||kanatchikovoStation(b,f,plates)||kanatchikovoBox(b,f,plates))return
   if(profQuarterBuilding(b,f,plates))return
   if(southBuilding(b,f,plates)||kanatchikovoHome(b,f,plates))return
   const offset=plates.length,first=b.index.length
@@ -291,7 +308,7 @@ function details(b: Batch,f: Feature,roads:Roads,plates:Address[],retail:boolean
   const hasVavilovaHip=vavilovaHip(b,f)
   const topTrim=trim[style]
   const flags=f.house?.flags??0
-  const permitRetail=flags&CURRENT?!!(flags&RETAIL):!(flags&RESIDENTIAL)||Math.hypot(f.x,f.z)<2800
+  const permitRetail=!f.planOnly&&(flags&CURRENT?!!(flags&RETAIL):!(flags&RESIDENTIAL)||Math.hypot(f.x,f.z)<2800)
   const hasShop=!retail && permitRetail && !low && h>7 && style!==4 && f.house?.levels!==1 &&
     Math.hypot(f.x,f.z)<7400 && (id%4!==0 || classic)
   const base=hasShop?Math.min(h*.45,4.4):.46
@@ -348,7 +365,7 @@ function details(b: Batch,f: Feature,roads:Roads,plates:Address[],retail:boolean
           }
         }
       }
-    } else if(!retail && !f.entrances && !f.estimatedDoors && !shed && len>9 && len<89 && h>3.1 &&
+    } else if(!f.planOnly && !retail && !f.entrances && !f.estimatedDoors && !shed && len>9 && len<89 && h>3.1 &&
       atStreet(b,x+dx*.16+nx,z+dz*.16+nz,dx/len,dz/len)) {
       const offset=dx*.16, side=dz*.16
       const u=x+offset+nx*.055,v=z+side+nz*.055
@@ -364,7 +381,7 @@ function details(b: Batch,f: Feature,roads:Roads,plates:Address[],retail:boolean
       b.box(u+nx*.67,2.66,v+nz*.67,2.56,.18,1.62,0x57534f,dir,0x6e7877)
       b.box(u+nx*.29,.02,v+nz*.29,2.59,.13,.86,0x89857d,dir,0xb7af9c)
     }
-    if(!low&&len>13&&h>6.1&&!hasVavilovaHip){
+    if(!f.planOnly&&!low&&len>13&&h>6.1&&!hasVavilovaHip){
       const offset=3.1/len
       const mark={x:ax+dx*offset+nx*.38,z:az+dz*offset+nz*.38}
       const near=roads.nearest(mark,41,(id,flags)=>!!roads.title[id]&&drivable(id,flags))
