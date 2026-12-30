@@ -40,6 +40,7 @@ import {gasStation} from './academic-fuel.ts'
 import {academicBuilding} from './academic.ts'
 import {garageRows} from './garage-rows.ts'
 import {school} from './schools.ts'
+import {ferro} from './ferro.ts'
 import {novoBuilding} from './cheryomushki-south-03.ts'
 import {ground} from '../world/relief.ts'
 import {portico,gnezdnik,savvin,georgiev} from '../world/portico.ts'
@@ -227,6 +228,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(slab(b,f,plates))return true
   if(schoolLaneHall(b,f,!!plates))return true
   if(novoBuilding(b,f,plates))return true
+  if(ferro(b,f,plates))return true
   if(flags&GARAGE)garageRows(b,f,plates,world)
   else if(flags&EDUCATION){
     const label=flags&COLLEGE?(f.house?.street==='Профсоюзная улица'?'ИНСТИТУТ':'КОЛЛЕДЖ'):
