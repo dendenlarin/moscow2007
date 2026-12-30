@@ -113,7 +113,7 @@ export function evidence(h:AddressInfo){
     const projects=Array.from(new Set(h.design.split(';').map(d=>d.trim()))).filter(Boolean)
     const name=projects.length>2?projects.slice(0,2).join(' и ')+'…':projects.join(' и ')
     facts.push('Проект '+name)
-    note.push('Проект по OSM '+h.designYear)
+    if(h.designYear)note.push('Проект по OSM '+h.designYear)
   }
   if(h.entranceCount)note.push('Входов на плане '+h.entranceYear+' г. — '+h.entranceCount)
   return {facts:facts.join(' · ')||'Год и этажность неизвестны',note:note.join(' · ')}

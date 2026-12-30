@@ -1,4 +1,5 @@
 import {leninskySite} from './leninsky.ts'
+import {kotlovkaEast} from './kotlovka-east.ts'
 import {profQuarterWalks} from './prof-quarter.ts'
 import {gagarinWalks} from './gagarin-block.ts'
 import {singleTrack} from './tramways.ts'
@@ -216,6 +217,7 @@ export class CityData {
     const layers=raw.map(rows=>rows.map(row=>
       this.mapOnly&&row[0]!==HOUSE&&row[0]!==PATH ? undefined : decodeFeature(row,i*CHUNK,j*CHUNK)))
     if(housing)patchHouses(housing,layers,i*CHUNK,j*CHUNK)
+    if(file==='-1_3')kotlovkaEast(layers)
     if(file==='-2_2')gagarinWalks(layers)
     if(file==='-2_4')layers.push(profQuarterWalks(layers))
     if(file==='-2_-5'){

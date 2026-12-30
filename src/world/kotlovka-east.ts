@@ -63,7 +63,7 @@ export function kotlovkaEastAddress(a:AddressInfo){
   if(a.levels)return
   const h=homes.find(o=>(o.street??street)===a.street&&o.no===a.no&&a.flags===(o.flags??0)&&
     a.year===(o.flags?o.year:0)&&Math.hypot(o.x-a.x,o.z-a.z)<1)
-  if(h){a.levels=5;a.year=h.year;a.flags|=STUDY|RESIDENTIAL|(h.disputed?DISPUTED:0)}
+  if(h){a.levels=5;a.year=h.year;a.design=h.design;a.flags|=STUDY|RESIDENTIAL|(h.disputed?DISPUTED:0)}
 }
 
 export function kotlovkaEastHeight(x:number,z:number,w:number,d:number,h:number,attr:number){

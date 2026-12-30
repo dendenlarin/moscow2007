@@ -1,7 +1,7 @@
 import {before,test} from 'node:test'
 import assert from 'node:assert/strict'
 import {city,json,roads} from './fixture.ts'
-import {AddressBook} from '../src/world/addresses.ts'
+import {AddressBook,evidence} from '../src/world/addresses.ts'
 import {RESIDENTIAL,SCHOOL} from '../src/world/houses.ts'
 import {kotlovkaEast,kotlovkaEastHome,kotlovkaEastHeight} from '../src/world/kotlovka-east.ts'
 import {decodeFeature,type Feature} from '../src/world/tiles.ts'
@@ -35,6 +35,7 @@ test('Квартал 18. Контуры исходной карты и адре�
   for(const [l,i,name,no,way,year,levels,height] of homes){
     const address=book.exact(name+' '+no,center),raw=original(l,i)
     assert.deepEqual([address?.levels,address?.year],[levels,year])
+    assert.doesNotMatch(evidence(address!).note,/undefined/)
     assert.ok(!address?.entranceCount&&!address?.entranceYear)
     for(const w of [world,map]){
       const f=w.at(raw.x,raw.z).find(o=>o.seed===(way&65535)&&o.house?.street===name&&o.house.no===no)
@@ -142,6 +143,7 @@ test('Винокурова. Три дома 1962 года за школой, и�
       const a=book.exact('улица Винокурова '+no,north)
       assert.equal(kotlovkaEastHome(f)?.way,way)
       assert.deepEqual([f.house?.design,a?.design],Array(2).fill(doors?'1-515-4/М':'II-32'))
+      assert.doesNotMatch(evidence(a!).note,/undefined/)
       assert.deepEqual([a?.year,a?.levels,f.height],[1962,5,16.2])
       assert.deepEqual(f.entrances,doors)
       assert.ok(!f.estimatedDoors&&!f.volumes&&!f.arcade)
