@@ -88,13 +88,11 @@ export class Menu {
     window.addEventListener('resize',()=>this.resize())
   }
   open(page:Page|null){
-    const was=this.page
     this.page=page
     this.map=undefined
     const overlay=$('overlay')
     overlay.className=page??''
     show('hud',!page)
-    if(was==='garage' && page!=='garage')this.stage.draw()
     if(!page){overlay.replaceChildren();return}
     const links=tabs.map(([id,img,text,key])=>`
       <button data-do="${id}" title="${text} · ${key}" aria-label="${text}" class="${id===page?'active':''}">

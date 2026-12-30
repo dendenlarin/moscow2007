@@ -164,14 +164,15 @@ async function start(){
       tags.draw(net,hero,stage,camera)
     }
   }
-  const screen=(page:Page|null)=>{
+  const screen=(page:Page|null,snap=false)=>{
+    const leavingGarage=menu.page==='garage'&&page!=='garage'
     input.clear()
     menu.open(page)
     if(hiddenHud)show('hud',false)
     sound.pause(!!page||pauseAfterRestore)
     prev=performance.now()
     acc=0
-    if(!loading && !lost && !page)draw()
+    if(!loading&&(snap||!page||leavingGarage))draw(0,snap)
     if(!loading)persist()
   }
   // Квартал и графика могут стать готовы в любом порядке. До этого
@@ -184,8 +185,7 @@ async function start(){
     if(pauseAfterRestore){
       pauseAfterRestore=false
       show('reload',false)
-      draw(0,true)
-      screen('pause')
+      screen('pause',true)
     }
   }
   const move=async(dest:RoadPoint,job=-1,h?:number)=>{

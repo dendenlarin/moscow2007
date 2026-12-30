@@ -18,7 +18,9 @@ export function session(net:Online,hero:Player,traffic:Traffic,j:Journey,hud:Hud
   move:Relocate,resume:()=>void,draw:()=>void,fail:(reason:unknown)=>void){
   const roads=hero.roads,p=hero.motion
   let gate=-1,competing=false,meeting=false,closest=Infinity,missed=false
+  let pendingStart:Race|null=null
   const clear=()=>{
+    pendingStart=null
     if(competing||meeting)j.cancel()
     gate=-1
     competing=meeting=false
@@ -60,7 +62,7 @@ export function session(net:Online,hero:Player,traffic:Traffic,j:Journey,hud:Hud
   async function prepare(r:Race){
     const a=j.places[courses[r.course].from].target
     await move(a)
-    if(!net.racing || net.race?.phase!=='loading')return
+    if(!net.racing||net.race!==r||r.phase!=='loading')return
     const slot=net.race.participants.indexOf(net.id)
     const b=roads.point(a.id,a.t,drivingOffset(roads,a.id,slot%2))
     const offset=Math.floor(slot/2)*12
@@ -73,7 +75,7 @@ export function session(net:Online,hero:Player,traffic:Traffic,j:Journey,hud:Hud
     raceGuide(net.race)
     draw()
     net.transmit(true)
-    net.send({type:'ready'})
+    pendingStart=r
   }
   net.onJoin=resumed=>{
     hero.wanted=0
@@ -168,6 +170,8 @@ export function session(net:Online,hero:Player,traffic:Traffic,j:Journey,hud:Hud
       }
     },
     step(){
+      // Только активный кадр после загрузки, восстановления WebGL и выхода из паузы.
+      if(pendingStart&&pendingStart===net.race&&net.connected&&net.send({type:'ready'}))pendingStart=null
       if(meeting&&!j.label.startsWith('Встреча'))meeting=false
       const point=net.gate
       if(!competing||!point||missed)return
