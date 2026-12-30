@@ -1,7 +1,7 @@
 """Поправки к дворовой сети Академического после district_access.py.
 
 Оси OSM 35559808 (16.06.2009) и 55596252 → 89489525 (31.12.2012).
-Подробнее в docs/places/academic-southwest.md. Координаты в дециметрах.
+Источники по секторам в docs/places/academic-*.md. Координаты в дециметрах.
 """
 from heapq import heappop, heappush
 from math import dist, hypot
@@ -99,8 +99,48 @@ def arch_walk(rows):
     row.extend(tail)
     return True
 
-def restore(rows, graph):
-    points, streets, _ = roads()
+
+def north(rows, graph, points, streets):
+    # Начала в дециметрах от угла (-4096, 4096). Конец — примыкание
+    # на Ферсмана и ворота у Вавилова, 11. Дальше двор не продолжаем.
+    additions = [
+        [8, 2, 0, 45194313 & 65535, 11841, 20458, -227, -242],
+        [8, 2, 40, 180058735 & 65535, 18126, 10059, 80, 82],
+        [16, 7, 0, 45328075 & 65535, 9734, 18608, 216, -175],
+        [16, 12, 0, 1904931741 & 65535, 18191, 10126, 30, 30],
+    ]
+    extra = [r for r in additions if r not in rows]
+    rows.extend(extra)
+    changed = False
+    # На Ферсмана длинная линия прогулки пересекала восстановленный въезд.
+    # Оставляем длинную часть на тротуаре от кромки до прежнего конца.
+    walk, = (r for r in rows if r[:4] == [16, 14, 0, 33150])
+    if walk[4:] != [11830, 20398, 185, -190]:
+        assert walk[4:] == [11694, 20538, 321, -330]
+        walk[4:] = [11830, 20398, 185, -190]
+        changed = True
+    # Съезды пересекают швы дорожного графа. Последний проезд
+    # Вавилова 180058736 уже в grounds, ось не дублируем.
+    for edge, a, b, entry, cuts in [
+        (279127, (-2924.1, 6155.1), (-2889.2, 6119.2), [-1, 182, 5, 22, 0], [[-1, 143, 221]]),
+        (280717, (-2319.7, 5138.3), (-2284, 5102.5), None, [[1, 477, 506]]),
+        (280718, (-2284, 5102.5), (-2248.4, 5066.6), [1, 8, -2, 20, 0], [[1, 0, 45]]),
+        (280719, (-2248.4, 5066.6), (-2238.8, 5057), None, [[1, 97, 136]]),
+        (280720, (-2238.8, 5057), (-2208.4, 5026.5), [1, 0, -1, 22, 0], [[1, 0, 39]]),
+    ]:
+        street = streets[edge]
+        assert dist(points[street['a']], a) < .01 and dist(points[street['b']], b) < .01
+        if entry and [edge, *entry] not in graph['entries']:
+            graph['entries'].append([edge, *entry])
+            changed = True
+        for cut in cuts:
+            if [edge, *cut] not in graph['curbs']:
+                graph['curbs'].append([edge, *cut])
+                changed = True
+    return extra, changed
+
+
+def restore(rows, graph, points, streets):
     cuts = street_curbs(graph['curbs'], points, streets)
     nodes, gates = graph['nodes'], graph['gates']
     if any(edge == 279561 and t == 0 for _, edge, t in gates):
@@ -166,10 +206,9 @@ def vinokurova_stop(rows):
     return round(hypot(*old[-2:]) / 10) - round(hypot(*new[-2:]) / 10)
 
 
-def crossings(graph):
+def crossings(graph, points, streets):
     # Если ось пересекает звено между узлами, кодируем расстояние в см
     # вдоль улицы. Не дробим дорожный граф ради одной полосы разметки.
-    points, streets, _ = roads()
     paint = {r[0]:r for r in graph['paint']}
     changed = False
     for edge, x, z in [
@@ -206,32 +245,45 @@ def total(rows, style):
 
 
 if __name__ == '__main__':
-    files = [OUT / 'grounds/-2_3.bin', OUT / 'access.bin']
+    files = [OUT / 'grounds/-2_3.bin', OUT / 'access.bin', OUT / 'grounds/-2_2.bin']
     data = [orjson.loads(gzip.decompress(p.read_bytes())) for p in files]
-    before = {s:total(data[0], s) for s in (2, 4)}
-    moved = west(*data)
+    south, graph, upper = data
+    points, streets, _ = roads()
+    before = {s:total(south + upper, s) for s in (2, 4)}
+    moved = west(south, graph)
     # К детсаду в 36А на Большой Черёмушкинской привязан поздний маршрут.
     # Снимаем только его адресную цель, сам проезд нужен соседям.
-    stops = data[1]['houses']
+    stops = graph['houses']
     late = [-2458, 7841, -24450, 78152, 1]
     if late in stops:
         stops.remove(late)
         moved = True
-    moved |= restore(*data)
-    moved |= kedrova_stops(data[0])
-    moved |= arch_walk(data[0])
-    moved |= boulevard(data[0])
-    moved |= crossings(data[1])
-    trimmed = vinokurova_stop(data[0])
-    if moved or trimmed:
+    moved |= restore(south, graph, points, streets)
+    moved |= kedrova_stops(south)
+    moved |= arch_walk(south)
+    moved |= boulevard(south)
+    moved |= crossings(graph, points, streets)
+    trimmed = vinokurova_stop(south)
+    extra, openings = north(upper, graph, points, streets)
+    if moved or trimmed or extra or openings:
         index = OUT / 'catalog.json'
         catalog = orjson.loads(index.read_bytes())
         layer = catalog['layers']['grounds']
         district = catalog['districts']['academic']['ground']
         layer['academic']['yard_shrubsMetres'] -= trimmed
+        for row in extra:
+            if row[0] == 16:
+                layer['count']['дворовая обстановка'] += 1
+                district[f'16.{row[1]}'] += 1
+                if row[1] == 7:
+                    length = round(hypot(*row[-2:]) / 10)
+                    layer['academic']['yard_fenceMetres'] += length
+                    layer['academic']['yard_railings'] += length
+                elif row[1] == 12:
+                    layer['academic']['yard_12'] += 1
         for style, key, field in [(2, 'access', 'accessMetres'), (4, 'path', 'walkMetres')]:
             count, length = before[style]
-            after, metres = total(data[0], style)
+            after, metres = total(south + upper, style)
             layer['count']['дорожки'] += after - count
             layer['objects'][key] += after - count
             layer['lengths'][key] += metres - length
