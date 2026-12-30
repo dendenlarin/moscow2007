@@ -32,7 +32,7 @@ import { Hud,cameras } from './ui/hud.ts'
 import { Atlas } from './ui/cartography.ts'
 import { Menu,densities,times,type Page } from './ui/menu.ts'
 import { $,label,show } from './ui/icon.ts'
-import { FriendLabels } from './ui/online.ts'
+import { chooseName,FriendLabels } from './ui/online.ts'
 import { CityRoster } from './ui/city-roster.ts'
 import { Online } from './net/client.ts'
 import { session } from './net/session.ts'
@@ -545,8 +545,14 @@ async function start(){
   finishLoading()
   if(net.entry)screen('online')
   // Прямые ссылки на посадку начинают с открытых дверей своего рейса.
-  else if(!invited&&!transitStart&&query.get('solo')!=='1')
+  else if(!invited&&!transitStart&&query.get('solo')!=='1'&&!window.__cityFiles&&location.protocol!=='file:'){
+    if(!net.hasNickname){
+      input.clear()
+      await chooseName(net)
+      prev=performance.now()
+    }
     net.start(!spawn&&!metroStart&&hero.road.id===center.id&&Math.abs(hero.road.t-center.t)<.001)
+  }
   const step=1/120
   function loop(now:number){
     const elapsed=(now-prev)*.001

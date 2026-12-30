@@ -67,6 +67,7 @@ export type Bump={type:'bump';id:number;dx:number;dz:number;h:number;vx:number;v
 export type Impact={type:'impact';k:CarKind;x:number;z:number;dx:number;dz:number;dvx:number;dvz:number;yaw:number;speed:number;contact:{x:number;z:number;nx:number;nz:number}}
 export type Message=
   | {type:'hello';version:number;common?:true;code:string;name:string;token?:string;pose:Pose;weather:Weather}
+  | {type:'name';name:string}
   | {type:'move';pose:Pose;warp?:boolean;wanted?:true}
   | {type:'weather';weather:Weather}
   | {type:'pin';pin:(Vec&{y?:number})|null}

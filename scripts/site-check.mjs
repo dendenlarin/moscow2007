@@ -83,7 +83,7 @@ await withBrowser(async open=>{
   const cold=await files(a)
   assert.ok(cold.address&&cold.count>12,'По ссылке не загружены карта и адреса')
   assert.equal(cold.versions,0)
-  await a.goto(url+'?place=academy',{waitUntil:'domcontentloaded'})
+  await a.goto(url+'?place=academy&solo=1',{waitUntil:'domcontentloaded'})
   await ready(a)
   const warm=await files(a)
   console.log('Карта и текстуры, первый адрес и соседнее метро',cold,warm)

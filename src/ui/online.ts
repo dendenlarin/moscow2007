@@ -5,7 +5,7 @@ import {duration} from '../game/journey.ts'
 import type {Player} from '../game/player.ts'
 import {distance,formatDistance} from '../math.ts'
 import type {Online} from '../net/client.ts'
-import {bitAway,bitFoot,bitMetro,bitTransit,cleanCode,courses,nameLimit,memberColor,roomSize} from '../net/protocol.ts'
+import {bitAway,bitFoot,bitMetro,bitTransit,cleanCode,cleanName,courses,nameLimit,memberColor,roomSize} from '../net/protocol.ts'
 import type {Stage} from '../render/stage.ts'
 import {$,escapeText,icon,label,show} from './icon.ts'
 
@@ -14,6 +14,56 @@ function lap(ms:number){
 }
 function local(address:string) {
   return ['localhost','127.0.0.1','[::1]'].includes(new URL(address).hostname)
+}
+function nameInput(net:Online,first=false){
+  return `<input type="text" id="room-name" aria-label="Ник" placeholder="${first?'Введи ник':'Гостем'}"
+    autocomplete="off" spellcheck="false" maxlength="${nameLimit}" value="${escapeText(net.nickname)}" ${first?'autofocus required':''}>`
+}
+function nameForm(net:Online){
+  return `<form class="room-field" id="nickname">
+    <label for="room-name">Ник в городе и комнатах</label>
+    <div class="name-row">${nameInput(net)}<button type="submit" class="secondary" ${net.busy?'disabled':''}>Сохранить</button></div>
+    <span role="status" id="name-status"></span>
+  </form>`
+}
+function validName(input:HTMLInputElement){
+  input.setCustomValidity(input.value&&!cleanName(input.value)?'Введи ник из букв или цифр':'')
+  return input.reportValidity()
+}
+
+/** До первого подключения. Гость тоже запоминается, а одиночная игра пропускает выбор. */
+export function chooseName(net:Online){
+  return new Promise<void>(resolve=>{
+    const dialog=document.createElement('dialog')
+    dialog.id='city-welcome'
+    dialog.setAttribute('aria-labelledby','welcome-title')
+    dialog.innerHTML=`<form>
+      <p class="eyebrow">${icon('friends',19)} Общая Москва</p>
+      <h1 id="welcome-title">Как тебя называть?</h1>
+      <p>Другие игроки увидят твой ник на карте и в списке игроков.</p>
+      ${nameInput(net,true)}
+      <div class="name-row">
+        <button type="submit" class="primary">В город ${icon('go',18)}</button>
+        <button type="button" class="plain" id="name-guest">Гостем</button>
+      </div>
+      <small>Сменить ник можно в меню «Вместе» <kbd>L</kbd></small>
+    </form>`
+    document.body.append(dialog)
+    const input=$<HTMLInputElement>('room-name')
+    const enter=(name:string)=>{
+      net.saveName(name)
+      dialog.close()
+      dialog.remove()
+      resolve()
+    }
+    dialog.onkeydown=e=>e.stopPropagation()
+    dialog.oncancel=e=>{e.preventDefault();enter('')}
+    input.oninput=()=>input.setCustomValidity('')
+    dialog.querySelector('form')!.onsubmit=e=>{e.preventDefault();if(validName(input))enter(input.value)}
+    $('name-guest').onclick=()=>enter('')
+    dialog.showModal()
+    input.select()
+  })
 }
 function codeInput(net:Online){
   if(location.protocol==='file:'||window.__cityFiles)return `
@@ -26,10 +76,10 @@ function codeInput(net:Online){
   return `
     <p class="eyebrow">${net.connected?'В городе · <span id="city-online">'+net.online+'</span> <span id="latency"></span>':net.busy?'Подключение':'Одиночная поездка'}</p>
     <h1>${invited?'По приглашению':'Общая Москва'}</h1>
+    ${nameForm(net)}
     ${net.connected?`<button data-do="resume" class="primary">${icon('play',18)} В город</button>`:invited?'':city}
     ${net.active||net.busy?'<button data-do="leave" class="plain">Играть одному</button>':''}
     <span class="divider">Частная поездка · 2–4 игрока</span>
-    <label class="room-field">Имя при входе<input type="text" id="room-name" placeholder="Водитель" autocomplete="off" maxlength="${nameLimit}" value="${escapeText(net.nickname)}"></label>
     <button data-do="create" class="secondary" ${wait}>${icon('plus',18)} Создать комнату</button>
     <div class="join-row"><input aria-label="Код комнаты" placeholder="КОД" id="room-code" type="text" spellcheck="false" autocapitalize="characters" autocomplete="off" value="${escapeText(net.entry)}">
     <button data-do="join" class="${invited?'primary':'secondary'}" ${wait}>Войти по коду ${icon('go',16)}</button></div>
@@ -59,6 +109,7 @@ function room(net:Online){
   return `
     <p class="eyebrow">${net.status==='reconnecting'?'Восстанавливаем связь…':'Код комнаты'}</p>
     <div class="passkey"><button data-do="copy-code" title="Скопировать код">${net.code}${icon('copy',24)}</button></div>
+    ${nameForm(net)}
     <div class="room-address"><input id="room-address" value="${escapeText(invited)}" readonly aria-label="Ссылка на комнату"></div>
     <button class="primary" data-do="copy-link">${icon('link',18)} Скопировать приглашение</button>
     <p class="room-help" id="room-delivery" aria-live="polite">${local(invited)?
@@ -83,6 +134,8 @@ export function drawLobby(net:Online,hero:Player){
     return
   }
   const scroll=$('lobby')?.scrollTop??0
+  const prev=$<HTMLInputElement>('room-name')
+  const editing=prev&&document.activeElement===prev
   $('panel').innerHTML=`<div class="paper scroll" id="lobby"><div class="room-layout${net.common&&net.connected?' city-layout':''}">
     <section class="room-main">
       ${net.code?room(net):codeInput(net)}
@@ -110,16 +163,31 @@ export function drawLobby(net:Online,hero:Player){
   </div></div>`
   $('lobby').scrollTop=scroll
   const code=$<HTMLInputElement>('room-code'),name=$<HTMLInputElement>('room-name')
+  if(name){
+    if(editing){
+      name.value=prev.value
+      name.focus({preventScroll:true})
+      name.setSelectionRange(prev.selectionStart,prev.selectionEnd)
+    }
+    name.oninput=()=>{name.setCustomValidity('');label('name-status','')}
+    $<HTMLFormElement>('nickname').onsubmit=e=>{
+      e.preventDefault()
+      if(!validName(name))return
+      if(!net.saveName(name.value)){label('name-status','Нет связи. Попробуй ещё раз');return}
+      name.value=net.nickname
+      name.blur()
+      label('name-status',net.nickname?'Ник сохранён':'Ты играешь гостем')
+    }
+  }
   if(code){
     code.addEventListener('input',()=>{
       const v=code.value.split(/room=/i).at(-1)??''
       code.value=net.entry=cleanCode(v)
     })
-    name.addEventListener('input',()=>net.nickname=name.value)
-    for(const input of [code,name])input.addEventListener('keydown',e=>{
+    code.addEventListener('keydown',e=>{
       if(e.key==='Enter'){
         e.preventDefault()
-        document.querySelector<HTMLButtonElement>('[data-do="'+(net.entry||input===code?'join':'create')+'"]')?.click()
+        document.querySelector<HTMLButtonElement>('[data-do="join"]')?.click()
       }
     })
   }

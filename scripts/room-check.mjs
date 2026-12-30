@@ -22,9 +22,13 @@ await withBrowser(async open=>{
   const a=await open(url,{viewport:{width:1250,height:770}})
   let b
   try{
+    await a.locator('#name-guest').click()
     await a.waitForFunction(()=>document.querySelector('#online-label')?.textContent==='Москва')
     await a.keyboard.press('l')
     await a.locator('#room-name').fill('Лена')
+    await a.locator('#room-name').press('Enter')
+    await a.waitForFunction(()=>document.querySelector('#city-roster')?.textContent.includes('Лена'))
+    assert.equal(await a.evaluate(()=>localStorage.getItem('msk09.player')),'Лена')
     await capture(a,'lobby')
     await button(a,'create').click()
     await a.waitForSelector('#room-address',{timeout:10000})

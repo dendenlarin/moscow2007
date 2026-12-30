@@ -142,6 +142,8 @@ export class Online {
     }
   }
   nickname=''
+  get hasNickname(){return this.savedName!==undefined}
+  private savedName?:string
   private playName=''
   entry=''
   private inviteUrl=''
@@ -187,7 +189,12 @@ export class Online {
       if(!c||this.time<c.predictedUntil)return
       if(this.send(msg))c.predictedUntil=this.time+clamp(this.motionPing+115,165,350)
     }
-    try{this.nickname=cleanName(localStorage.getItem('msk09.name')??'')}catch{}
+    try{
+      // Старый ник комнаты предлагаем владельцу, но не публикуем без выбора.
+      const name=localStorage.getItem('msk09.player')
+      if(name!==null)this.savedName=cleanName(name)
+      this.nickname=this.savedName??cleanName(localStorage.getItem('msk09.name')??'')
+    }catch{}
     this.entry=cleanCode(new URLSearchParams(location.hash.slice(1)).get('room')??'')
   }
   get active(){return !!this.code||this.common&&this.connected}
@@ -221,8 +228,14 @@ export class Online {
     this.quiet=true // Ошибка фонового входа не вытесняет подсказку станции или адреса.
     const {x,z}=this.hero.motion
     if(atCenter)this.initial={x,z}
-    // Имя из предыдущей частной комнаты при автозапуске не публикуем.
-    this.connect('','',true)
+    this.connect(this.savedName??'','',true)
+  }
+  saveName(raw:string){
+    const name=cleanName(raw)
+    if(this.busy||this.connected&&name!==this.playName&&!this.send({type:'name',name}))return false
+    this.playName=this.nickname=this.savedName=name // Пустая строка — осознанный выбор «Гостем».
+    try{localStorage.setItem('msk09.player',name)}catch{}
+    return true
   }
   private separateStart(){
     const start=this.initial
@@ -258,11 +271,8 @@ export class Online {
     this.common=common
     this.error=''
     this.entry=common?'':cleanCode(code)
-    this.playName=cleanName(name)
-    if(!common){
-      this.nickname=this.playName
-      try{localStorage.setItem('msk09.name',this.nickname)}catch{}
-    }
+    if(common)this.playName=cleanName(name)
+    else this.saveName(name)
     this.status='connecting'
     this.open()
   }
@@ -437,6 +447,10 @@ export class Online {
       if(!this.common)for(const m of this.members)if(!members.some(c=>c.id===m.id))this.onNotice(m.name+' вышел из комнаты')
       const rider=this.passengerOf(this.id),wasPassenger=!!this.driver
       this.host=u.type==='roster'?u.host:0;this.members=members
+      for(const m of members){
+        const f=this.friends.get(m.id)
+        if(f)f.name=m.name
+      }
       this.setDriver(this.members.find(m=>m.id===this.id)?.driver)
       if(wasPassenger&&!this.driver)this.transmit()
       const current=this.passengerOf(this.id)
