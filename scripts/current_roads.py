@@ -140,6 +140,12 @@ def replace_streets(points,info,edges,labels,sources,attributes):
     inside=shp.contains_xy(area,*np.array(points).T)
     data=current()
     coords,outside,group=links(data,attributes)
+    # На Дмитрия Ульянова у площади Хо Ши Мина в 2009 году было два
+    # поперечных проезда. Сохраняем их направление, ломаные и номера рёбер.
+    turns={46620293:(13412928626,4273855140),46620294:(5449092545,1997570407)}
+    original={i:edges[i] for way,first,count in sources if way in turns
+              for i in range(first,first+count)}
+    assert len(original)==4
     anchors={}
     for i,(a,b,name,flags) in enumerate(edges):
         if not (inside[a] or inside[b]) or flags&15==TECHNICAL:continue
@@ -169,7 +175,13 @@ def replace_streets(points,info,edges,labels,sources,attributes):
             # Нулевой код ширины в классе служебных проездов — узкий
             # однополосный проезд с аркой (3,6 м вместо обычных 4,5).
             if flags&255==24:flags&=~16
-            if oid in KEDROVA_ARCH:flags=TECHNICAL|NO_TRAFFIC
+            if oid in KEDROVA_ARCH or oid in (365539636,428256879,46620294,565931896):
+                flags=TECHNICAL|NO_TRAFFIC
+            # До расширения подходов у разворотов в 2012 году указано
+            # по три полосы (ways 25207988 и 47010220).
+            if oid in (201451456,207710771,365539637,1055298406,1155229233):
+                assert flags&240==64
+                flags=(flags&~240)|48
             x,z=points[a]
             r,t=points[b]
             length=dist((x,z),(r,t))
@@ -186,5 +198,20 @@ def replace_streets(points,info,edges,labels,sources,attributes):
                 edges.append((a,q,label,flags))
                 a=q
         sources.append((oid,first,len(edges)-first))
+    # Пары дуг 2015–2019 оставлены техническими. Примыкания старых осей
+    # спроецированы на действующие полосы (не более 2,1 м). Сигналы новых
+    # дуг не переносим. Перекрёсток и восемь его переходов не сдвигаются.
+    joins={13412928626:(-2985.1,6920.6),4273855140:(-2956.5,6879.4),
+           5449092545:(-2866.7,6934.1),1997570407:(-2892.5,6976.8)}
+    for way,first,count in sources:
+        if first>=start or way not in turns:continue
+        u,v=turns[way]
+        for k,node in [(u,original[first][0]),(v,original[first+count-1][1])]:
+            assert dist(points[node],joins[k])<2.1
+            points[ids[k]]=joins[k]
+            info[ids[k]]=0
+        for i in range(first,first+count):
+            a,b,name,attr=original[i]
+            edges[i]=(ids[u] if i==first else a,ids[v] if i==first+count-1 else b,name,attr)
     assert not anchors,anchors
     print('Академический район',len(ids),'узлов OSM',len(edges)-start,'рёбер',len(SEAMS),'стыков')

@@ -16,6 +16,9 @@ https://creativecommons.org/licenses/by-sa/2.0/
 
 Дополнительные контуры, признаки и проекты домов, положения входов и адреса
 хранятся в infill/, housing/, addresses.bin и house-sources.bin.
+Для части исходных контуров этажность в housing/, addresses.bin и на дальнем
+плане уточнена по OpenStreetMap на 31.12.2012. Номера и версии объектов
+в репозитории в scripts/levels-2012.csv. © Участники OpenStreetMap, ODbL 1.0.
 Дальние силуэты этих дополнений — distant-infill.bin. Территории
 в grounds/ дополнены по срезу 2016 года возле жилых домов периода, в Лужниках
 и в садах у Кремля. Планы 17 зданий Кремля входят в housing/, а также

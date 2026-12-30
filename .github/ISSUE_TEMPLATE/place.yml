@@ -3,18 +3,28 @@ description: Предложить участок, вспомнить детал�
 title: "[Карта] "
 labels: ["карта"]
 body:
+  - type: dropdown
+    id: scale
+    attributes:
+      label: Какой масштаб проверяем
+      options:
+        - Район · здания, дороги, рельеф и связи
+        - Улица · обе стороны, остановки и подъезды к домам
+        - Дом и двор · фасады, входы, дорожки и обстановка
+    validations:
+      required: true
   - type: input
     id: address
     attributes:
       label: Как найти место
-      placeholder: "Улица, дом, корпус. Можно добавить координаты или ссылку на игру"
+      placeholder: "Район и сектор, улица между перекрёстками или адрес с корпусом"
     validations:
       required: true
   - type: textarea
     id: scope
     attributes:
       label: Что хочется изменить и где остановиться
-      description: "Для любого района Москвы ориентир по детализации — Академический. Какая местная деталь должна быть видна из машины или во дворе? [Критерии качества карты](https://github.com/dendenlarin/moscow2007/blob/main/docs/map-quality.md)."
+      description: "Что входит в участок, какие стыки важны и по чему видно, что работа закончена? [Покрытие районов](https://github.com/dendenlarin/moscow2007/issues/260) · [Критерии](https://github.com/dendenlarin/moscow2007/blob/main/docs/map-quality.md#три-масштаба)."
     validations:
       required: true
   - type: textarea

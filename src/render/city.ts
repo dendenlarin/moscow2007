@@ -9,6 +9,7 @@ import {kapitolyStreet} from './kapitoly.ts'
 import {terminus} from './petro-square.ts'
 import {tramAlmaz} from './tram-streets-almaz.ts'
 import {academicSquare} from './academic-square.ts'
+import {railHomeYard} from './kanatchikovo-homes.ts'
 import {stationYard} from './kanatchikovo-station.ts'
 import {rioParking} from './rio.ts'
 import {hallCell,rioBasement} from './rio-parking.ts'
@@ -42,6 +43,7 @@ import { building } from './buildings.ts'
 import { terrain, tree } from './land.ts'
 import {type Materials} from './materials.ts'
 import {Monuments} from './monuments.ts'
+import {suspension} from './nakhimovsky.ts'
 import { clearOfRoads, roadSegment, type Decor, type Plant, type Prop, type Block, type Parked, type WalkerLine } from './streets.ts'
 
 interface Patch extends Decor {
@@ -211,6 +213,7 @@ export class City {
     rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     stationYard(b,key,{decor:patch,roads:this.roads})
+    railHomeYard(b,key,{decor:patch,roads:this.roads})
     this.park.decorate(patch,key)
     tramAlmaz(b,key,patch,this.roads,this.world)
     // Прореживаем тесные группы деревьев при пересечении скверов и полос вдоль улиц.
@@ -228,6 +231,7 @@ export class City {
     }
     patch.plants.length=count
     for(const p of patch.props) {
+      if(p.wires)suspension(b,p,p.wires)
       if(solids.has(p.kind)) patch.obstacles.push({x:p.x,z:p.z,w:PROP_SIZE[p.kind].width,d:PROP_SIZE[p.kind].depth,heading:p.heading})
     }
     // Предметы и машины уже на своих местах. Обычным прохожим подбираем свободную полосу.

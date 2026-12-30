@@ -38,7 +38,15 @@ test('Улицы современного района связаны с осн�
     }
   }
   assert.equal(exits.size,31)
-  assert.ok(nodes.size>=1873)
+  // У четырёх заменённых дуг на площади было 29 внутренних узлов.
+  // Две точки на восстановленном проезде лежат в исходной части графа.
+  assert.equal(nodes.size,1873-29)
+  for(const id of [267556,267557,267558,267559]){
+    assert.ok(drivable(id,roads.attr[id]))
+    nodes.add(roads.a[id])
+    nodes.add(roads.b[id])
+  }
+  assert.equal(nodes.size,1846)
   for(const reverse of [false,true]){
     const visited=new Set([roads.a[places.academy.target.id]])
     for(const n of visited)for(let k=roads.offsets[n];k<roads.offsets[n+1];k++){

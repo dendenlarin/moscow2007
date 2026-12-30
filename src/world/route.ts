@@ -79,8 +79,19 @@ export class Router {
     if (startId !== endId || (!twoWay(startId) && start.t > end.t)) {
       this.run++
       this.size = 0
-      this.offer(g.b[startId],g.len[startId]*(1-start.t),end,-1)
-      if (twoWay(startId) || start.t < .02) this.offer(g.a[startId],g.len[startId]*start.t,end,-1)
+      // Обязательная пара считается одним шагом. Так раннее прибытие
+      // с одного направления не закрывает доступ с поперечной улицы.
+      // В arrival оставляем −1 для старта, −2−i для пары с первым ребром i.
+      const offer=(node:number,cost:number,edge:number)=>{
+        const from=edge<0?startId:edge,to=g.continuation(from,node)
+        if(to===undefined||endId===to||end.t===0&&node===g.a[endId]||end.t===1&&node===g.b[endId]){
+          this.offer(node,cost,end,edge)
+        }else{
+          this.offer(g.b[to],cost+g.len[to]*weight[roadClass(g.attr[to])],end,-2-from)
+        }
+      }
+      offer(g.b[startId],g.len[startId]*(1-start.t),-1)
+      if (twoWay(startId) || start.t < .02) offer(g.a[startId],g.len[startId]*start.t,-1)
       let goal = -1
       while (this.size) {
         const node = this.pop()
@@ -90,20 +101,29 @@ export class Router {
           goal = node
           break
         }
-        const previous = this.arrival[node]
+        const arrived=this.arrival[node]
+        const previous=arrived < -1 ? g.continuation(-2-arrived)! : arrived
         for (let k=g.offsets[node];k<g.offsets[node+1];k++) {
           const id = g.edges[k]
           const attr = g.attr[id], cat = roadClass(attr)
           if (cat >= 11 || id === previous) continue
           const next = g.other(id,node)
           const wrongWay = !g.canGo(id,node)
-          if (this.final[next] === this.run || strict && wrongWay) continue
+          if (strict && wrongWay) continue
           const penalty = previous >= 0 && g.title[previous] !== g.title[id] ? 13 : 0
-          this.offer(next,this.costs[node] + g.len[id] * (weight[cat] + (wrongWay ? 6 : 0)) + penalty,end,id)
+          offer(next,this.costs[node] + g.len[id] * (weight[cat] + (wrongWay ? 6 : 0)) + penalty,id)
         }
       }
       if (goal < 0) return null
       for (let id = goal;;) {
+        if(this.arrival[id] < -1){
+          const from=-2-this.arrival[id],via=g.b[from],to=g.continuation(from)!
+          result.push({x:g.x[id],z:g.z[id],y:g.levelAt(to,g.x[id],g.z[id]),edge:to,left:0})
+          result.push({x:g.x[via],z:g.z[via],y:g.levelAt(from,g.x[via],g.z[via]),edge:from,left:0})
+          if(startId===from)break
+          id=g.a[from]
+          continue
+        }
         const edge = this.arrival[id]<0?startId:this.arrival[id]
         const x=g.x[id],z=g.z[id]
         result.push({x,z,y:g.levelAt(edge,x,z),edge,left:0})
