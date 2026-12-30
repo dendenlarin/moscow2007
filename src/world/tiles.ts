@@ -1,6 +1,7 @@
 import {leninskySite} from './leninsky.ts'
 import {profQuarterWalks} from './prof-quarter.ts'
 import {novoQuarter} from './cheryomushki-south-03.ts'
+import {cheryomushkiSouth} from './cheryomushki-south.ts'
 import {gagarinWalks} from './gagarin-block.ts'
 import {singleTrack} from './tramways.ts'
 import {siteBases} from './site-bases.ts'
@@ -218,8 +219,11 @@ export class CityData {
       this.mapOnly&&row[0]!==HOUSE&&row[0]!==PATH ? undefined : decodeFeature(row,i*CHUNK,j*CHUNK)))
     if(housing)patchHouses(housing,layers,i*CHUNK,j*CHUNK)
     if(file==='-2_2')gagarinWalks(layers)
-    if(file==='-2_4')novoQuarter(layers)
-    if(file==='-2_4')layers.push(profQuarterWalks(layers))
+    if(file==='-2_4'){
+      cheryomushkiSouth(layers)
+      novoQuarter(layers)
+      layers.push(profQuarterWalks(layers))
+    }
     if(file==='-2_-5'){
       alignPetroNorth(layers)
       layers.push(petroPaths(PATH))
