@@ -55,6 +55,7 @@ export class Roads {
   edges: Uint32Array
   grid = new Map<number, number[]>()
 
+  private readonly straightOnly=new Map<number,number>()
   readonly courts?:Courtyards
   constructor(bytes: Uint8Array,access?:AccessData) {
     const raw = bytes.buffer
@@ -106,6 +107,15 @@ export class Roads {
       this.edges[positions[a[i]]++] = i
       this.edges[positions[b[i]]++] = i
     }
+    // Ограничения на двух односторонних подходах. Другие въезды в тот
+    // же узел сохраняют все свои повороты. Источники в academic-southwest.md.
+    const straight=(from:number,to:number,across:number,left:number,cx:number,cz:number)=>{
+      const via=b[from]
+      if(via===a[to]&&via===b[across]&&via===a[left]&&attr[from]&ONE&&attr[to]&ONE&&
+        title[from]===title[to]&&Math.hypot(x[via]-cx,z[via]-cz)<.1)this.straightOnly.set(from,to)
+    }
+    straight(279158,279159,279269,278838,-3570.6,8007.6) // 349434, площадь Иосипа Броз Тито
+    straight(279419,279406,280901,278917,-3054.2,8343.8) // 368271, Нахимовский проспект
     if(access)this.courts=new Courtyards(this,access)
   }
 
@@ -202,7 +212,14 @@ export class Roads {
   name(id: number) { return this.meta.names[this.title[id]] ?? '' }
   degree(n: number) { return this.offsets[n+1] - this.offsets[n] }
   other(i: number, n: number) { return this.a[i] === n ? this.b[i] : this.a[i] }
-  canGo(i: number, from: number) { return this.a[i] === from || !(this.attr[i] & ONE) }
+  continuation(previous:number,node=this.b[previous]){
+    if(node===this.b[previous])return this.straightOnly.get(previous)
+  }
+  canGo(i:number,from:number,previous?:number){
+    if(this.a[i]!==from&&(this.attr[i]&ONE))return false
+    const to=previous===undefined?undefined:this.continuation(previous,from)
+    return to===undefined||to===i
+  }
   heading(i: number, reverse = false) {
     const a = this.a[i], b = this.b[i]
     return Math.atan2(this.x[b]-this.x[a],this.z[a]-this.z[b]) + (reverse ? Math.PI : 0)

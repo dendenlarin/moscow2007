@@ -11,13 +11,14 @@ export type AccessData={
   houses:[number,number,number,number,number?][]
   entries?:[number,number,number,number,number,number,number?][]
   curbs?:[number,number,number,number][]
-  paint?:[number,number,number,number,number,number?,number?][]
+  // Восьмое поле — положение перехода внутри звена в сантиметрах.
+  paint?:[number,number,number,number,number,number?,number?,number?][]
   fills?:[number,number,number,number][]
   ramps?:[number,number,number,number,number,number,number,number][]
 }
 // Зебра в начале/конце — биты 1/2, стоп-линия на подъезде к ним — 4/8.
 type Signal={line:number;heading:number}
-export type RoadPaint={start:number;finish:number;marks:number;phase:number;inset:number;taper:number;forward?:Signal;backward?:Signal;fills?:{x:number;z:number;r:number}[]}
+export type RoadPaint={start:number;finish:number;marks:number;phase:number;inset:number;taper:number;crossing?:{at:number;parkFrom:number;parkTo:number};forward?:Signal;backward?:Signal;fills?:{x:number;z:number;r:number}[]}
 export type Driveway={side:number;at:number;slope:number;half:number;gap:number;depth:number;paired:boolean}
 type Node=Vec & {links:number[];exit:number;gate?:RoadPoint}
 export type Approach={gate:RoadPoint;via:Vec[];length:number}
@@ -62,8 +63,18 @@ export class Courtyards {
       list.push({side,lo:lo*.1,hi:hi*.1})
       this.curbs.set(id,list)
     }
-    for(const [id,l,r,marks,phase,left=0,right=0] of data.paint??[])
-      this.paint.set(id,{start:l*.01,finish:r*.01,marks,phase:phase*.01,inset:left*.01,taper:(right-left)*.01})
+    for(const [id,l,r,marks,phase,left=0,right=0,at] of data.paint??[]){
+      const p:RoadPaint={start:l*.01,finish:r*.01,marks,phase:phase*.01,inset:left*.01,taper:(right-left)*.01}
+      if(at){
+        const len=roads.len[id],t=at*.01
+        p.crossing={at:t,parkFrom:p.start,parkTo:len-p.finish}
+        // На подходе к узлу сдвигаем разметку и точку торможения вместе.
+        // Отступы в метрах соответствуют scripts/markings.py.
+        if(marks&8)p.finish=Math.max(p.finish,len-t+3.04)
+        else if(marks&4||t<len/2)p.start=Math.max(p.start,t+(marks&4?3.04:1.96))
+      }
+      this.paint.set(id,p)
+    }
     for(const [id,x,z,r] of data.fills??[]){
       const p=this.paint.get(id)!
       p.fills??=[]
