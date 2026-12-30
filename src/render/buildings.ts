@@ -228,13 +228,12 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(slab(b,f,plates))return true
   if(schoolLaneHall(b,f,!!plates))return true
   if(novoBuilding(b,f,plates))return true
-  if(academyGarage(b,f,plates))return true
   if(flags&GARAGE)garageRows(b,f,plates,world)
   else if(flags&EDUCATION){
     const label=flags&COLLEGE?(f.house?.street==='Профсоюзная улица'?'ИНСТИТУТ':'КОЛЛЕДЖ'):
       f.height<5||!f.house?.no&&f.height<10?'':undefined
     school(b,f,!!(flags&NURSERY),plates,label,world)
-  }else return false
+  }else return academyGarage(b,f,plates)
   return true
 }
 
