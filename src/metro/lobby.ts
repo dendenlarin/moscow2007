@@ -4,6 +4,7 @@ import {Model,type P} from './model.ts'
 const glow=0xfffada,cream=0xe6dabe
 export function lobby(m:Model,l:Layout){
   const s=l.station,y=l.concourse,petro=l.index===1
+  const mendel=s.id==='mendeleevskaya'
   const roof=y+(petro?6:3.34)
   // Пол, потолок и плоские плафоны вплотную примыкают к соседним
   // секциям. Внутренние грани коробок в коридоре не видны.
@@ -17,7 +18,7 @@ export function lobby(m:Model,l:Layout){
     if(l.stairAt(x,z))continue
     panel(x,y,z,w,d,0xb6aca0,1,true)
     panel(x,roof,z,w,d,cream,.65)
-    if(w>1.3&&d>1.3){
+    if(!mendel&&w>1.3&&d>1.3){
       const n=Math.ceil(Math.max(w,d)/5)
       for(let j=0;j<n;j++){
         const a=(j+.5)/n-.5
@@ -61,7 +62,7 @@ export function lobby(m:Model,l:Layout){
       m.box(q.x,y+3.55,q.z,.47,1.68+.54*Math.sin(i*.62),.09,[0xe4b453,0x41918f,0xcb704a,0x426b91][(i+8)%4],'plain',yaw)
     }
   }
-  for(const {gate:g} of l.stairs){
+  if(!mendel)for(const {gate:g} of l.stairs){
     const b=stairPoint(g,stairsRun+.12)
     m.sign(b.x,y+2.96,b.z,3.88,.47,g.face,'↑  '+g.label,'#1c537c')
     m.sign(b.x,y+3,b.z,3.84,.51,g.face+Math.PI,'М   '+s.name,'#f8f2da','#952822')
@@ -70,6 +71,7 @@ export function lobby(m:Model,l:Layout){
     if(!i){
       m.box(b.x,y,b.z,b.w,3.54,b.d,0x9c6950,'marble')
       m.box(b.x,y+1,b.z,b.w+.1,1.66,b.d+.05,0x445456)
+      if(mendel)continue
       m.sign(b.x-2.05,y+3,b.z,6,.49,-Math.PI/2,'К А С С Ы','#e6dec4','#413635')
       for(let j=-3;j<=3;j+=2){
         m.box(b.x-2.09,y+1,b.z+j,.33,.15,1.72,0xb7a58d)
@@ -78,7 +80,7 @@ export function lobby(m:Model,l:Layout){
     }else{
       m.box(b.x,y,b.z,b.w,1,b.d,0x9d9790,'marble')
       m.box(b.x,y+.98,b.z,b.w+.02,.08,b.d+.02,0x403937)
-      if(i<=9){
+      if(!mendel&&i<=9){
         m.box(b.x,y+.7,b.z-.65,.15,.13,.06,b.x<=0?0x56fa8d:0xf54432)
         m.box(b.x,y+1.06,b.z-.41,.19,.04,.22,0xf5c154)
       }
@@ -86,14 +88,17 @@ export function lobby(m:Model,l:Layout){
   }
   // С площадки видна одна сторона короба, с ленты — другая.
   const board=(h:number,z:number,w:number,height:number)=>{
+    if(mendel)return
     m.box(0,h-height/2-.02,z,w+.04,height+.04,.25,0x303b42)
     m.sign(0,h,z-.14,w,height,Math.PI,'↓   '+s.name.toUpperCase())
     m.sign(0,h,z+.14,w,height,0,'↑  ВЫХОД В ГОРОД','#235784')
   }
   board(y+2.93,s.top,6.85,.61)
-  m.sign(0,y+2.75,l.turn+.1,5.71,.56,0,'↑   ВЫХОД В ГОРОД','#21567c')
-  m.sign(0,y+2.75,l.turn-.1,5.71,.56,Math.PI,'↓   К ПОЕЗДАМ')
-  for(const i of [-1,1])m.box(i*2.7,y+3,l.turn,.05,roof-y-3,.05,0x464339)
+  if(!mendel){
+    m.sign(0,y+2.75,l.turn+.1,5.71,.56,0,'↑   ВЫХОД В ГОРОД','#21567c')
+    m.sign(0,y+2.75,l.turn-.1,5.71,.56,Math.PI,'↓   К ПОЕЗДАМ')
+    for(const i of [-1,1])m.box(i*2.7,y+3,l.turn,.05,roof-y-3,.05,0x464339)
+  }
   const d=s.bottom-s.top
   const slope=(x:number,h:number,t:number):P=>[x,h+(1-t)*y,s.top+t*d]
   for(let i=0;i<18;i++){
@@ -115,7 +120,7 @@ export function lobby(m:Model,l:Layout){
       m.quad(slope(a,-.42,0),slope(a,-.42,1),slope(a,.92,1),slope(a,.92,0),0x92613d,.38,.9)
     }
     m.quad(slope(x-.16,.92,0),slope(x-.16,.92,1),slope(x+.16,.92,1),slope(x+.16,.92,0),0x352f26)
-    for(let i=1;i<d;i+=m.low?10:5){
+    if(!mendel)for(let i=1;i<d;i+=m.low?10:5){
       m.post(x,y*i/d+.91,s.bottom-i,.04,.51,0xb8a789)
       m.post(x,y*i/d+1.42,s.bottom-i,.13,.45,glow,.1)
     }

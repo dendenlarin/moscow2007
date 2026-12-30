@@ -1,6 +1,7 @@
 import {TAU} from '../math.ts'
 import {edgeZ,type Layout} from './layout.ts'
 import {Model} from './model.ts'
+import {mendeleevHall} from './mendeleev.ts'
 
 const glow=0xffface,trim=0x59473a,cream=0xe6d7b6
 function flowers(m:Model,z:number,metal:boolean){
@@ -22,8 +23,9 @@ function flowers(m:Model,z:number,metal:boolean){
 
 export function platform(m:Model,l:Layout){
   const s=l.station,w=s.edge,end=l.end,petro=l.index===1,timir=l.index===2,dmit=l.index===3
-  const wall=w+3.33,stone=dmit?0xae7862:0xe9ddc9
-  m.box(0,-1.35,0,w*2,1.35,edgeZ*2,petro?0xa89885:dmit?0xc6a494:0xb6aea1,'tile')
+  const mendel=s.id==='mendeleevskaya'
+  const wall=w+3.33,stone=dmit?0xae7862:mendel?0xe7e5df:0xe9ddc9
+  m.box(0,-1.35,0,w*2,1.35,edgeZ*2,petro?0xa89885:dmit?0xc6a494:mendel?0x9a9996:0xb6aea1,'tile')
   for(const k of [-1,1]){
     m.box(k*(w-.24),.001,0,.47,.008,163,0xe3d7c6,'marble')
     m.box(k*(w-.65),.002,0,.108,.009,163,0xf8e8bd)
@@ -33,14 +35,16 @@ export function platform(m:Model,l:Layout){
     for(let z=-67;z<80;z+=33.5){
       m.sign(k*(wall-.16),2.02,z,petro?10:7,.71,-k*Math.PI/2,s.name.toUpperCase(),dmit?'#8f5e54':'#ded5c4',dmit?'#fff1d2':'#453f36')
     }
-    for(let z=-78;z<82;z+=2.4){
-      m.box(k*(w-.23),.012,z,.29,.007,.08,0xfffaeb)
+    if(!mendel)for(let z=-78;z<82;z+=2.4){
+      // Тонкая разметка лежит на плитах. Видна только её верхняя грань.
+      const x=k*(w-.23)
+      m.quad([x-.145,.019,z-.04],[x+.145,.019,z-.04],[x+.145,.019,z+.04],[x-.145,.019,z+.04],0xfffaeb)
       if(!timir)m.box(k*8.15,5.1,z,.042,.08,1.62,glow)
     }
     if(!timir){
       m.arch(k*(wall-4.1),2.8,-edgeZ,4.25,2.53,edgeZ*2,0xf2e5d0,18)
-      m.box(k*(wall-3.98),5.03,0,.28,.085,165,glow)
-      m.box(k*(wall-3.98),5.12,0,.45,.16,165,trim)
+      if(!mendel)m.box(k*(wall-3.98),5.03,0,.28,.085,165,glow)
+      if(!mendel)m.box(k*(wall-3.98),5.12,0,.45,.16,165,trim)
     }
     if(l.index===4)for(const z of [-50,-17,17,50]){
       m.box(k*(wall-.18),.45,z,.08,2.4,4.3,0x477080,'tile')
@@ -88,12 +92,30 @@ export function platform(m:Model,l:Layout){
     const {x,z,w,d}=p,k=Math.sign(x)
     m.box(x,.01,z,w+.14,.12,d+.12,trim)
     m.box(x,.13,z,w,3.15,d,stone,'marble')
-    if(petro){
+    if(mendel){
+      m.box(x,3.06,z,w+.14,.2,d+.14,stone,'marble')
+    }else if(petro){
       for(const v of [-1,1]){
         m.box(x+v*.49,.14,z,.082,3.1,d+.025,0x86846a)
         m.box(x,.14,z+v*.52,w+.018,3.1,.07,0x788071)
       }
       m.box(x,3.09,z,w+.14,.18,d+.18,cream)
+    }else if(m.low&&!dmit){
+      // На Савёловской у каждого пилона пять ярусов. В лёгком режиме
+      // сохраняем расширение к своду и непрерывные вертикальные швы.
+      for(const a of [-1,1]){
+        const face=(u:number,v:number,pad=0)=>{
+          const x0=x+a*(w/2+.03+pad),x1=x0+a*.18
+          m.quad([x0,.13,z+u],[x0,.13,z+v],[x1,3.28,z+v],[x1,3.28,z+u],
+            pad?0x56514a:stone,.51,.76,pad?'plain':'marble',(v-u)/3,1.05)
+        }
+        face(-d/2,d/2)
+        for(let u=-d/2+.24;u<d/2;u+=.69)face(u,Math.min(u+.099,d/2),.01)
+        for(const v of [z-d/2,z+d/2]){
+          const edge=x+a*w/2
+          m.quad([edge,.13,v],[edge+a*.03,.13,v],[edge+a*.21,3.28,v],[edge,3.28,v],stone,.68,.94,'marble',.07,1.05)
+        }
+      }
     }else{
       for(let j=0;j<5;j++)for(const a of [-1,1]){
         const ds=dmit?.01:.18*(j/4)**2
@@ -107,7 +129,7 @@ export function platform(m:Model,l:Layout){
     }
   }
   // За вазами Тимирязевской продолжаются оба пути.
-  if(timir||petro){
+  if(timir||petro||mendel){
     m.box(0,0,(end+edgeZ)/2,timir?7.2:2*r,9,edgeZ-end+.36,stone,'marble')
     // У Петровско-Разумовской закрываем ленту снаружи до путевого торца.
     // На Тимирязевской за торцом остаётся полметра до высокого свода.
@@ -115,10 +137,11 @@ export function platform(m:Model,l:Layout){
     for(const x of [-side,side])
       m.quad([x,0,s.bottom],[x,0,-edgeZ],[x,high,-edgeZ],[x,high,s.bottom],stone)
   }else m.box(0,0,end,2*r,9,.36,stone,'marble')
-  m.box(0,.012,end-1.1,5.6,.15,1.8,trim)
-  if(petro||timir)flowers(m,end-1,timir)
+  if(!mendel)m.box(0,.012,end-1.1,5.6,.15,1.8,trim)
+  if(mendel)mendeleevHall(m,l)
+  else if(petro||timir)flowers(m,end-1,timir)
   else m.sign(0,2.22,end-.21,4.8,1.7,Math.PI,dmit?'★   1941   ★':'САВЁЛОВСКАЯ','#755143','#dfbd86')
-  for(const z of [s.bottom+8,3,end-12]){
+  if(!mendel)for(const z of [s.bottom+8,3,end-12]){
     m.box(0,2.64,z,4.8,.94,.18,0x242b2c)
     m.box(0,3.58,z,.042,h+y-3.58,.04,trim)
     for(const k of [-1,1]){

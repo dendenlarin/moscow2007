@@ -8,7 +8,7 @@ import {collideBox} from '../src/game/physics.ts'
 import {pavement,stairsRun} from '../src/metro/layout.ts'
 import {lobby} from '../src/metro/lobby.ts'
 import {Model} from '../src/metro/model.ts'
-import {deepSurface,entrances} from '../src/metro/street.ts'
+import {byStairs,deepSurface,entrances} from '../src/metro/street.ts'
 import {PROP_SIZE} from '../src/models/street.ts'
 import {Batch} from '../src/render/batch.ts'
 import {metroGeometry} from '../src/render/metro.ts'
@@ -20,6 +20,7 @@ import {createMetro} from '../src/world/metro.ts'
 import {registerDeepMouths} from '../src/world/metro-deep-doors.ts'
 import type {MetroDoor} from '../src/world/metro-doors.ts'
 import {CELL} from '../src/world/roads.ts'
+import {gates} from '../src/metro/gates.ts'
 import {HOUSE} from '../src/world/tiles.ts'
 
 const metro=createMetro(),paths=new MetroWalk(metro)
@@ -30,11 +31,27 @@ const at=(d:MetroDoor,t:number,q=0)=>({x:d.x+t*d.ux+q*d.uz,z:d.z+t*d.uz-q*d.ux})
 const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-6,a+' ≠ '+b)
 registerDeepMouths(model,stations)
 
-test('М9, 19 подходов от тротуара до ровного пола и обратно у обоих поручней',async()=>{
+test('Вдоль всех уличных лестниц М9 декор отступает и за границей ячейки',()=>{
+  let across=0
+  for(const g of gates){
+    const u=Math.cos(g.yaw),v=Math.sin(g.yaw)
+    for(const t of [-3.55,0,g.station===1?1.45:stairsRun+.95])for(const w of [-3.1,3.1]){
+      const x=g.x+t*v+w*u,z=g.z+t*u-w*v
+      if(cell({x,z})!==cell(g))across++
+      assert.ok(byStairs(x,z),g.label)
+    }
+    const x=g.x+(stairsRun+2)*v,z=g.z+(stairsRun+2)*u
+    // У парных спусков здесь может начинаться встречная лестница.
+    if(gates.every(other=>other===g||Math.hypot(x-other.x,z-other.z)>11))assert.ok(!byStairs(x,z))
+  }
+  assert.ok(across>0)
+})
+
+test('М9, 22 подхода от тротуара до ровного пола и обратно у обоих поручней',async()=>{
   const world=city(),scene:Decor={props:[],cars:[],obstacles:[],plants:[],walks:[]}
   for(const key of new Set(doors.map(cell)))entrances(new Batch(),key,scene)
-  assert.equal(doors.length,19)
-  assert.equal(scene.obstacles.length,15)
+  assert.equal(doors.length,22)
+  assert.equal(scene.obstacles.length,18)
   // Киоск и цветы у торговых рядов раньше перекрывали весь стартовый створ.
   terminus(new Batch(),cell({x:-2780,z:-9644}),{decor:scene,plates:[]})
   for(const p of scene.props)if(['kiosk','flowers','stop','garage','phone'].includes(p.kind))

@@ -95,14 +95,16 @@ try{
     assert.match(await street.locator('#walking').innerText(),/В метро/)
     console.log('Вход 18820 с улицы и возврат на тротуар прошли')
     await street.close()
-    for(const [id,to] of [['konkovo','teplystan'],['teplystan','yasenevo'],
+    for(const [id,to] of [['tretyakovskaya','kitaygorod'],['kitaygorod','tretyakovskaya'],
+      ['savel','mendeleevskaya'],['mendeleevskaya','savel'],
+      ['konkovo','teplystan'],['teplystan','yasenevo'],
       ['yasenevo','novoyasenevskaya'],['novoyasenevskaya','yasenevo']]){
       const platform=await open(url+'?metro='+id+'&to='+to,options,init)
       await wait(platform,()=>document.querySelector('#walking').textContent.includes('Сесть до станции'))
       await snap(platform,id)
       await platform.close()
     }
-    for(const [id,seed] of [['akademicheskaya',189],['petro',3],['profsoyuznaya',17147],
+    for(const [id,seed] of [['kitaygorod',31090],['mendeleevskaya',1],['akademicheskaya',189],['petro',3],['profsoyuznaya',17147],
       ['teplystan',4243],['novoyasenevskaya',11380],['tretyakovskaya',317],['cheryomushki',20736],['konkovo',11969]]){
       const entry=await open(url+'?metro='+id+'&entrance='+seed,options,init)
       await wait(entry,()=>document.querySelector('#walking').textContent.includes('В метро'))

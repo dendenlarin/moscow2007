@@ -18,7 +18,8 @@ jobs:
   check:
     name: Игра и карта
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    # В проверке метро Chrome отрисовывает оба перегона и наземные входы на SwiftShader.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && contains(github.head_ref, '-metro') && 20 || 12 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

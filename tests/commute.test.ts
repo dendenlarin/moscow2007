@@ -9,6 +9,7 @@ import {distance,type Vec} from '../src/math.ts'
 import {snapshot} from '../src/net/client.ts'
 import {bitFoot,bitMetro,bitTransit} from '../src/net/protocol.ts'
 import {route} from './helpers/metro-deep.ts'
+import {kitayPath} from './helpers/metro-kitay.ts'
 
 function walk(trip:Commute,to:Vec){
   const m=trip.hero.motion
@@ -39,6 +40,16 @@ test('Вход с улицы. Обычным шагом через все пер
         for(const q of route(gate,out))walk(trip,metroPoint(s,q.x,q.z))
         if(!out)assert.equal(trip.floor?.zone,'platform')
       }
+      assert.equal(trip.exit,e)
+      trip.leave(e)
+      assert.equal(distance(m,e.outside),0)
+      continue
+    }
+    if(s.id==='kitaygorod'){
+      const path=kitayPath(s,e)
+      for(const to of path.slice(1))walk(trip,to)
+      assert.equal(trip.floor?.zone,'platform')
+      for(const to of path.reverse().slice(1))walk(trip,to)
       assert.equal(trip.exit,e)
       trip.leave(e)
       assert.equal(distance(m,e.outside),0)
@@ -103,7 +114,8 @@ test('Пропустивший рейс ждёт следующий. После�
 })
 
 test('Два клиента комнаты садятся в разное время и проходят одни и те же перегоны после паузы',()=>{
-  for(const [a,b] of [['akademicheskaya','belyaevo'],['petro','savel']]){
+  for(const [a,b] of [['akademicheskaya','belyaevo'],['petro','savel'],
+    ['dmit','mendeleevskaya'],['mendeleevskaya','dmit']]){
     const first=new Commute(fixture().hero),last=new Commute(fixture().hero)
     assert.ok(first.start(a,b,0)&&last.start(a,b,0))
     const t=first.ride.boarding!.train

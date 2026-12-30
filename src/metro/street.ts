@@ -3,22 +3,33 @@ import {CELL} from '../world/roads.ts'
 import {ground,relief} from '../world/relief.ts'
 import {deepLevel} from '../world/metro-deep-doors.ts'
 import type {MetroStation} from '../world/metro.ts'
-import {streetCanopy} from '../render/metro-entrance.ts'
 import {Elevation} from '../render/architecture.ts'
 import type {Batch} from '../render/batch.ts'
 import type {Decor} from '../render/streets.ts'
 import type {Address} from '../render/plates.ts'
 import {gates} from './gates.ts'
 import {landing,pavement,porchHalf,porchRun,stairsHalf,stairsRun} from './layout.ts'
-import {stations} from './line.ts'
 
 const metal=0x5e6565,stone=0xb6aaa0
+// При добавлении станции на другой улице проходы тоже остаются свободны.
+// Учитываем соседнюю ячейку, если марш пересекает границу.
+const nearGate=new Map<number,typeof gates>()
+const reach=Math.ceil(Math.hypot(stairsRun+1,3.15))
+for(const g of gates){
+  for(let i=Math.floor((g.x-reach)/CELL);i*CELL<=g.x+reach;i++)
+    for(let j=Math.floor((g.z-reach)/CELL);j*CELL<=g.z+reach;j++){
+      const key=gridKey(i,j),list=nearGate.get(key)
+      if(list)list.push(g)
+      else nearGate.set(key,[g])
+    }
+}
 export function byStairs(x:number,z:number){
-  return z< -4800&&x< -1800&&gates.some(g=>{
+  const nearby=nearGate.get(gridKey(Math.floor(x/CELL),Math.floor(z/CELL)))
+  return nearby?.some(g=>{
     const a=x-g.x,b=z-g.z,u=Math.cos(g.yaw),v=Math.sin(g.yaw)
     const t=a*v+b*u
     return Math.abs(a*u-b*v)<3.15&&t> -3.6&&t<(g.station===1?1.5:stairsRun+1)
-  })
+  })??false
 }
 
 // Батч города и закрытая копия у дальней станции используют одни проступи.
@@ -32,17 +43,14 @@ function flight(a:Elevation,drop:number){
     if(i===n)break
     const end=t+run/n
     b.quad(a.pt(-w,y,-t),a.pt(w,y,-t),a.pt(w,y,-end),a.pt(-w,y,-end),
-      i===0||i===n-1?0xe9cc87:0xbab4aa)
+      0xbab4aa)
   }
   for(const k of [-1,1]){
     a.box(k*(w+.15),-drop-.12,-stairsRun/2,.32,drop+1.12,stairsRun+.12,stone)
     a.box(k*(w+.15),1,-stairsRun/2,.4,.12,stairsRun+.18,metal)
-    const u=k*(w-.12)
-    a.beam(u,.92,-landing,u,.92-drop,-stairsRun,.07,metal)
-    for(let i=0;i<=4;i++)a.box(u,-drop*i/4-.08,-landing-run*i/4,.055,1,.055,metal)
   }
   // Низ задней стенки совпадает с потолком перехода.
-  a.box(0,3.34-drop,-stairsRun-.09,2*w,drop-.57,.22,0x726660)
+  a.box(0,3.34-drop,-stairsRun-.09,2*w,drop-2.34,.22,0x726660)
 }
 
 function apron(a:Elevation,w:number,start:number,end:number){
@@ -54,8 +62,8 @@ function apron(a:Elevation,w:number,start:number,end:number){
   a.b.quad(edge(-w),edge(w),a.pt(w,0,-end),a.pt(-w,0,-end),stone)
 }
 
-export function entrances(b:Batch,key:number,d?:Pick<Decor,'obstacles'>,plates?:Address[]){
-  for(const g of gates){
+export function entrances(b:Batch,key:number,d?:Pick<Decor,'obstacles'>,_plates?:Address[]){
+  for(const g of nearGate.get(key)??[]){
     if(gridKey(Math.floor(g.x/CELL),Math.floor(g.z/CELL))!==key)continue
     const floor=deepLevel(relief,g)
     if(floor===undefined)continue
@@ -63,15 +71,11 @@ export function entrances(b:Batch,key:number,d?:Pick<Decor,'obstacles'>,plates?:
     if(g.station===1){
       b.level=floor
       apron(a,porchHalf,-porchRun,0)
-      // Четыре крыльца выходят на разные отметки площади. Узкая
-      // отбортовка у выреза соединяет грунт с горизонтальным полом.
+      // Замыкаем только перепад грунта у краёв существующего крыльца.
       for(const k of [-1,1]){
-        const x=k*(porchHalf-.043),p=a.at(x,porchRun)
+        const x=k*porchHalf,p=a.at(x,porchRun)
         const h=ground(p.x,p.z)+pavement-floor
-        a.beam(x,h+.035,porchRun,x,.035,0,.082,metal)
-        if(!d)continue
-        for(const t of [.09,.91])a.box(x,h*t,porchRun*t,.052,.9,.052,metal)
-        a.beam(x,h+.89,porchRun,x,.89,0,.056,0xb7b9b1)
+        b.quad(a.pt(x,h,porchRun),a.pt(x,0,0),a.pt(x,-.25,0),a.pt(x,Math.min(h,0)-.25,porchRun),stone)
       }
       b.level=base
       continue
@@ -80,14 +84,6 @@ export function entrances(b:Batch,key:number,d?:Pick<Decor,'obstacles'>,plates?:
     b.level=y
     apron(a,stairsHalf,-.36,landing)
     flight(a,y-floor)
-    if(d)for(const k of [-1,1]){
-      const x=k*(stairsHalf-.12)
-      a.beam(x,.5,-landing,x,.5-y+floor,-run,.05,metal)
-      const face=a.at(k*(stairsHalf+.316),-run/2,k*Math.PI/2)
-      face.panel(0,.82,0,run,.068,0x897970)
-      for(let i=-3;i<=3;i++)face.panel(i*1.14,-.38,.006,.02,1.37,0x887d70)
-    }
-    streetCanopy(a,stairsHalf,run,true,stations[g.station].name,plates)
     b.level=base
     // Отступ до порога 44 см. Сначала срабатывает переход пешехода,
     // со стороны парапета и для машин закрыт весь проём.
