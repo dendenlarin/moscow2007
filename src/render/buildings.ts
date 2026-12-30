@@ -18,6 +18,7 @@ import {courtyardPassages} from './courtyard-passages.ts'
 import {frontage,storefronts} from './storefronts.ts'
 import {dubrovkaThree} from './dubrovka-three.ts'
 import {babushkinaHouse} from './babushkina.ts'
+import {academyGarage} from './vavilova-21.ts'
 import {dietBlock} from './cheryomushkinskaya-11.ts'
 import {kedrovaHouse} from './kedrova-six.ts'
 import {northBuilding} from './petro-north.ts'
@@ -227,6 +228,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(slab(b,f,plates))return true
   if(schoolLaneHall(b,f,!!plates))return true
   if(novoBuilding(b,f,plates))return true
+  if(academyGarage(b,f,plates))return true
   if(flags&GARAGE)garageRows(b,f,plates,world)
   else if(flags&EDUCATION){
     const label=flags&COLLEGE?(f.house?.street==='Профсоюзная улица'?'ИНСТИТУТ':'КОЛЛЕДЖ'):
