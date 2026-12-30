@@ -14,6 +14,7 @@ import {heroesMuseum} from './heroes-museum.ts'
 import {sevastopolets} from './sevastopolets.ts'
 import {morozko} from './morozko.ts'
 import {novator} from './novator.ts'
+import {rioMall} from './rio.ts'
 import {workshop} from './academic-workshop.ts'
 import {isFillingStation} from '../world/academic-fuel.ts'
 import {gasStation} from './academic-fuel.ts'
@@ -209,7 +210,7 @@ export function farBuilding(b:Batch,f:Feature,world?:CityData) {
   if(custom(f))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f)
-  if(cheryomushkiBuilding(b,f))return
+  if(cheryomushkiBuilding(b,f)||rioMall(b,f))return
   const first=b.index.length
   foundation(b,f)
   if(!purpose(b,f,world))skyline(b,f)
@@ -232,7 +233,7 @@ export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?
   if(custom(f))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f,plates)
-  if(cheryomushkiBuilding(b,f,plates))return
+  if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates))return
   const offset=plates.length,first=b.index.length
   const y=foundation(b,f)
   if(!purpose(b,f,world,plates)){
