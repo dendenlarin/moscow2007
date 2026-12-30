@@ -4,7 +4,15 @@ import {pathToFileURL} from 'node:url'
 
 export const address=arg=>arg?.endsWith('.html')&&!arg.startsWith('http')?pathToFileURL(arg).href:arg??'http://127.0.0.1:5173/'
 
-export async function withBrowser(test) {
+/** Без solo=1 игра сама входит в общую Москву. Там другое меню и чужие
+ * машины, проверка перестаёт быть повторяемой. Приглашение не меняем. */
+export function alone(url){
+  const link=new URL(url)
+  if(!link.hash.includes('room='))link.searchParams.set('solo','1')
+  return link.href
+}
+
+export async function withBrowser(test,{multiplayer=false}={}) {
   const local=existsSync('/Applications/Google Chrome.app')?'chrome':undefined
   const channel=process.env.MSK_BROWSER||local
   const browser=await chromium.launch({
@@ -22,7 +30,7 @@ export async function withBrowser(test) {
     page.on('requestfailed',r=>{if(!r.failure()?.errorText?.includes('ABORTED'))errors.push(r.url().slice(0,100)+' '+r.failure()?.errorText)})
     if(init)await init(page)
     const stamp=performance.now()
-    await page.goto(url,{waitUntil:'domcontentloaded'})
+    await page.goto(multiplayer?url:alone(url),{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>document.querySelector('#loading')?.hidden===true)
     const elapsed=performance.now()-stamp
     const gpu=await page.evaluate(()=>{

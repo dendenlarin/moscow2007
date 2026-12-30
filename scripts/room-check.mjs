@@ -78,18 +78,20 @@ await withBrowser(async open=>{
     await button(a,'pin').click()
     await b.waitForSelector('#guidance:visible')
     if(first)for(const peer of [a,b]){
-      await peer.waitForFunction(()=>preview.net.pin&&preview.j.route)
-      const {pin,target,end,court,exits}=await peer.evaluate(()=>{
-        const {net,j,roads}=window.preview
-        const target=j.places.salut.target,end=j.route.points.at(-1)
-        // У точки id ближайшего выезда, у маршрута — выбранного с учётом улиц.
-        const exits=roads.courts.routes(target,j.route.points[0]).exits.map(e=>e.gate.id)
-        return {pin:net.pin,target,end,court:roads.stop(end,3,end.y)?.court,exits}
+      await peer.waitForFunction(()=>{
+        const {net,j}=window.preview
+        // В конечной вершине сходятся два проезда, поэтому сверяем место, а не номер.
+        const t=j.places.salut.target,end=j.route?.points.at(-1)
+        return net.pin&&Math.hypot(net.pin.x-t.x,net.pin.z-t.z)<.2&&end&&Math.hypot(end.x-t.x,end.z-t.z)<.2
       })
-      assert.ok(Math.hypot(pin.x-target.x,pin.z-target.z)<.2)
-      assert.ok(end.court&&Math.hypot(end.x-target.x,end.z-target.z)<.2)
-      assert.equal(court,target.court)
-      assert.ok(exits.includes(end.edge))
+      const {court,expected,exit,exits}=await peer.evaluate(()=>{
+        const {j,roads}=window.preview
+        const target=j.places.salut.target,end=j.route.points.at(-1)
+        const exits=roads.courts.routes(target,j.route.points[0]).exits.map(e=>e.gate.id)
+        return {court:end.court&&roads.stop(end,3,end.y)?.court,expected:target.court,exit:end.edge,exits}
+      })
+      assert.equal(court,expected)
+      assert.ok(exits.includes(exit))
     }
     await a.keyboard.press('m')
     await a.locator('#search').fill('Кремль')
@@ -156,4 +158,4 @@ await withBrowser(async open=>{
     }
     throw e
   }
-})
+},{multiplayer:true})

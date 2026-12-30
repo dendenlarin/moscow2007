@@ -1,4 +1,3 @@
-import {randomSequence} from '../math.ts'
 import {alongBridge,tramHeight,tramRamp,tramRise} from '../world/railway.ts'
 import {singleTrack,tramBridges} from '../world/tramways.ts'
 import {trackOffset,tramSections} from '../world/turnouts.ts'
@@ -10,6 +9,7 @@ import {luzhnikiRail} from '../world/river-crossings.ts'
 import {upperTracks,lowerTracks} from '../world/petro-rail.ts'
 import {savelovoBridge,octoberTracks} from './petro-rail.ts'
 import {railViaduct} from './luzhniki-rail.ts'
+import {railLine} from './rail-line.ts'
 import {support} from './rail-support.ts'
 
 /** Обе головки рельса разрезаются по тем же граням, что и балласт.
@@ -19,40 +19,34 @@ export function track(b:Batch,f:Feature,tram:boolean,g:Roads,world:CityData,deco
   const detail=!!decor
   if(!tram&&upperTracks(f.seed,f.x,f.z))return savelovoBridge(b,f,g,world,decor)
   if(!tram&&lowerTracks(f.seed,f.x,f.z))return octoberTracks(b,f,detail)
-  const p=f.p,pair=tram&&!singleTrack.has(f.seed)
-  const span=tram&&tramBridges.has(f.seed)
+  if(!tram)return railLine(b,f,g,world,decor)
+  const pair=!singleTrack.has(f.seed)
+  const span=tramBridges.has(f.seed)
   const separate=span&&f.seed===45384
-  const deck=pair?3.72:1.75,top=tram?.089:.01
+  const deck=pair?3.72:1.75,top=.089
   const shifts=pair?[-trackOffset,trackOffset]:[0]
-  const line=tram?tramSections(f,world):null
+  const line=tramSections(f,world)
   b.level=null
   let lastPoleX=Infinity,lastPoleZ=Infinity
-  for(let n=1;n<(line?.length??p.length/2);n++){
-    const start=line?.[n-1],end=line?.[n]
-    const x=start?.x??p[n*2-2],z=start?.z??p[n*2-1],bx=end?.x??p[n*2],bz=end?.z??p[n*2+1]
+  for(let n=1;n<line.length;n++){
+    const start=line[n-1],end=line[n],{x,z}=start,bx=end.x,bz=end.z
     const len=Math.hypot(bx-x,bz-z)
     if(len<.08)continue
     const u=(bx-x)/len,v=(bz-z)/len,heading=Math.atan2(v,u)
     const at=(d:number,s:number,y:number):P3=>{
-      if(!start||!end)return [x+u*d-v*s,y,z+v*d+u*s]
       const t=d/len,r=1-t
       return [x*r+bx*t+s*(start.nx*r+end.nx*t),y,z*r+bz*t+s*(start.nz*r+end.nz*t)]
     }
-    const ramp=tram&&(tramRamp(f.seed,x,z)||tramRamp(f.seed,bx,bz))
+    const ramp=tramRamp(f.seed,x,z)||tramRamp(f.seed,bx,bz)
     if(separate)b.profile=tramHeight
     else if(ramp)b.profile=(px,pz)=>tramRise(f.seed,px,pz)
-    else if(start?.landing||end?.landing)b.profile=tramHeight
-    else if(tram)b.profile=alongBridge(g,x,z,u,v,len)
+    else if(start.landing||end.landing)b.profile=tramHeight
+    else b.profile=alongBridge(g,x,z,u,v,len)
     const strip=(s:number,y:number,width:number,color:number,tile=GRAIN)=>{
-      if(!tram)return b.strip(x-v*s,z+u*s,bx-v*s,bz+u*s,y,y,width,color,tile,width/4,len/4)
       const l=s-width/2,r=s+width/2
       b.quad(at(0,l,y),at(0,r,y),at(len,r,y),at(len,l,y),color,tile,width/4,len/4)
     }
-    if(!tram){
-      strip(0,-.054,5.25,0x736d5b)
-      strip(0,-.039,3.8,0x91857a)
-    }
-    else if(pair||span)strip(0,.0687,deck*2,0xb6aaa0,span?ASPHALT:SLABS)
+    if(pair||span)strip(0,.0687,deck*2,0xb6aaa0,span?ASPHALT:SLABS)
     else{
       // На обособленной ветке видны щебень и шпалы. Там, где путь
       // пересекает улицу, их перекрывает дорожная одежда.
@@ -69,7 +63,7 @@ export function track(b:Batch,f:Feature,tram:boolean,g:Roads,world:CityData,deco
         }
       }
     }
-    const elevated=!!(b.profile&&tram&&!separate&&(span||!start?.landing&&!end?.landing))
+    const elevated=!!(b.profile&&!separate&&(span||!start.landing&&!end.landing))
     if(separate||elevated){
       const count=Math.ceil(len/5)
       for(let j=0;j<count;j++){
@@ -87,37 +81,19 @@ export function track(b:Batch,f:Feature,tram:boolean,g:Roads,world:CityData,deco
         }
       }
     }
-    if(!tram&&decor){
-      // На откосах оставляем кусты, у верхнего края — редкие деревья.
-      const rnd=randomSequence(Math.round(x*31+z*13)+f.seed)
-      for(const side of [-1,1])for(let t=rnd()*6;t<len;t+=4+rnd()*7){
-        const tall=rnd()>.68
-        const d=(tall?14:7.8)+rnd()*6
-        const [px,,pz]=at(t,side*d,0)
-        if(world.onTrack(px,pz,tall?9:4)||world.blocked(px,pz,2)||!clearOfRoads(g,px,pz,tall?3:1.55))continue
-        const r=tall?2.36+rnd()*1.34:.86+rnd()*.81
-        decor.plants.push({x:px,z:pz,r,seed:Math.round(t*41+x*9),type:tall?1:8})
-        if(!tall)decor.plants.push({x:px+u*r,z:pz+v*r,r:r*.73,seed:Math.round(t*73-z),type:8})
-      }
-      const count=Math.ceil(len/1.12)
-      for(let j=0;j<count;j++){
-        const t=(j+.5)*len/count
-        b.box(x+u*t,-.056,z+v*t,.247,.062,2.56,0x68594d,heading)
-      }
-    }
     for(const offset of shifts)for(const d of [-.76,.76]){
       const s=offset+d
-      strip(s,top,tram?.228:.259,0x423e37)
+      strip(s,top,.228,0x423e37)
       if(detail){
         strip(s,top+.011,.094,0xd3cfc3)
-        if(start?.blade||end?.blade){
-          const a=start?.blade?0:len,c=len-a,sign=start?.blade?1:-1
+        if(start.blade||end.blade){
+          const a=start.blade?0:len,c=len-a,sign=start.blade?1:-1
           const tip=s-Math.sign(d)*.05,heel=s-Math.sign(d)*.19
           b.quad(at(a,tip-sign*.01,.102),at(a,tip+sign*.01,.102),at(c,heel+sign*.05,.102),at(c,heel-sign*.05,.102),0xabaea9,GRAIN)
         }
       }
     }
-    if(tram&&detail){
+    if(detail){
       const parts=Math.max(1,Math.ceil(len/37))
       for(let j=0;j<parts;j++){
         const a=j*len/parts,c=(j+1)*len/parts
