@@ -557,7 +557,7 @@ async function start(){
           hero.wanted=0
         }
         j.update(dt,net.racing||!!net.driver||hero.inMetro||hero.riding)
-        sound.update(hero,traffic,!net.driver&&input.keys.has('KeyH'),stage.rain,stage.yaw+(input.keys.has('KeyV')?Math.PI:0),trip.ride)
+        sound.update(hero,traffic,!net.driver&&input.keys.has('KeyH'),stage.rain,stage.yaw+(input.keys.has('KeyV')?Math.PI:0),trip.ride,fleet.nearest)
         draw(dt)
         saveIn-=dt
         if(saveIn<=0)persist()
