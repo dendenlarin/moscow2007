@@ -149,11 +149,8 @@ export function greyPlatform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,metr
         signs.put(dx,y+2.7,z+i*.073,i>0?0:Math.PI,2.89,.38,train?'→  '+train.to.name.toUpperCase():'НЕТ ПОСАДКИ','#282c31')
       }
     }
-    if(!metro.trains.some(t=>t.from===s&&t.side===-side)){
+    if(!metro.trains.some(t=>t.from===s&&t.side===-side))
       tracks(b,section(side*l),section(side*(l+52)),true)
-      b.box(0,y-1.4,side*(l+52),wall*2,6,.22,0x141418)
-    }
-    b.box(0,y+3.28,l*side,wall*2,3.05,.11,0xdcd6c8)
     signs.put(0,y+3.39,(l-.083)*side,side>0?Math.PI:0,4.1,.53,'ВЫХОД В ГОРОД')
   }
   return true

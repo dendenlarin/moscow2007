@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {Batch} from '../render/batch.ts'
 import {randomSequence,TAU} from '../math.ts'
 
 export type P=[number,number,number]
@@ -81,6 +82,17 @@ export class Model {
   }
   quad(a:P,b:P,c:P,d:P,ink:Ink,k=1,upper=k,tile:Surface='plain',u=1,v=1){
     this.buffer(this.paint.get(tile)).face(a,b,c,d,ink,k,u,v,upper)
+  }
+  // Плитка торцов входит в тот же буфер, что и мрамор зала.
+  marbleEnds(faces:Batch,level:number){
+    const b=this.buffer(this.paint.get('marble')),start=b.pos.length/3
+    for(let i=0;i<faces.pos.length;i+=3){
+      const y=faces.pos[i+1]-level,k=.68+.26*Math.min(1,y/5)
+      b.pos.push(faces.pos[i],y,faces.pos[i+2])
+      b.rgb.push(faces.color[i]*k,faces.color[i+1]*k,faces.color[i+2]*k)
+    }
+    b.uv.push(...faces.uv)
+    for(const i of faces.index)b.idx.push(start+i)
   }
   box(x:number,y:number,z:number,w:number,h:number,d:number,ink:Ink,tile:Surface='plain',yaw=0){
     const u=Math.cos(yaw),v=Math.sin(yaw)

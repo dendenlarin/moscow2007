@@ -98,7 +98,11 @@ export function lobby(m:Model,l:Layout){
     m.quad(p(i,0),p(i,t),p(i+1,t),p(i+1,0),0xe3d6c1,.87)
     m.quad(p(i,t),p(i,1),p(i+1,1),p(i+1,t),0xe3d6c1,.87)
   }
+  // С края платформы виден стык бокового поручня с пятой свода.
+  for(const k of [-1,1])m.quad(slope(k*3.75,.91,0),slope(k*4.14,1,0),
+    slope(k*4.14,1,1),slope(k*3.75,.91,1),0x92613d)
   for(const x of [-3.6,-1.8,0,1.8,3.6]){
+    m.quad(slope(x-.15,0,1),slope(x+.15,0,1),slope(x+.15,.92,1),slope(x-.15,.92,1),0x92613d)
     for(const k of [-1,1]){
       const a=x+.15*k
       m.quad(slope(a,-.42,0),slope(a,-.42,1),slope(a,.91,1),slope(a,.91,0),0x92613d,.38,.9)
@@ -119,6 +123,10 @@ export function lobby(m:Model,l:Layout){
   }
   // На Тимирязевской лента заканчивается за 50 см до плиты платформы.
   if(s.bottom< -edgeZ)m.box(0,-.22,(s.bottom-edgeZ)/2,7.2,.22,-edgeZ-s.bottom,0xb6aca0,'tile')
-  m.box(0,3.36,s.bottom,8.5,3.72,.24,cream,'marble')
+  m.box(0,3.36,s.bottom,8.5,l.index===2?5.44:3.72,.24,cream,'marble')
+  if(l.index===2)for(const k of [-1,1]){
+    const z=s.bottom
+    m.quad([k*3.3,3.32,z],[k*3.6,2.94,z],[k*3.6,3.36,z],[k*3.3,3.36,z],cream)
+  }
   m.sign(0,2.95,s.bottom+.14,5.72,.52,0,'↑  ВЫХОД В ГОРОД','#235784')
 }

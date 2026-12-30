@@ -52,10 +52,8 @@ export function bitzaPlatform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,tra
   const section=(z:number):MetroSection=>({x:0,y,z,offset,tx:0,tz:1,distance:z})
   tracks(b,section(-l),section(l),false)
   tracks(b,section(l),section(l+45),true)
-  b.quad([-wall,y-1.35,l+45],[wall,y-1.35,l+45],[wall,top,l+45],[-wall,top,l+45],0x090b0d)
   for(const side of sides){
     const x=side*wall,z=side*l
-    b.quad([-wall,y+3.28,z],[wall,y+3.28,z],[wall,top,z],[-wall,top,z],0xcfc9bc)
     // Светлый средний пролёт и поперечные рёбра между прогонами.
     b.quad([0,top,-z],[0,top,z],[x,top,z],[x,top,-z],0xfffee9,PLAIN,1,1,0,0,0x9d978d)
     b.box(side*2.95,top-.4,0,.74,.4,2*l,0xcac7b7)
