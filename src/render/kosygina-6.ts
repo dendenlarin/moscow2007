@@ -82,8 +82,8 @@ export function kosyginaHouse(b:Batch,f:Feature,plates?:Address[]){
     const end=w<20,south=end&&a.z>f.z,east=!end&&a.x>f.x
     // Оси окон: пять на торце, двенадцать на длинной стене.
     const axes=end?[-4.25,-1.7,0,1.7,4.25]:Array.from({length:12},(_,i)=>-w/2+6.9+(w-13.8)*i/11)
-    a.panel(0,-.6,0,w,h+.6,yellow,GRAIN,w/5,h/5)
-    a.ledge(0,h-.75,.2,w+.8,.4,.8,white)
+    a.panel(0,-.08,0,w,h+.08,yellow,GRAIN,w/5,h/5)
+    if(near)a.ledge(0,h-.75,.2,w+.8,.4,.8,white)
     a.ledge(0,h-.35,.35,w+1.4,.4,1.1,white)
     if(south)portico(a,near)
     if(!near){
