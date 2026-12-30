@@ -53,7 +53,8 @@ test('РИО собирается по контуру дома 1 и стоит �
     }
   }
   assert.ok(far.size<near.size*.25,'дальний план проще: '+far.size+' '+near.size)
-  assert.ok(plates.some(p=>p.name.includes('НАШ ГИПЕРМАРКЕТ')))
+  // Места вывесок арендаторов на фасаде не подтверждены, есть только буквы на крыше.
+  assert.equal(plates.length,0)
 })
 test('Стоянка РИО не заходит на дороги и в дома, детали не повторяются',async()=>{
   const {w}=await site(),all=parking(w)
@@ -67,12 +68,10 @@ test('Стоянка РИО не заходит на дороги и в дома
     const r=roads.nearest(c,60)
     assert.ok(!r||r.distance>roads.width[r.id]/2+2.2)
   }
+  // Свет, кусты, ограда и флагштоки на площадке не подтверждены снимками 2005–2012 годов.
+  for(const {decor:d} of all)assert.equal(d.props.length+d.plants.length+d.obstacles.length,0)
   for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++)
     assert.ok(Math.hypot(cars[i].x-cars[j].x,cars[i].z-cars[j].z)>2.1,cars[i].key+' '+cars[j].key)
-  for(const o of all.flatMap(v=>v.decor.obstacles)){
-    const r=roads.nearest(o,40)
-    assert.ok(!r||r.distance>roads.width[r.id]/2+.5,'ограда на дороге '+o.x+' '+o.z)
-  }
   for(const l of all.flatMap(v=>v.decor.walks))for(let t=0;t<=1;t+=.1)
     assert.ok(!w.blocked(l.a.x+(l.b.x-l.a.x)*t,l.a.z+(l.b.z-l.a.z)*t,.2),'пешеход в стене')
 })

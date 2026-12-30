@@ -200,7 +200,7 @@ export class City {
       patch.cars[used++]=p
     }
     patch.cars.length=used
-    kapitolyStreet(b,key,{decor:patch,roads:this.roads})
+    kapitolyStreet(key,{decor:patch})
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
     zisMonument(b,key,patch,patch.plates)

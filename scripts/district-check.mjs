@@ -41,12 +41,22 @@ async function transport(page,phone){
 }
 
 const tours={
+  'dubrovka-academic':{
+    salon:'address=1-я Дубровская 3',sim8:'address=Симоновский Вал 8',
+    sim10:'address=Симоновский Вал 10',sim12:'address=Симоновский Вал 12',
+    sim14:'address=Симоновский Вал 14',phone:'address=1-я Дубровская 3'
+  },
   'trees-academic':{
     library:'metro=profsoyuznaya&entrance=18073',academy:'metro=akademicheskaya&entrance=36833',
     steps:'metro=cheryomushki&entrance=86272',warm:'metro=teplystan&entrance=17230',
     phone:'metro=profsoyuznaya&entrance=18073',bitza:'metro=novoyasenevskaya&entrance=11380'
   },
   'transport-academic':{lines:'place=academy',phone:'place=academy'},
+  'east-academic':{
+    ii32:'address=Дмитрия Ульянова 45 к1',panel:'address=Дмитрия Ульянова 47 к2',
+    corner:'address=Дмитрия Ульянова 51',sevastopol:'address=Севастопольский проспект 22',
+    vin:'address=Винокурова 26 к2',phone:'address=Дмитрия Ульянова 51'
+  },
   'prof-academic':{
     inion:'place=inion',library:'metro=profsoyuznaya&entrance=18073',
     northern:'metro=akademicheskaya&entrance=18820',das:'place=das',vavilova10:'address=Вавилова 10'
