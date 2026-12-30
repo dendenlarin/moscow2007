@@ -28,7 +28,7 @@ function houseNo(input:string){
 }
 export function splitAddress(value:string){
   const q=value.trim().toLowerCase().replace(/^(?:г\.\s*)?москва[,\s]+/,'')
-  const m=/(.+?)(?:[\s,.]+(?:д(?:ом)?\.?\s*)?|(?<=[а-я]))(\d+(?:[/-]\d+)*[а-яa-z]?(?:[\s,.]*(?:к(?:орп(?:ус)?)?|стр(?:оение)?|с|k|c)\.?\s*\d*[а-яa-z]?)*)$/iu.exec(q)
+  const m=/(.+?)(?:[\s,.]+(?:д(?:ом)?\.?\s*)?|(?<=[а-я]))((?:вл\.?\s*)?\d+(?:[/-]\d+)*[а-яa-z]?(?:[\s,.]*(?:к(?:орп(?:ус)?)?|стр(?:оение)?|с|k|c)\.?\s*(?:\d+(?:-\d+)?)?(?:б\/н|[а-яa-z])?)*)$/iu.exec(q)
   return m?{street:m[1],no:houseNo(m[2])}:{street:q,no:''}
 }
 
