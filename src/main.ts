@@ -66,14 +66,6 @@ async function start(){
   setRelief(model)
   progress('Готовим машины…',56)
   const save=new Save(),s=save.settings
-  const canvas=$<HTMLCanvasElement>('game')
-  const stage=new Stage(canvas,world,roads,mat,towers)
-  stage.mode=s.camera
-  stage.chase.invertMouseY=s.invertMouseY
-  stage.zoom=s.zoom
-  stage.daytime(s.minutes)
-  stage.rain=Number(s.rain)
-  if(s.quality!=='auto')stage.setQuality(s.quality)
   const center=roads.place(project(55.7621,37.6053),'Тверская улица')
   const hero=new Player(roads,world,save.spawn(roads,center))
   const p=hero.motion
@@ -90,6 +82,16 @@ async function start(){
       if(info)home=approach(roads,info)
     }catch{ /* Сбой адресного указателя не мешает обычной поездке. */ }
   }
+  // Создаём контекст после ожидания адреса. До следующего await успеем
+  // подписаться на потерю и восстановление графики.
+  const canvas=$<HTMLCanvasElement>('game')
+  const stage=new Stage(canvas,world,roads,mat,towers)
+  stage.mode=s.camera
+  stage.chase.invertMouseY=s.invertMouseY
+  stage.zoom=s.zoom
+  stage.daytime(s.minutes)
+  stage.rain=Number(s.rain)
+  if(s.quality!=='auto')stage.setQuality(s.quality)
   const spawn=arrival??home
   if(spawn)hero.teleport(spawn.target)
   const trip=new Commute(hero)
@@ -122,6 +124,7 @@ async function start(){
   const input=new Input()
   let prev=performance.now(),acc=0,saveIn=10
   let paused=false,loading=true,lost=false,hiddenHud=false,buffering=false
+  let pauseAfterRestore=false
   const persist=()=>{
     save.write(hero,j,net.localWeather)
     saveIn=10
@@ -137,6 +140,7 @@ async function start(){
   world.onError=()=>hud.message('Повторяем загрузку квартала')
   void atlas.load().then(()=>menu.map?.resize()).catch(()=>hud.message('Обзорная карта загружена без парков и рек'))
   const draw=(dt=0,snap=false)=>{
+    if(lost||pauseAfterRestore)return
     const rear=input.keys.has('KeyV')
     let camera=stage.camera
     if(hero.inMetro){
@@ -164,18 +168,32 @@ async function start(){
     input.clear()
     menu.open(page)
     if(hiddenHud)show('hud',false)
-    sound.pause(!!page)
+    sound.pause(!!page||pauseAfterRestore)
     prev=performance.now()
     acc=0
     if(!loading && !lost && !page)draw()
     if(!loading)persist()
+  }
+  // Квартал и графика могут стать готовы в любом порядке. До этого
+  // сохраняем экран загрузки и не возобновляем звук и движение.
+  const finishLoading=()=>{
+    loading=false
+    prev=performance.now()
+    if(lost)return
+    show('loading',false)
+    if(pauseAfterRestore){
+      pauseAfterRestore=false
+      show('reload',false)
+      draw(0,true)
+      screen('pause')
+    }
   }
   const move=async(dest:RoadPoint,job=-1,h?:number)=>{
     if(loading)return
     loading=true
     input.clear()
     sound.pause(true)
-    progress('Загружаем квартал…',33)
+    if(!lost)progress('Загружаем квартал…',33)
     const previous=hero.road
     try{
       await stage.city.prepare(dest)
@@ -190,7 +208,7 @@ async function start(){
       stage.daytime(s.minutes)
       if(!net.active)traffic.reset(p)
       else net.transmit(true)
-      progress('Выезжаем…',94)
+      if(!lost)progress('Выезжаем…',94)
       screen(null)
       draw(0,true)
       persist()
@@ -200,9 +218,7 @@ async function start(){
       screen(null)
       hud.message('Не удалось загрузить место. Попробуй ещё раз')
     }finally{
-      loading=false
-      prev=performance.now()
-      show('loading',false)
+      finishLoading()
     }
   }
   const room=session(net,hero,traffic,j,hud,menu,move,()=>screen(null),()=>draw(0,true),failure)
@@ -225,11 +241,9 @@ async function start(){
       console.warn('Не загрузился выход',error)
       hud.message('Не получилось загрузить квартал. Попробуй ещё раз')
     }finally{
-      loading=false
       acc=0
-      prev=performance.now()
-      show('loading',false)
-      sound.pause(false)
+      finishLoading()
+      sound.pause(lost||menu.visible)
     }
   }
   const reset=()=>{
@@ -444,18 +458,27 @@ async function start(){
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault()
     lost=true
+    pauseAfterRestore=true
     input.clear()
     sound.pause(true)
     progress('Восстанавливаем графику…',30)
     show('reload',true)
     $('reload').onclick=()=>location.reload()
+    stage.releaseGraphics(menu.garageScene,underground?.scene)
   })
   canvas.addEventListener('webglcontextrestored',()=>{
-    lost=false
-    stage.shadowDirty=true
-    show('loading',false)
-    draw(0,true)
-    screen('pause')
+    try{
+      stage.restoreGraphics()
+      lost=false
+      if(loading){
+        progress('Загружаем квартал…',72)
+        return
+      }
+      finishLoading()
+    }catch(e){
+      lost=true
+      failure(e)
+    }
   })
 
   progress('Загружаем квартал…',72)
@@ -468,7 +491,7 @@ async function start(){
     traffic.reset(p)
     if(transitStart)trip.update(0)
   }
-  progress('Выезжаем на улицу…',95)
+  if(!lost)progress('Выезжаем на улицу…',95)
   draw(0,true)
   if(metroStart&&hero.inMetro)hud.message('Линия '+trip.station?.line+'  ·  '+trip.title,2.2)
   if(home){
@@ -480,9 +503,7 @@ async function start(){
     if(!hidden)stage.chase.inspect(p,arrival.view,arrival.view.height)
     hud.message(hidden?'Трамвай № 26 · Включите трафик в настройках':arrival.title,2.4)
   }
-  loading=false
-  prev=performance.now()
-  show('loading',false)
+  finishLoading()
   if(net.entry)screen('online')
   const step=1/120
   function loop(now:number){

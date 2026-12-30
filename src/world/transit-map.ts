@@ -40,9 +40,13 @@ export function transitMap(g:Roads,metro:Metro,buses:readonly BusLine[]){
   function street(line:MapLine,stops:readonly {s:number;name:string}[],at:(s:number)=>Vec & {heading:number},side:number){
     for(const [i,stop] of stops.entries()){
       const {x,z,heading:h}=at(stop.s)
-      const next=stops[(i+1)%stops.length]
-      const to=next.name===stop.name?stops[(i+2)%stops.length].name:next.name
-      pin(line,{x:x+Math.cos(h)*side,z:z+Math.sin(h)*side},stop.name,
+      // На концах круга соседние остановки могут носить одно имя.
+      // Учитываем и разворот между последней и первой точками.
+      const prev=stops[(i+stops.length-1)%stops.length],next=stops[(i+1)%stops.length]
+      const before=next.name===stop.name
+      const label=stop.name+(before?' · до разворота':prev.name===stop.name?' · после разворота':'')
+      const to=next.name+(before?' · после разворота':'')
+      pin(line,{x:x+Math.cos(h)*side,z:z+Math.sin(h)*side},label,
         'Дальше — '+to+'. Дождись открытых дверей и нажми E.',{berth:{x,z,after:to}})
     }
   }

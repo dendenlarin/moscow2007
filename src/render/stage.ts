@@ -43,6 +43,15 @@ function makeEnvironment(){
   return tx
 }
 
+function makeRenderer(canvas:HTMLCanvasElement){
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
+  renderer.outputColorSpace=T.SRGBColorSpace
+  renderer.shadowMap.enabled=true
+  renderer.shadowMap.type=T.PCFShadowMap
+  renderer.shadowMap.autoUpdate=false
+  return renderer
+}
+
 export class Stage {
   private river=new River()
   renderer:T.WebGLRenderer
@@ -82,11 +91,7 @@ export class Stage {
     this.materials=mat
     this.daytime(this.minutes)
     this.chase=new ChaseCamera(world,canvas,roads)
-    const renderer=this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
-    renderer.outputColorSpace=T.SRGBColorSpace
-    renderer.shadowMap.enabled=true
-    renderer.shadowMap.type=T.PCFShadowMap
-    renderer.shadowMap.autoUpdate=false
+    this.renderer=makeRenderer(canvas)
     this.scene.background=envLight
     this.scene.fog=new T.Fog(0xdce3ea,95,278)
     this.scene.environment=makeEnvironment()
@@ -104,6 +109,30 @@ export class Stage {
     this.sun.shadow.radius=2
     this.setQuality('auto')
     window.addEventListener('resize',()=>this.resize())
+  }
+  releaseGraphics(...views:(T.Scene|undefined)[]){
+    // Пока контекст потерян, снимаем обработчики старого рендерера.
+    // Иначе при выгрузке квартала они удалят буферы уже в новом контексте.
+    const materials=new Set<T.Material>()
+    for(const scene of [this.scene,...views])scene?.traverse(o=>{
+      if(o instanceof T.InstancedMesh)o.dispose()
+      if(o instanceof T.Mesh||o instanceof T.Line||o instanceof T.Points||o instanceof T.Sprite){
+        if(Array.isArray(o.material))for(const m of o.material)materials.add(m)
+        else materials.add(o.material)
+      }
+    })
+    for(const material of materials)material.dispose()
+    this.scene.environment?.dispose()
+    this.sun.shadow.dispose()
+    this.sun.shadow.map=null
+    this.renderer.dispose()
+  }
+  restoreGraphics(){
+    this.renderer=makeRenderer(this.renderer.domElement)
+    this.river=new River()
+    this.materials.lights.riverMap.value=null
+    this.materials.lights.riverY.value=999
+    this.resize()
   }
   private targetRatio() {
     const cap=this.quality==='high'?4.4e6:this.quality==='auto'?2.35e6:1.04e6

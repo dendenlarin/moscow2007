@@ -347,7 +347,7 @@ export class BigMap {
     const {stop}=place,trip=this.atlas.trip
     const ride=stop?.station?trip.stationChoice(stop.station):
       stop?.berth&&trip.ride.route===stop.number?{
-        ok:true,facts:'Выйти на остановке «'+stop.label+'»',
+        ok:true,facts:'Выйти здесь',
         note:'За ней — '+stop.berth.after+'. Чтобы выйти раньше, нажми E.'
       }:undefined
     const about=ride??(house?evidence(house):place.stop?{

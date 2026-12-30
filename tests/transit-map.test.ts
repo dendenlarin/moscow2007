@@ -28,7 +28,7 @@ test('Посадки наземных линий идут в порядке дв
   for(const line of [tram,bus,van]){
     const source=line===tram?platforms:traffic.buses.lines.find(b=>b.route===line.number)!.stops
     for(const [i,p] of line.stops.entries()){
-      assert.equal(p.label,source[i].name)
+      assert.equal(p.label.replace(/ · (до|после) разворота$/,''),source[i].name)
       assert.ok(p.note.includes('Дальше')&&!p.note.includes('undefined'))
       assert.ok(line.path.some((q,j,a)=>j>0&&segmentDistance2(p.x,p.z,q.x,q.z,a[j-1].x,a[j-1].z)<5**2),p.title)
     }
@@ -109,4 +109,19 @@ test('Одинаковые названия по обе стороны улиц�
   assert.ok(r.exitRequested&&!r.stop)
   assert.ok(r.chooseStop(b)&&!r.exitRequested)
   assert.ok(r.interact(p)&&!r.active&&!r.stop)
+})
+
+test('У разворотов в списке разные стороны, за первой точкой следует вторая',()=>{
+  const ends:string[]=[]
+  for(const line of [tram,bus,van])for(const [i,p] of line.stops.entries()){
+    if(!p.label.endsWith(' · до разворота'))continue
+    const next=line.stops[(i+1)%line.stops.length]
+    const name=p.label.split(' · ')[0]
+    assert.equal(next.label,name+' · после разворота')
+    assert.equal(p.berth!.after,next.label)
+    assert.notEqual(p.title,next.title)
+    assert.ok(distance(p,next)>20)
+    ends.push(line.number+' '+name)
+  }
+  assert.deepEqual(ends,['26 Калужская пл.','196 Метро «Профсоюзная»','196 Улица Ферсмана','329м Улица Ивана Бабушкина'])
 })
