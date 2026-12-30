@@ -195,7 +195,9 @@ function wall(face:Face,block:Block,blocks:Block[],near:boolean,main:boolean){
       if(len<1.7)continue
       // Над порталом три окна, внизу среднее место занимает дверь.
       const entrance=main&&block[3]===23&&a.turn===mainPlan.turn
-      const step=main?3.05:3.3,n=entrance?3:Math.max(1,Math.round(len/step-.25))
+      // У крыльев с парапетом спереди по одному окну.
+      const lone=flat&&a.turn===mainPlan.turn
+      const step=main?3.05:3.3,n=entrance?3:lone?1:Math.max(1,Math.round(len/step-.25))
       for(let k=0;k<n;k++){
         const x=entrance?(k-1)*3.1:l+len*(k+.5)/n,arched=main&&i===1
         if(entrance&&!i&&k===1)continue
@@ -380,8 +382,9 @@ export function hospital(b:Batch,f:Feature,plates?:Address[]){
     a.box(x,3.06,23.55,.24,.44,.24,0xb3ac90);a.box(x,3.5,23.55,.34,.07,.34,dark);a.box(x,3.57,23.55,.2,.14,.2,dark);a.box(x,3,23.55,.28,.06,.28,dark)
     for(const u of [-.12,.12])for(const v of [-.12,.12])a.box(x+u,3.06,23.55+v,.03,.44,.03,dark)
   }
-  a.box(middle-5.05,2.35,23.06,1.25,.42,.06,0x7a2622)
-  a.sign(plates,middle-5.05,2.56,23.12,1.2,.38,'БОЛЬНИЦА № 1','#762420','#f0dfb8','bold 34px Arial')
+  a.box(middle-5.05,2.33,23.06,1.2,.46,.06,0xc9c5bb)
+  a.sign(plates,middle-5.05,2.66,23.12,1.12,.2,'АДМИНИСТРАТИВНЫЙ','#762420','#f0dfb8','bold 34px Arial')
+  a.sign(plates,middle-5.05,2.46,23.12,1.12,.2,'КОРПУС','#762420','#f0dfb8','bold 34px Arial')
   a.box(middle-5.05,1.5,23.06,.8,.66,.06,0x2c4d92)
   return true
 }
@@ -392,48 +395,168 @@ export const atHospital=(x:number,d:number):Vec=>({x:centre.x+Math.cos(mainPlan.
   z:centre.z-Math.sin(mainPlan.turn)*x+Math.cos(mainPlan.turn)*d})
 const cellOf=(p:Vec)=>gridKey(Math.floor(p.x/CELL),Math.floor(p.z/CELL))
 const keys=new Set<number>()
-for(let x=-54;x<=28;x+=8)for(let d=18;d<=60;d+=8)keys.add(cellOf(atHospital(x,d)))
+for(let x=-54;x<=30;x+=8)for(let d=-14;d<=60;d+=8)keys.add(cellOf(atHospital(x,d)))
 
-/** Подъезд от местной дороги и площадка перед главным входом. */
+const middleOfDoor=3.825
+/** Арка над дорожкой стоит в просвете между контурами корпуса и строения 1А. */
+export const gate={x:-22.04,d:-5.2,w:4.72,depth:6.5,open:1.5}
+type Pot=[x:number,d:number,flower:number]
+// Места посчитаны по трём снимкам 2006–2007 годов, привязка — углы корпуса.
+export const pots:Pot[]=[[-12.9,37.6,0xb8413c],[-15.1,37.7,0xb8413c],[-17.3,37.8,0xb8413c],[-19.4,37.9,0xb8413c],[-21.5,37.9,0xb8413c],
+  [16.6,18.4,0xd8b13e],[18.7,17.7,0xb8413c]]
+
+function flowers(b:Batch,p:Vec,y:number,r:number,n:number,c:number){
+  for(let k=0;k<n;k++){
+    const t=k*2.4,q=r*Math.sqrt((k+.5)/n),x=p.x+Math.cos(t)*q,z=p.z+Math.sin(t)*q,h=.13+(k%3)*.04
+    b.box(x,y,z,.14,h,.14,k%2?0x4b6a35:0x3d5a2c,t)
+    b.box(x,y+h,z,.09,.07,.09,k%5?c:0xe6e0d2,t)
+  }
+}
+/** Чаша из колец [низ, верх, радиус внизу, радиус вверху]. */
+function bowl(b:Batch,p:Vec,rings:[number,number,number,number][],sides:number,c:number,fill:number){
+  const q=(k:number,y:number,r:number):P3=>{
+    const t=(k+.5)*Math.PI*2/sides-mainPlan.turn
+    return [p.x+Math.cos(t)*r,y,p.z+Math.sin(t)*r]
+  }
+  const [,top,,rim]=rings[rings.length-1]
+  for(let k=0;k<sides;k++){
+    for(const [y,v,m,o] of rings)b.quad(q(k+1,y,m),q(k,y,m),q(k,v,o),q(k+1,v,o),tint(c,.86+.14*(k%2)),GRAIN,.2,.3)
+    b.quad(q(k+1,top,rim),q(k,top,rim),q(k,top,rim-.08),q(k+1,top,rim-.08),tint(c,1.06))
+    b.triangle([p.x,top-.03,p.z],q(k+1,top-.03,rim-.08),q(k,top-.03,rim-.08),fill)
+  }
+}
+
+/** Проход с иконой между корпусами, снимок 26 мая 2009 года. */
+function archway(b:Batch){
+  const {x,d,w,depth,open}=gate,a=new Elevation(b,centre.x,centre.z,mainPlan.turn).at(x,d)
+  const half=open/2,spring=1.35,top=4.2,pale=0xe9e6dc,tan=0x9c7f6b,stoneC=0x8d8a7c,low=-1.2
+  const back=a.at(0,-depth,Math.PI),n=12
+  // Проём с приподнятой серединой, одинаковый с обеих сторон.
+  const arc=(i:number,r=half):[number,number]=>{const t=Math.PI*i/n;return [Math.cos(t)*r,spring+Math.sin(t)*r*1.28]}
+  for(const e of [a,back]){
+    for(const s of [-1,1])e.panel(s*(half+w/2)/2,low,0,w/2-half,top-low,brick,BARE_BRICK,(w/2-half)/bu,(top-low)/bv)
+    for(let i=0;i<n;i++){
+      const [u,v]=arc(i),[m,k]=arc(i+1)
+      b.quad(e.pt(m,k,0),e.pt(u,v,0),e.pt(u,top,0),e.pt(m,top,0),brick,BARE_BRICK,(u-m)/bu,(top-v)/bv)
+    }
+  }
+  // Свод и стенки прохода.
+  for(const s of [-1,1])a.at(s*half,-depth/2,-s*Math.PI/2).panel(0,low,0,depth,spring-low,0xc9c5b8)
+  for(let i=0;i<n;i++){
+    const [u,v]=arc(i),[m,k]=arc(i+1)
+    b.quad(a.pt(u,v,0),a.pt(m,k,0),a.pt(m,k,-depth),a.pt(u,v,-depth),0xb9b5a8)
+  }
+  // Природный камень у арки, над ним белая штукатурка.
+  for(const s of [-1,1]){
+    a.panel(s*1.2,low,.03,.62,1.95-low,stoneC,GRAIN,.4,1.5)
+    a.panel(s*1.2,2.12,.03,.95,1.2,pale)
+    a.box(s*1.98,low,.07,.62,3.42-low,.2,tint(brick,1.06))
+    for(let y=.35;y<1.8;y+=.62)a.panel(s*1.98,y,.175,.4,.3,stoneC)
+    a.box(s*1.98,1.95,.12,.78,.15,.34,tint(brick,.92))
+  }
+  a.panel(0,2.4,.025,1.6,.92,pale)
+  // Кольцо из поставленных на ребро кирпичей.
+  for(const s of [-1,1])for(let y=.1;y<spring;y+=.15)a.box(s*(half+.15),y,.08,.3,.135,.16,Math.round(y/.15)%2?tan:tint(brick,1.05))
+  for(let i=0;i<20;i++){
+    const t=Math.PI*(i+.5)/20,[u,v]=[Math.cos(t),Math.sin(t)*1.28]
+    a.beam(u*half,spring+v*half,.09,u*(half+.3),spring+v*(half+.24),.09,.135,i%2?tan:tint(brick,1.05))
+  }
+  // Килевидная дуга поверх штукатурки.
+  const keel:[number,number][]=[[1.95,2.13],[1.5,2.2],[1.2,2.45],[.98,2.8],[.7,3.1],[.35,3.26],[0,3.5]]
+  for(const s of [-1,1])for(let i=1;i<keel.length;i++){
+    const [u,v]=keel[i-1],[m,k]=keel[i]
+    a.beam(s*u,v,.12,s*m,k,.12,.19,tint(brick,1.1))
+  }
+  a.box(0,2.47,.1,.72,.82,.16,tint(brick,1.04))
+  a.panel(0,2.58,.185,.36,.5,0xd8cda4);a.panel(0,2.61,.19,.3,.44,0x4f7f9a);a.panel(0,2.72,.195,.14,.24,0x8a5a3c)
+  dentils(a,-w/2,w/2,3.55,.27,.42)
+  a.box(0,3.9,.08,w,.12,.22,tint(brick,.86))
+  a.box(0,top-.1,-depth/2,w,.12,depth+.7,roof)
+  a.box(0,top,-.3,2.9,.5,.8,tint(brick,.95))
+  a.box(0,top+.5,-.3,3.15,.09,1.05,roof)
+  for(const s of [-1,1]){
+    a.beam(s*1.72,2.75,.1,s*1.72,2.95,.4,.045,dark)
+    a.box(s*1.72,2.95,.4,.2,.4,.2,0xd9d8d0);a.box(s*1.72,3.35,.4,.3,.08,.3,dark);a.box(s*1.72,2.9,.4,.12,.06,.12,dark)
+  }
+}
+
+/** Площадка перед входом с бордюром, проезд вокруг неё и проход с иконой. */
 export function hospitalYard(b:Batch,key:number,{decor,roads:g}:{decor:Decor;roads:Roads}){
   if(!keys.has(key))return
   const own=(p:Vec)=>cellOf(p)===key
   b.level=null
   const lane=(ax:number,ad:number,bx:number,bd:number,w:number,y:number)=>{
-    const n=Math.ceil(Math.hypot(bx-ax,bd-ad)/5)
+    const n=Math.ceil(Math.hypot(bx-ax,bd-ad)/4)
     for(let i=0;i<n;i++){
       const at=(t:number)=>atHospital(ax+(bx-ax)*t,ad+(bd-ad)*t),p=at(i/n),q=at((i+1)/n)
-      if(own(at((i+.5)/n)))b.strip(p.x,p.z,q.x,q.z,y,y,w,0xf4f0e8,ASPHALT,w/12,5/12)
+      if(own(at((i+.5)/n)))b.strip(p.x,p.z,q.x,q.z,y,y,w,0xf4f0e8,ASPHALT,w/12,4/12)
     }
   }
-  lane(-49.4,52.1,-13,31.2,6,.02)
-  lane(-15,30.4,21,30.4,13,.032)
+  const field=(x0:number,x1:number,d0:number,d1:number,y:number)=>{
+    const n=Math.ceil((d1-d0)/4),s=(d1-d0)/n
+    for(let i=0;i<n;i++)lane(x0,d0+s*(i+.5),x1,d0+s*(i+.5),s,y)
+  }
+  // Подъезд от местной дороги условный, асфальт у корпуса виден на снимках.
+  lane(-49.4,52.1,-22,43,6,.018)
+  field(-23.5,26,38,46,.022)
+  field(-18.2,-12.4,21,38,.022)
+  field(-20.3,-18.2,22,38,.022)
+  field(-22.4,-20.3,23.2,38,.022)
+  field(14.8,24,4,38,.022)
+  field(-12.4,14.8,19.4,38,.05)
+  for(const [ax,ad,bx,bd] of [[-22,-12.6,-22,-4],[-22,-4,-19,7],[-19,7,-15.4,16.5],[-15.4,16.5,-14,21]])lane(ax,ad,bx,bd,1.9,.03)
+  // Красный бордюр. Площадка перед входом выше проезда.
+  const kerb=[[14.8,19.4],[14.8,36.9],[13.6,38],[-11.2,38],[-12.4,36.9],[-12.4,20.9],[-18.2,20.9],[-22.3,23.4]]
+  for(let i=1;i<kerb.length;i++){
+    const [ax,ad]=kerb[i-1],[bx,bd]=kerb[i],l=Math.hypot(bx-ax,bd-ad),n=Math.ceil(l/2)
+    for(let k=0;k<n;k++){
+      const t=(k+.5)/n,p=atHospital(ax+(bx-ax)*t,ad+(bd-ad)*t)
+      if(!own(p))continue
+      b.level=ground(p.x,p.z)
+      b.box(p.x,-.12,p.z,l/n-.015,.26,.17,k%2?0x91504e:0x8a4a49,-mainPlan.turn+Math.atan2(bd-ad,bx-ax),0xa0605c)
+    }
+  }
+  b.level=null
+  const solid=(p:Vec,w:number,d=w)=>decor.obstacles.push({...p,w,d,heading:-mainPlan.turn})
   const place=(x:number,d:number)=>{const p=atHospital(x,d);return own(p)&&clearOfRoads(g,p.x,p.z,.7)?p:undefined}
-  // Бетонные вазоны с цветами у входа.
-  for(const [i,[x,d]] of [[-.2,26.2],[7.8,26.2],[-6.8,25.2],[14.6,25.2]].entries()){
+  const stand=(x:number,d:number,make:(p:Vec)=>void)=>{
     const p=place(x,d)
-    if(!p)continue
-    b.level=ground(p.x,p.z)
-    // Круглая бетонная чаша, внутри земля и цветы.
-    const q=(k:number,y:number,r:number):P3=>[p.x+Math.cos(k*Math.PI/8)*r,y,p.z+Math.sin(k*Math.PI/8)*r]
-    for(let k=0;k<16;k++){
-      for(const [y,v,m,o,c] of [[-.05,.1,.42,.42,.8],[.1,.4,.42,.7,.92],[.4,.5,.74,.74,1.04]] as const)
-        b.quad(q(k+1,y,m),q(k,y,m),q(k,v,o),q(k+1,v,o),tint(0xbdbbb2,c),GRAIN,.2,.3)
-      b.quad(q(k+1,.5,.74),q(k,.5,.74),q(k,.5,.62),q(k+1,.5,.62),0xc9c7be)
-      b.triangle([p.x,.46,p.z],q(k+1,.5,.62),q(k,.5,.62),0x3f3427)
-    }
-    const flower=[0xb8413c,0xd8b13e,0xb8413c,0xc9708f][i]
-    for(let k=0;k<20;k++){
-      const t=k*2.4,r=.08+(k*.37%1)*.48,x=p.x+Math.cos(t)*r,z=p.z+Math.sin(t)*r
-      b.box(x,.46,z,.15,.13+(k%3)*.04,.15,k%2?0x4b6a35:0x3d5a2c,t);b.box(x,.6+(k%3)*.04,z,.09,.07,.09,k%5?flower:0xe6e0d2,t)
-    }
-    b.level=null
-    decor.obstacles.push({...p,w:1.15,d:1.15,heading:-mainPlan.turn})
+    if(!p)return
+    b.level=ground(p.x,p.z);make(p);b.level=null
   }
-  // Сосна и ели видны на снимках 2006–2007 годов слева от входа.
-  for(const [x,d,r,type] of [[-15.5,20.5,3.1,4],[-18.5,17.5,2.6,4],[-25,25,4.2,0],[25,21,4,0],[30,34,4.4,0],[27,45,4,0],[-36,30,4.3,0]]){
+  // Гранёные бетонные вазоны, у входа пара низких чаш и пара ваз на ножке.
+  for(const [x,d,c] of pots)stand(x,d,p=>{
+    bowl(b,p,[[0,.07,.4,.4],[.07,.46,.47,.54]],8,0xb4b6b5,0x3f3427)
+    flowers(b,p,.43,.42,22,c);solid(p,1)
+  })
+  for(const s of [-1,1]){
+    stand(middleOfDoor+s*3.35,24.55,p=>{
+      bowl(b,p,[[.05,.12,.16,.3],[.12,.24,.3,.44]],16,0xd8d8d2,0x3f3427)
+      flowers(b,p,.21,.32,14,0xb8413c);solid(p,.8)
+    })
+    stand(middleOfDoor+s*4.05,23.45,p=>bowl(b,p,[[.05,.12,.17,.17],[.12,.22,.09,.09],[.22,.62,.17,.25]],12,0xa9aba8,0x55524b))
+  }
+  // Таксофон под козырьком на стойке у правого угла.
+  stand(11.9,20.25,p=>{
+    const e=new Elevation(b,p.x,p.z,mainPlan.turn),grey=0xb9bfc1
+    e.box(.38,0,0,.12,1.95,.16,grey)
+    e.box(0,1.05,-.2,.7,.9,.05,0x3f6f9e);e.box(0,1.95,0,.74,.06,.46,grey);e.box(0,1,0,.74,.05,.46,grey)
+    for(const s of [-1,1])e.box(s*.35,1.05,0,.04,.9,.44,grey)
+    e.box(0,1.15,-.1,.3,.55,.16,0x2c5f96);e.box(-.1,1.3,.01,.07,.3,.07,dark)
+    solid(p,.8,.5)
+  })
+  const mid=atHospital(gate.x,gate.d-gate.depth/2)
+  if(own(mid)){
+    b.level=ground(centre.x,centre.z)
+    archway(b)
+    b.level=null
+    const w=(gate.w-gate.open)/2
+    for(const s of [-1,1])solid(atHospital(gate.x+s*(gate.open+w)/2,gate.d-gate.depth/2),w,gate.depth)
+  }
+  // Высокая сосна и две ели левее крыла, снимок 11 октября 2006 года.
+  for(const [x,d,r,type] of [[-20,17.5,5.2,7],[-14.3,-2.4,2,4],[-11.2,2,2.3,4]]){
     const p=place(x,d)
-    if(p)decor.plants.push({...p,r,seed:Math.round(1000+x*13+d*7),type:type||undefined})
+    if(p)decor.plants.push({...p,r,seed:Math.round(1000+x*13+d*7),type})
   }
   const walk=(x:number,d:number,u:number,v:number,style:number)=>{
     const p=atHospital(x,d)
@@ -442,4 +565,3 @@ export function hospitalYard(b:Batch,key:number,{decor,roads:g}:{decor:Decor;roa
   walk(middleOfDoor,25.6,middleOfDoor,35,2)
   walk(-8,28.6,15,28.6,4)
 }
-const middleOfDoor=3.825
