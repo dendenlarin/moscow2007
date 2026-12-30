@@ -10,7 +10,7 @@ import {mappedDoors} from './residential.ts'
 import type {Decor} from './streets.ts'
 
 const wall=0xdcddd8,seam=0xa9aaa4,smooth=0xc9ccce,frame=0xeeeeea,pane=0x454b50,plinth=0x85857f
-const olive=0x8d8862,concrete=0xb5b3aa,cover=0x4c4b4a
+const olive=0x8d8862,concrete=0xb5b3aa,cover=0x5d5c5a
 const floors=5,step=2.8,sill=1.2,tall=1.42,eave=15.15,edge=15.35
 const sills=[0,1,2,3,4].map(k=>sill+step*k)
 
@@ -78,6 +78,11 @@ function long(a:Elevation,w:number,near:boolean,flip:boolean,street:boolean){
   if(street)for(let s=pipe;s<w-2;s+=section)a.box(x(s),.2,.16,.12,eave-.2,.12,0xa9aeb0)
   a.ledge(0,eave,.22,w,.14,.56,0xe6e5de)
   a.panel(0,eave+.1,.52,w,.12,cover)
+  if(street){
+    // Красно-бурые вытяжки за карнизом, по снимку.
+    for(const s of [8.3,24,25])a.box(x(s),eave+.4,-4.6,.75,1.35,.75,0x9a4a38,0x6d3a30)
+    a.box(x(22.2),eave+.4,-4.6,1.7,.9,.9,0x6e443a)
+  }
   // Ограждение кровли.
   a.panel(0,eave+.8,.42,w,.035,0x5b5148)
   for(let s=1;s<w;s+=2.4)a.panel(x(s),eave+.2,.42,.035,.62,0x5b5148)
@@ -131,7 +136,7 @@ function grocery(a:Elevation,w:number,plates:Address[]){
   a.sign(plates,x,3.25,.22,1.8,.42,'ПРОДУКТЫ','#2b3478','#dfe3f2')
 }
 
-function roof(b:Batch,f:Feature,h:number,near:boolean){
+function roof(b:Batch,f:Feature,h:number){
   // Два пологих ската, конёк между серединами торцов.
   const p=f.p,n=[0,1,2,3].map(i=>[p[2*i],p[2*i+1]])
   const d=Math.hypot(n[0][0]-n[1][0],n[0][1]-n[1][1])<20?0:1
@@ -141,16 +146,15 @@ function roof(b:Batch,f:Feature,h:number,near:boolean){
   const c=mid(q,r),e=mid(s,t)
   for(const [k,l,m,o] of [[low(r),low(s),e,c],[low(t),low(q),c,e]] as P3[][]){
     const up=(l[2]-k[2])*(m[0]-k[0])-(l[0]-k[0])*(m[2]-k[2])>0
-    if(up)b.quad(k,l,m,o,cover,FELT,5,.6);else b.quad(l,k,o,m,cover,FELT,5,.6)
+    if(up)b.quad(k,l,m,o,0x8f8d89,FELT,5,.6);else b.quad(l,k,o,m,0x8f8d89,FELT,5,.6)
   }
-  return near
 }
 
 export function novyeHomes(b:Batch,f:Feature,plates?:Address[]){
   const n=novyeHouse(f)
   if(!n)return false
   const h=f.height,near=!!plates
-  roof(b,f,h,near)
+  roof(b,f,h)
   eachWall(b,f.p,(a,w,i)=>{
     const side=i/2
     if(w<20){
@@ -169,4 +173,79 @@ export function novyeHomes(b:Batch,f:Feature,plates?:Address[]){
   })
   if(plates)mappedDoors(b,f,plates)
   return true
+}
+
+// Площадь между корпусами и проспектом. Ось s идёт вдоль улицы на юг от
+// угла к2, q от его стены к проезжей части.
+const spot=(s:number,q:number)=>({x:-4225.1-.5204*s+.8539*q,z:8998.1+.8539*s+.5204*q})
+const cell=(p:{x:number;z:number})=>gridKey(Math.floor(p.x/CELL),Math.floor(p.z/CELL))
+const green=0x3f7a48
+/** Место киоска и кабин найдено по лучу из точки съёмки и их высоте. */
+export const kiosk={x:-4211.5,z:8994.7,w:2.3,d:2.3,heading:0}
+export const cabins={x:-4221.3,z:8989.9,w:2.2,d:1.15,heading:-1.47}
+const line=[spot(24,6.6),spot(-5.3,6.3),spot(-11.5,-4.8)]
+export const fence=line.slice(1).map((p,i)=>{
+  const o=line[i],dx=p.x-o.x,dz=p.z-o.z
+  return {x:(p.x+o.x)/2,z:(p.z+o.z)/2,w:Math.hypot(dx,dz),d:.1,heading:Math.atan2(dz,dx)}
+})
+
+/** «Печать-Информ»: восьмигранник, синий пояс с вывеской, белый шатёр. */
+function press(b:Batch,plates?:Address[]){
+  const y=b.level=ground(kiosk.x,kiosk.z),own:Address[]=[]
+  const cream=0xe4e0c4,blue=0x2c48b4
+  for(let i=0;i<8;i++){
+    const a=new Elevation(b,kiosk.x,kiosk.z,Math.PI/2+i*Math.PI/4),r=1.08,w=2*r*Math.tan(Math.PI/8)
+    a.panel(0,-.3,r,w,2.45,cream)
+    for(const [t,h] of [[.12,.2],[.42,.68],[1.18,.92]])a.glass(0,t,r+.015,w-.12,h,2,1,0x6b6a66,OFFICE)
+    // Наклонный козырёк, пояс и грань шатра.
+    const e=1.45,u=2*e*Math.tan(Math.PI/8),v=.42,k=2*v*Math.tan(Math.PI/8)
+    b.quad(a.pt(-w/2,2.1,r),a.pt(w/2,2.1,r),a.pt(u/2,2.42,e),a.pt(-u/2,2.42,e),0x6d6c66)
+    a.panel(0,2.42,e,u,.3,blue)
+    b.quad(a.pt(-u/2,2.72,e),a.pt(u/2,2.72,e),a.pt(k/2,3.3,v),a.pt(-k/2,3.3,v),tint(0xf0efea,i%2?.93:1))
+    b.beam(a.pt(u/2,2.73,e),a.pt(k/2,3.31,v),.04,0x4a4a48)
+    b.triangle(a.pt(-k/2,3.3,v),a.pt(k/2,3.3,v),a.pt(0,3.36,0),0xf0efea)
+    if(i===0)a.sign(own,0,2.57,e+.02,u-.04,.26,'ПЕЧАТЬ-ИНФОРМ','#2c48b4','#ee6a5c')
+  }
+  if(plates)for(const p of own)plates.push({...p,y:p.y+y})
+}
+/** Две тёмно-зелёные кабины с белым верхом, дверями к проспекту. */
+function booths(b:Batch){
+  b.level=ground(cabins.x,cabins.z)
+  const c=new Elevation(b,cabins.x,cabins.z,-cabins.heading)
+  for(const x of [-.55,.55]){
+    c.box(x,-.3,0,1.08,2.4,1.15,0x1f6655)
+    c.box(x,2.1,0,1.12,.12,1.19,0xe9ebe8)
+    c.box(x,2.22,0,.8,.12,.85,0xe9ebe8)
+    c.panel(x,.12,.585,.8,1.85,0x2a7a66)
+    c.panel(x+.28,1.05,.595,.08,.14,0xd9dcd8)
+  }
+}
+
+export function novyeSquare(b:Batch,key:number,decor:Decor,plates?:Address[]){
+  // На снимке у углов корпусов открытый асфальт. Тополя вдоль стен остаются.
+  decor.plants=decor.plants.filter(p=>{
+    const x=p.x+4225.1,z=p.z-8998.1,s=z*.8539-x*.5204,q=x*.8539+z*.5204
+    return !(s>-28&&s<-1&&q>-9&&q<17)&&Math.abs(q-6.5)+Number(s<-4||s>25)>.6
+  })
+  if(cell(kiosk)!==key)return
+  b.level=null
+  const paint=tint(0xfff4e6,1.25)
+  for(const [s,t,q0,q1,r] of [[-27,-11.5,-5,12.4,-5],[-11.5,-5,-5,12.4,6.5],[-5,24,6.8,12.4,6.8],[-27,-11,-14,-5,-14]]){
+    const p=([u,v]:number[]):P3=>{const o=spot(u,v);return [o.x,-.03,o.z]}
+    b.quad(p([t,r]),p([t,q1]),p([s,q1]),p([s,q0]),paint,ASPHALT,(q1-q0)/6,(t-s)/6)
+  }
+  // Низкая зелёная ограда повторяет уклон земли.
+  for(let i=1;i<line.length;i++){
+    const o=line[i-1],p=line[i],n=Math.round(fence[i-1].w/2)
+    const at=(k:number,y:number):P3=>[o.x+(p.x-o.x)*k/n,y,o.z+(p.z-o.z)*k/n]
+    for(let k=0;k<=n;k++){
+      const [x,,z]=at(k,0)
+      b.box(x,-.1,z,.07,1.1,.07,green,fence[i-1].heading)
+      if(k)for(const y of [.2,.55,.92])b.beam(at(k-1,y),at(k,y),.045,green)
+    }
+  }
+  press(b,plates)
+  booths(b)
+  b.level=null
+  decor.obstacles.push(kiosk,cabins,...fence)
 }
