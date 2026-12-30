@@ -7,6 +7,7 @@ import {onPlaza} from './plazas.ts'
 import {tube} from './tunnel.ts'
 import {joint,lip} from '../world/portals.ts'
 import {ground} from '../world/relief.ts'
+import {curbOverlaps} from '../world/curbs.ts'
 import {drape,projected,type Point} from './surface.ts'
 import {inPassage} from '../world/portico.ts'
 import { clamp, randomSequence, type Vec } from '../math.ts'
@@ -152,6 +153,9 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
     drape(b,[edge(false,-half),edge(false,half),edge(true,half),edge(true,-half)],surface,ROAD)
   }else band(-half,half,.067,surface,roadTex,14)
   const gaps=g.courts?.curbs.get(i)
+  // Для районов с заранее рассчитанной разметкой стыки уже выверены.
+  const overlaps=paint||bridge||tunnel||kind>7?[]:curbOverlaps(g,i)
+  const breaks=overlaps.length?[...gaps??[],...overlaps].sort((a,b)=>a.lo-b.lo):gaps
   // Каждая сторона обрывается только на своих въездах. У проезда
   // из соседнего тайла тоже есть вырез на этой кромке.
   function rim(side:number,draw:(from:number,to:number)=>void){
@@ -159,12 +163,13 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
     // короткий выступ бордюра. Целые звенья на самой дуге сохраняем.
     if(paint&&(flags&LINK)&&(begin>0||end<len)&&end-begin<1.6)return
     let from=begin
-    if(gaps)for(const gap of gaps)if(gap.side===side){
-      if(gap.lo>from+.1)draw(from,Math.min(end,gap.lo))
+    const rest=overlaps.length?1:.1
+    if(breaks)for(const gap of breaks)if(gap.side===side){
+      if(gap.lo>from+rest)draw(from,Math.min(end,gap.lo))
       from=Math.max(from,gap.hi)
       if(from>=end)return
     }
-    if(end>from+.1)draw(from,end)
+    if(end>from+rest)draw(from,end)
   }
   function section(t:number,d:number,y:number){
     if(paint&&(paint.inset||paint.taper))d+=(paint.inset+paint.taper*t/len)*(.5-d/w)
@@ -238,10 +243,12 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
     rect(t-.15,t+.15,one||side===1?-half+.3+shift:0,one||side===-1?half-.3:0,.081,chalk,stripe)
     if(!signal)return
     // У трамвайного полотна опора стоит за путями, на тротуаре.
-    for(const rim of paint?[.64,1.35,3.8,6.35,9.25,11.3]:[.64]){
-      for(const along of paint?[1.2,.25,-.75,-1.7,-2.8]:[4.5]){
+    // Без готовой разметки сначала пробуем угол перекрёстка. Если там
+    // соседняя дорога, отходим назад вдоль своей улицы.
+    for(const rim of paint?[.64,1.35,3.8,6.35,9.25,11.3]:[.64,1.35,2.4,3.8,6.35]){
+      for(const along of paint?[1.2,.25,-.75,-1.7,-2.8]:[4.5,3.4,2.3,1.2,.25,-.75,-1.7,-2.8]){
         const p=off(t-side*along,-side*(half+rim))
-        if(city.blocked(p.x,p.z,.14)||city.onTrack(p.x,p.z,.25)||paint&&!clearOfRoads(g,p.x,p.z,.14,i))continue
+        if(city.blocked(p.x,p.z,.14)||city.onTrack(p.x,p.z,.25)||!clearOfRoads(g,p.x,p.z,.14,i))continue
         decor.props.push({...p,kind:'signal',heading:h+(side===1?Math.PI:0),y:.035})
         return
       }

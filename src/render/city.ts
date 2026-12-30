@@ -5,6 +5,7 @@ import {ground} from '../world/relief.ts'
 import {localWalks} from './residents.ts'
 import {sidewalk} from './sidewalk.ts'
 import {roadside} from './roadside.ts'
+import {kapitolyStreet} from './kapitoly.ts'
 import {terminus} from './petro-square.ts'
 import {academicSquare} from './academic-square.ts'
 import {rioParking} from './rio.ts'
@@ -196,6 +197,7 @@ export class City {
       patch.cars[used++]=p
     }
     patch.cars.length=used
+    kapitolyStreet(b,key,{decor:patch,roads:this.roads})
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
     zisMonument(b,key,patch)

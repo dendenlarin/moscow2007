@@ -10,6 +10,7 @@ import {metroPoint,metroCars,trackOffset} from '../world/metro.ts'
 import {ground} from '../world/relief.ts'
 import type {Stage} from './stage.ts'
 import {MetroView} from './metro.ts'
+import {overheadBlend,streetBlend} from './metro-camera.ts'
 
 // Привязка в локальных координатах вагона. Проход напротив дверей свободен.
 const seats=[[1,4.32],[-1,-.38],[-1,5.2],[1,-4.76],[-1,-4.14],[1,.75]]
@@ -34,7 +35,8 @@ export class MetroActors {
   draw(stage:Stage,trip:Commute,net:Online,dt:number,rear:boolean,opening?:MetroDoor){
     const view=this.view??=new MetroView(trip.metro)
     const {scene}=view,{hero,ride}=trip,r=ride.metroRide,p=hero.motion
-    const camera=hero.inMetro?view.camera:stage.camera
+    const approach=!hero.inMetro&&opening&&stage.mode!=='chase'?overheadBlend(opening,p):1
+    const camera=hero.inMetro||approach<1?view.camera:stage.camera
     const reset=trip.look!==undefined
     const look=hero.inMetro?stage.chase.indoor(trip.look):{yaw:stage.yaw,pitch:0}
     if(hero.inMetro)trip.look=undefined
@@ -46,6 +48,12 @@ export class MetroActors {
     if(!hero.inMetro){
       this.body.visible=false
       this.behind=3.36*stage.zoom
+      if(approach<1){
+        const d=Math.min(this.behind,3.8)
+        outside=approach
+        camera.position.set(p.x-d*Math.sin(yaw),y+2.1,p.z+d*Math.cos(yaw))
+        camera.rotation.set(-Math.atan2(.78,d),-yaw,0,'YXZ')
+      }
     }else if(r){
       const {distance}=r.train.state(ride.elapsed)
       const at=r.train.at(distance+(trip.cab?metroCars.at(-1)!:r.car))
@@ -89,7 +97,12 @@ export class MetroActors {
       // Луч может выйти с верхних ступеней на тротуар, но не сквозь парапет.
       const along=opening?alongDoor(opening,p):Infinity
       const side=opening?acrossDoor(opening,p):0
-      for(let d=.12;d<3.36*stage.zoom;d+=.12){
+      // Замеряем пол под текущим объективом, а не в конце вытянутого
+      // до упора луча. После поворота на лестнице высоты различаются.
+      const want=opening?Math.min(3.36*stage.zoom,3.8):3.36*stage.zoom
+      const reach=reset?want:Math.min(want,mix(this.behind,want,ease(7,dt)))
+      while(max<reach){
+        const d=Math.min(max+.12,reach)
         const x=p.x-d*dx,z=p.z-d*dz
         if(opening&&along-d*(dx*opening.ux+dz*opening.uz)<opening.hall+.05){
           if(along-d*(dx*opening.ux+dz*opening.uz)>-.3&&
@@ -103,19 +116,18 @@ export class MetroActors {
         if(!f||Math.abs(f.y-floor)>.35)break
         max=d;floor=f.y;ceiling=f.ceiling
       }
-      if(opening){
-        const k=clamp((along-opening.street)/3.7,0,1)
-        outside=1-k*k*(3-2*k)
-      }
-      this.behind=reset?max:Math.min(max,mix(this.behind,max,ease(7,dt)))
+      if(opening&&stage.mode==='chase')outside=streetBlend(opening,p,y,stage.camera.position)
+      this.behind=max
       const d=this.behind
       this.body.visible=d>1.18||outside>.66
       if(!this.body.visible){
         camera.position.set(p.x,y+1.58,p.z)
         pitch+=.14
       }else{
-        const rise=opening?clamp(floor-y,-1.7,1.7):0
-        const h=clamp(y+1.36+rise+d*(.22+pitch),floor+.48,Math.min(floor+2.25,ceiling-.25))
+        const rise=clamp(floor-y,-2,2)
+        // У нижней ступени указатели подвешены на высоте 2,16 м.
+        const eye=opening?mix(2.25,1.96,clamp(opening.y-floor-1.6,0,1)):2.25
+        const h=clamp(y+1.36+rise+d*(.22+pitch),floor+.48,Math.min(floor+eye,ceiling-.25))
         camera.position.set(p.x-d*dx,h,p.z-d*dz)
         pitch=Math.atan2(h-y-1.32,d)
         if(this.body.parent!==scene)scene.add(this.body)
@@ -125,7 +137,7 @@ export class MetroActors {
       }
       camera.rotation.set(-pitch,-yaw,0,'YXZ')
     }
-    if(hero.inMetro){
+    if(camera===view.camera){
       const far=opening?stage.camera.far:190
       const fov=mix((stage.camera.aspect<1?79:66)+(r&&!trip.cab?9:0),stage.camera.fov,outside)
       if(outside){
