@@ -105,6 +105,7 @@ done
 "$py" scripts/dem_source.py
 "$py" scripts/elevation.py
 "$py" scripts/district_access.py
+"$py" scripts/academic_links.py
 "$py" scripts/channel.py
 node_modules/.bin/tsx scripts/panorama.ts
 npm test

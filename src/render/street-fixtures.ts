@@ -22,6 +22,8 @@ function add(site:Site){
 for(const key of ['shelter','bench','bin','kiosk'] as const){
   for(const [id,,x,z] of archive[key])add({id,x,z,kind:key==='shelter'?'stop':key})
 }
+// Киоск у Кедрова, 20. Отдельная запись от 11.05.2012.
+add({id:1748515475,x:-2813.8,z:7515,kind:'kiosk'})
 for(const [id,,...ring] of archive.outline){
   // shop=kiosk также встречается на целом здании или торговом ряду.
   if(ring.length!==8||Math.abs(area(ring))>32)continue

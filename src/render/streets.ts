@@ -260,6 +260,7 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
   if(paint){
     if(paint.marks&1)zebra(0)
     if(paint.marks&2)zebra(len)
+    if(paint.crossing)zebra(paint.crossing)
     if(paint.marks&4)stop(begin-.17,1,true)
     if(paint.marks&8)stop(end+.17,-1,true)
   }else{

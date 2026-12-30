@@ -46,7 +46,7 @@ def restore(rows, graph):
     points, streets, _ = roads()
     nodes, gates = graph['nodes'], graph['gates']
     if any(edge == 279561 and t == 0 for _, edge, t in gates):
-        assert rows[-1][:4] == [8, 2, 0, 55596252 & 65535]
+        assert any(r[:6] == [8, 2, 0, 55596252 & 65535, 4566, 11501] for r in rows)
         return False
     first = len(gates)
 
@@ -86,8 +86,46 @@ def restore(rows, graph):
     return True
 
 
-def total(rows):
-    lanes = [r for r in rows if r[:2] == [8, 2]]
+def boulevard(rows):
+    # Кедрова. По планам 37772430 (2009) и 79696587 (2012) совпадают
+    # четыре точки между существующими продольными дорожками бульвара.
+    assert rows[2280][:4] == [8, 4, 0, 22898] and rows[2515][:4] == [8, 4, 0, 64586]
+    walk = [8, 4, 0, 37772430 & 65535, 14989, 14989, 84, -149, 38, -68, 69, -121]
+    if walk in rows:
+        return False
+    rows.append(walk)
+    return True
+
+
+def crossings(graph):
+    # Если ось пересекает звено между узлами, кодируем расстояние в см
+    # вдоль улицы. Не дробим дорожный граф ради одной полосы разметки.
+    points, streets, _ = roads()
+    paint = {r[0]:r for r in graph['paint']}
+    changed = False
+    for edge, x, z in [
+        (279170, -2588.7, 7628.0),  # Кедрова, OSM 480494114 от 02.09.2009
+    ]:
+        link = streets[edge]
+        a, b = points[link['a']], points[link['b']]
+        length = dist(a, b)
+        axis = (b-a) / length
+        t = ((x, z)-a) @ axis
+        assert 3.04 < t < length-3.04 and dist((x, z), a+t*axis) < 1.2
+        row = paint[edge]
+        value = round(t*100)
+        if len(row) == 8 and row[7] == value:
+            continue
+        assert len(row) in (5, 7, 8)
+        if len(row) == 5:
+            row.extend((0, 0))
+        row[7:] = [value]
+        changed = True
+    return changed
+
+
+def total(rows, style):
+    lanes = [r for r in rows if r[:2] == [8, style]]
     # Как в academic_survey.py, округляем длину каждой ломаной по отдельности.
     metres = sum(round(sum(hypot(u, v) for u, v in zip(r[6::2], r[7::2])) / 10) for r in lanes)
     return len(lanes), metres
@@ -96,7 +134,7 @@ def total(rows):
 if __name__ == '__main__':
     files = [OUT / 'grounds/-2_3.bin', OUT / 'access.bin']
     data = [orjson.loads(gzip.decompress(p.read_bytes())) for p in files]
-    before, length = total(data[0])
+    before = {s:total(data[0], s) for s in (2, 4)}
     moved = west(*data)
     # К детсаду в 36А на Большой Черёмушкинской привязан поздний маршрут.
     # Снимаем только его адресную цель, сам проезд нужен соседям.
@@ -105,17 +143,22 @@ if __name__ == '__main__':
     if late in stops:
         stops.remove(late)
         moved = True
-    if restore(*data) or moved:
-        after, metres = total(data[0])
+    moved |= restore(*data)
+    moved |= boulevard(data[0])
+    moved |= crossings(data[1])
+    if moved:
         index = OUT / 'catalog.json'
         catalog = orjson.loads(index.read_bytes())
         layer = catalog['layers']['grounds']
         district = catalog['districts']['academic']['ground']
-        layer['count']['дорожки'] += after - before
-        layer['objects']['access'] += after - before
-        layer['lengths']['access'] += metres - length
-        district['8.2'] += after - before
-        district['accessMetres'] += metres - length
+        for style, key, field in [(2, 'access', 'accessMetres'), (4, 'path', 'walkMetres')]:
+            count, length = before[style]
+            after, metres = total(data[0], style)
+            layer['count']['дорожки'] += after - count
+            layer['objects'][key] += after - count
+            layer['lengths'][key] += metres - length
+            district[f'8.{style}'] += after - count
+            district[field] += metres - length
         for p, obj in zip(files, data):
             pack(p, orjson.dumps(obj))
         index.write_bytes(orjson.dumps(catalog, option=orjson.OPT_INDENT_2))
