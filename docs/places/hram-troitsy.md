@@ -13,7 +13,7 @@
 ## Что видно на снимках
 
 - 22 мая 2010 года по EXIF: [западный фасад](https://commons.wikimedia.org/wiki/File:Церковь_Живоначальной_Троицы_в_Старых_Черёмушках_01.jpg) с крыльцом, иконой, табличкой и мощёной площадкой, [вид с северо-запада](https://commons.wikimedia.org/wiki/File:Церковь_Живоначальной_Троицы_в_Старых_Черёмушках_02.jpg).
-- 29 июля 2011 года по EXIF: [апсиды с востока](https://commons.wikimedia.org/wiki/File:Church_shvernika_1.JPG), [вид с юга поверх дома причта](https://commons.wikimedia.org/wiki/File:Church_shvernika_2.jpg), [северный фасад](https://commons.wikimedia.org/wiki/File:Church_shvernika_3.jpg), [вид с северо-запада](https://commons.wikimedia.org/wiki/File:Church_shvernika_4.jpg).
+- 29 июля 2011 года по EXIF: [апсиды с востока](https://commons.wikimedia.org/wiki/File:Church_shvernika_1.JPG), [вид с юга поверх соседнего дома](https://commons.wikimedia.org/wiki/File:Church_shvernika_2.jpg), [северный фасад](https://commons.wikimedia.org/wiki/File:Church_shvernika_3.jpg), [вид с северо-запада](https://commons.wikimedia.org/wiki/File:Church_shvernika_4.jpg).
 
 ## Как найдены размеры
 
