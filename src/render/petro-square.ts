@@ -109,12 +109,13 @@ export function terminus(b:Batch,key:number,detail?:Detail){
   }
   const along=new Elevation(b,-2801.8,-9636.3,-1.897)
   place(d,along,'lamp',-17.26,6.59)
-  place(d,along,'kiosk',-14.4,3.75)
-  place(d,along,'flowers',-10.37,3.73)
+  // Перед крайними дверями оставляем сквозной проход к торговым рядам.
+  place(d,along,'kiosk',-4.4,3.75)
+  place(d,along,'flowers',4.4,3.73)
   place(d,along,'bin',-8,3.12)
   place(d,along,'phone',-16.96,2.68)
   walk(d,along,-17,16,6.32,7)
-  walk(d,along,-6.8,9.54,4.16,4)
+  walk(d,along,-6.8,9.54,5.82,4)
   // Кирпичные клумбы с полосой низкого кустарника, за линией посадки.
   for(const [x,z,r] of [[-2738.18,-9645.2,-.33],[-2769.22,-9593.6,-.33],[-2801.83,-9604.6,-.33]]){
     const f=new Elevation(b,x,z,r)

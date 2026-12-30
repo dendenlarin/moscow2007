@@ -1,3 +1,4 @@
+import {lenDoor,leninskySite} from './leninsky.ts'
 import {streetEntrance,type MetroEntrance} from './metro.ts'
 import {HOUSE,type CityData,type Feature} from './tiles.ts'
 
@@ -30,10 +31,27 @@ export function pavilionPlan(f:Feature){
     left:-along,right:width-along,gap}
 }
 
+export function leninskyFront(f:Feature){
+  if(f.kind!==HOUSE)return
+  const site=leninskySite(f)
+  if(!site)return
+  const e=streetEntrance(site.u,site.v,site.pin)
+  if(!e)return
+  const turn=-e.inside.heading,c=Math.cos(turn),s=Math.sin(turn)
+  const x=e.outside.x-2*s+lenDoor*c,z=e.outside.z-2*c-lenDoor*s
+  let left=0,right=0
+  for(let i=0;i<f.p.length;i+=2){
+    const t=(f.p[i]-x)*c-(f.p[i+1]-z)*s
+    left=Math.min(left,t);right=Math.max(right,t)
+  }
+  return {x,z,turn,left,right,site}
+}
+
 // Общий знак должен остаться, если слой infill не загружен или контур
 // изменился. Оба порога входят в 9-метровый запас индекса CityData.at.
 export function pavilionAt(city:CityData,entry:MetroEntrance){
-  if(entry.station!==sh.id&&entry.station!==ok.id)return false
   const {x,z}=entry.outside
+  if(entry.station==='leninsky')return city.at(x,z).some(f=>leninskyFront(f)?.site.pin===entry.seed)
+  if(entry.station!==sh.id&&entry.station!==ok.id)return false
   return city.at(x,z).some(f=>pavilionPlan(f)?.entry.id===entry.id)
 }

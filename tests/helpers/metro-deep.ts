@@ -23,7 +23,7 @@ export function route(g:Gate,out=false){
     }
     if(g.station===4){
       if(n===4||n===5)add(121,-100)
-      if(n>=3){add(n===3?134:121,-119);add(96,-119);add(96,-158)}
+      if(n>=3){add(n===3?119:121,-119);add(96,-119);add(96,-158)}
       if(n===2)add(82,-158)
       if(n>=2)add(36,-158)
       add(n===1?-22:36,-181)

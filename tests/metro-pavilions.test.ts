@@ -73,7 +73,7 @@ for(const [id,index,node,seed,key,x,z,gap] of sites){
     const label=(s:string)=>plates.find(q=>q.name.split('|')[3]?.replaceAll(' ','')===s)
     const entrance=label('ВХОДВМЕТРО')!
     assert.ok(entrance&&label(p.entry.name.toUpperCase())&&label('СТАНЦИЯ'))
-    assert.ok(plates.length<=5)
+    assert.ok(plates.length<=(id==='oktyabrskaya'?7:5))
     close(entrance.y,base+.045+2.365)
     close(entrance.ux,nz)
     close(entrance.uz,-nx)
@@ -83,7 +83,7 @@ for(const [id,index,node,seed,key,x,z,gap] of sites){
       assert.equal(b.level,null)
       assert.ok(b.pos.every(Number.isFinite)&&b.normal.every(Number.isFinite))
       assert.ok(b.tile.includes(CURTAIN)&&b.tile.includes(SLABS))
-      assert.equal(b.tile.includes(POSTER),id==='shabolovskaya')
+      assert.ok(b.tile.includes(POSTER))
       let red=0,slabs=0
       for(let i=0;i<b.size;i++){
         const px=b.pos[3*i],py=b.pos[3*i+1],pz=b.pos[3*i+2]

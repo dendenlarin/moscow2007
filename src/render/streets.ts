@@ -243,10 +243,12 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
     rect(t-.15,t+.15,one||side===1?-half+.3+shift:0,one||side===-1?half-.3:0,.081,chalk,stripe)
     if(!signal)return
     // У трамвайного полотна опора стоит за путями, на тротуаре.
-    for(const rim of paint?[.64,1.35,3.8,6.35,9.25,11.3]:[.64]){
-      for(const along of paint?[1.2,.25,-.75,-1.7,-2.8]:[4.5]){
+    // Без готовой разметки сначала пробуем угол перекрёстка. Если там
+    // соседняя дорога, отходим назад вдоль своей улицы.
+    for(const rim of paint?[.64,1.35,3.8,6.35,9.25,11.3]:[.64,1.35,2.4,3.8,6.35]){
+      for(const along of paint?[1.2,.25,-.75,-1.7,-2.8]:[4.5,3.4,2.3,1.2,.25,-.75,-1.7,-2.8]){
         const p=off(t-side*along,-side*(half+rim))
-        if(city.blocked(p.x,p.z,.14)||city.onTrack(p.x,p.z,.25)||paint&&!clearOfRoads(g,p.x,p.z,.14,i))continue
+        if(city.blocked(p.x,p.z,.14)||city.onTrack(p.x,p.z,.25)||!clearOfRoads(g,p.x,p.z,.14,i))continue
         decor.props.push({...p,kind:'signal',heading:h+(side===1?Math.PI:0),y:.035})
         return
       }

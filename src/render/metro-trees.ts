@@ -14,9 +14,9 @@ export function metroTrees(entries:MetroEntrance[],mouths:ReturnType<typeof regi
   const flights=new Map([...mouths.values()].map(f=>[f.e.id,f]))
   for(const e of entries){
     const o=e.outside,{x,z}=o,{x:u,z:v}=dir(e.inside.heading),flight=flights.get(e.id)
-    const ak=e.station==='akademicheskaya',side=e.station==='profsoyuznaya'||e.station==='leninsky'
+    const ak=e.station==='akademicheskaya',side=e.station==='leninsky'
     // У боковых стоек берём первую позицию land.ts. На Академической М за нижней ступенью.
-    const end=flight?distance(flight.top,flight.bottom)+.09:ak?2.15+5.26+5.55:side?1.48:0
+    const end=ak?2.15+5.26+5.55:flight?distance(o,flight.bottom)+.09:side?1.48:0
     const mx=x+end*u+(side?1.86*v:0),mz=z+end*v-(side?1.86*u:0)
     const height=flight||ak?3.84:side?2.94:e.station==='shabolovskaya'?8.23:6.11
     const mark=new Vector3(mx,ground(mx,mz)+height,mz)

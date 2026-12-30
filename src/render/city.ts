@@ -1,10 +1,14 @@
+import {greyEntrances} from './metro-street-grey.ts'
 import {entrances,byStairs} from '../metro/street.ts'
 import * as T from 'three'
 import {ground} from '../world/relief.ts'
 import {localWalks} from './residents.ts'
+import {sidewalk} from './sidewalk.ts'
 import {roadside} from './roadside.ts'
 import {terminus} from './petro-square.ts'
 import {academicSquare} from './academic-square.ts'
+import {rioParking} from './rio.ts'
+import {zisMonument} from './zis.ts'
 import {atStation} from '../world/academic-fuel.ts'
 import {inSquare,nearExit} from '../world/academic.ts'
 import {baseTile} from './land.ts'
@@ -32,7 +36,7 @@ import { building } from './buildings.ts'
 import { terrain, tree } from './land.ts'
 import {type Materials} from './materials.ts'
 import {Monuments} from './monuments.ts'
-import { roadSegment, type Decor, type Plant, type Prop, type Block, type Parked, type WalkerLine } from './streets.ts'
+import { clearOfRoads, roadSegment, type Decor, type Plant, type Prop, type Block, type Parked, type WalkerLine } from './streets.ts'
 
 interface Patch extends Decor {
   plates:Address[]
@@ -124,6 +128,15 @@ export class City {
     }
     return trees
   }
+  // В одном квартале может быть несколько удалённых друг от друга
+  // выходов. Проверяем ячейки самой лестницы и соседнего тротуара.
+  readyAt(p:Vec){
+    if(!this.world.readyAround(p))return false
+    for(let i=Math.floor((p.x-32)/CELL);i<=Math.floor((p.x+32)/CELL);i++)
+      for(let j=Math.floor((p.z-32)/CELL);j<=Math.floor((p.z+32)/CELL);j++)
+        if(!this.patches.has(gridKey(i,j)))return false
+    return true
+  }
   get pending() { return this.plan.length }
   get count() { return this.patches.size }
   constructor(world:CityData,roads:Roads,mat:Materials,towers:TowerData) {
@@ -160,6 +173,7 @@ export class City {
     }
     terminus(b,key,{decor:patch,plates:patch.plates})
     entrances(b,key,patch,patch.plates)
+    greyEntrances(b,key,patch,patch.plates)
     const occupied=roadside(b,key,patch,this.roads,this.world,patch.plates)
     const props=patch.props.length,parked=patch.cars.length
     for (const index of this.roads.grid.get(key)??[]) roadSegment(b,patch,this.roads,this.world,index)
@@ -183,6 +197,8 @@ export class City {
     patch.cars.length=used
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
+    zisMonument(b,key,patch)
+    rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     this.park.decorate(patch,key)
     // Прореживаем тесные группы деревьев при пересечении скверов и полос вдоль улиц.
@@ -202,6 +218,10 @@ export class City {
     for(const p of patch.props) {
       if(solids.has(p.kind)) patch.obstacles.push({x:p.x,z:p.z,w:PROP_SIZE[p.kind].width,d:PROP_SIZE[p.kind].depth,heading:p.heading})
     }
+    // Предметы и машины уже на своих местах. Обычным прохожим подбираем свободную полосу.
+    patch.walks=patch.walks.flatMap(line=>line.kind?[line]:sidewalk(line,patch,
+      (x,z)=>this.world.blocked(x,z,.3),
+      (x,z)=>this.world.onPath(x,z,.3,true)||this.world.onTrack(x,z,.3)||!clearOfRoads(this.roads,x,z,.3))??[])
     const add=(batch:Batch,mat:T.Material)=>{
       if(!batch.size)return
       const mesh=new T.Mesh(batch.geometry(),mat)

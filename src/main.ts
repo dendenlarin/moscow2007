@@ -6,7 +6,7 @@ import { Relief,setRelief,type Shore } from './world/relief.ts'
 import type {AccessData} from './world/access.ts'
 import { Roads,type RoadPoint } from './world/roads.ts'
 import { CityData,type Catalog } from './world/tiles.ts'
-import { clamp,ease,mix,project } from './math.ts'
+import { clamp,dist2,ease,mix,project } from './math.ts'
 import { Materials } from './render/materials.ts'
 import type {TowerData} from './render/towers.ts'
 import { Fleet } from './render/fleet.ts'
@@ -15,6 +15,7 @@ import { Actors } from './render/actors.ts'
 import { Guide,Rain } from './render/guide.ts'
 import { StreetTransit } from './game/street-transit.ts'
 import { metroTrees } from './render/metro-trees.ts'
+import { registerDeepMouths } from './world/metro-deep-doors.ts'
 import { registerMouths } from './world/metro-south.ts'
 import { Commute } from './game/commute.ts'
 import { MetroActors } from './render/metro-actors.ts'
@@ -96,6 +97,9 @@ async function start(){
   if(spawn)hero.teleport(spawn.target)
   const trip=new Commute(hero)
   const mouths=registerMouths(model,trip.metro.stations)
+  registerDeepMouths(model,trip.metro.stations)
+  const sharedEntries=new Set([...mouths.values()].map(p=>p.e))
+  for(const s of trip.metro.stations)if(s.plan||s.id==='vladykino')for(const e of s.entrances)sharedEntries.add(e)
   stage.city.blocksMetroView=metroTrees(trip.metro.entrances,mouths)
   const metroStart=!invited&&!spawn&&trip.start(query.get('metro')??'',query.get('to'),Number(query.get('entrance')))
   let underground:MetroActors|undefined
@@ -143,19 +147,29 @@ async function start(){
     if(lost||pauseAfterRestore)return
     const rear=input.keys.has('KeyV')
     let camera=stage.camera
-    if(hero.inMetro){
-      underground??=new MetroActors()
-      camera=underground.draw(stage,trip,net,dt,rear)
-    }else{
+    // Пока едем по тоннелю или стоим на платформе, город не запрашиваем.
+    const door=hero.walking&&!hero.riding&&trip.floor?.zone!=='platform'?trip.paths.closest(p):undefined
+    const near=door&&Math.abs(door.y-trip.y)<7.5?door:undefined
+    const open=near&&sharedEntries.has(near.entry)&&dist2(near,p)<(hero.inMetro?24:11)**2
+    const opening=open&&near&&stage.city.readyAt(near)?near:undefined
+    if(hero.inMetro&&near&&!opening)stage.warmStreet(p)
+    if(!hero.inMetro||opening){
       stage.carKind=hero.riding?trip.ride.kind==='van'?'van':'bus':hero.vehicle.kind
       // Ракурс с правой стороны: из точки строго за первым вагоном виден только второй.
-      const focus=hero.riding?{x:p.x,z:p.z,y:p.y,heading:p.heading-.72,speed:p.speed}:p
+      const focus=hero.riding?{x:p.x,z:p.z,y:p.y,heading:p.heading-.72,speed:p.speed}:
+        hero.inMetro?{x:p.x,z:p.z,y:0,heading:p.heading,speed:p.speed}:p
       stage.chase.traffic=hero.riding?undefined:traffic
       stage.frame(focus,dt,hero.walking&&!hero.riding,snap,rear)
       actors.update(hero,traffic,dt,net)
       fleet.update(p,net.active?net.time*.001:stage.clock)
       guide.update(p,stage,j)
       rain.update(p,stage)
+    }
+    if(hero.inMetro||opening){
+      underground??=new MetroActors()
+      camera=underground.draw(stage,trip,net,dt,rear,opening)
+    }else{
+      if(!near&&underground){underground.leave();underground=undefined}
       stage.draw()
     }
     if(!hiddenHud){
@@ -542,7 +556,9 @@ async function start(){
         }
         acc+=dt
         const controls=input.read()
-        if(!net.active&&!hero.inMetro)traffic.update(p,dt,stage.clock,hero.wanted,hero.walking?undefined:hero.vehicle.kind,hero.riding)
+        const wasInside=hero.inMetro
+        if(!net.active&&(!hero.inMetro||!hero.riding&&trip.floor?.zone!=='platform'&&trip.paths.closest(p,24)))
+          traffic.update(p,dt,stage.clock,hero.wanted,hero.walking?undefined:hero.vehicle.kind,hero.riding)
         if(net.driver||hero.riding)acc=0
         else if(net.frozen){p.stop();acc=0}
         const obstacles=traffic.obstacles
@@ -551,13 +567,18 @@ async function start(){
           else hero.update(step,controls,stage.yaw,stage.rain,stage.city,traffic.cars,obstacles)
           acc-=step
         }
+        if(wasInside!==hero.inMetro){
+          stage.shadowDirty=true
+          if(net.active)net.transmit()
+          if(!hero.inMetro)persist()
+        }
         trip.update(dt)
         if(net.active){
           room.step()
           hero.wanted=0
         }
         j.update(dt,net.racing||!!net.driver||hero.inMetro||hero.riding)
-        sound.update(hero,traffic,!net.driver&&input.keys.has('KeyH'),stage.rain,stage.yaw+(input.keys.has('KeyV')?Math.PI:0),trip.ride)
+        sound.update(hero,traffic,!net.driver&&input.keys.has('KeyH'),stage.rain,stage.yaw+(input.keys.has('KeyV')?Math.PI:0),trip.ride,fleet.nearest)
         draw(dt)
         saveIn-=dt
         if(saveIn<=0)persist()

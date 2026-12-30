@@ -159,11 +159,12 @@ export function greyPlatform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,metr
   return true
 }
 
-export function crossRoom(b:Batch,r:MetroRoom){
+export function crossRoom(hall:Batch,r:MetroRoom,surface:Batch){
   if(!transverse(r))return false
   const z=(r.a.z+r.b.z)/2,d=r.b.z-r.a.z
   for(let j=1;j<r.profile.length;j++){
     const a=r.profile[j-1],v=r.profile[j],n=Math.max(1,Math.round(Math.abs(a.y-v.y)/.16))
+    const b=a.y===v.y?hall:surface
     const dx=(v.x-a.x)/n,rise=(v.y-a.y)/n
     for(let i=0;i<n;i++){
       const x=a.x+(i+.5)*dx,y=a.y+(i+.5)*rise
