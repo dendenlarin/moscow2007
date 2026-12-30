@@ -1,4 +1,5 @@
 import {readData} from '../assets.ts'
+import {academicEastRows,vinokurovaNumber} from './academic-east.ts'
 import {academicWestAddress} from './academic-west.ts'
 import {southAddress} from './cheryomushki-south.ts'
 import {kotlovkaEastAddress} from './kotlovka-east.ts'
@@ -34,16 +35,19 @@ export function splitAddress(value:string){
 export class AddressBook {
   private entries:{street:string;raw:string;short:string;rows:AddressRow[]}[]
   constructor(data:Source){
-    this.entries=data.map(([street,rows])=>({street,rows:northRows(street,novoRows(street,rows)),raw:cleanName(street),short:shortName(street)}))
+    this.entries=data.map(([street,rows])=>({
+      street,rows:academicEastRows(street,northRows(street,novoRows(street,rows))),
+      raw:cleanName(street),short:shortName(street)
+    }))
   }
   // Ссылка на корпус не должна незаметно открывать соседний дом.
   exact(query:string,near:Vec){
-    const {street,no}=splitAddress(query)
+    const {street,no}=this.parse(query)
     if(!no||!shortName(street))return
     return this.search(query,near).find(a=>shortName(a.street)===shortName(street)&&houseNo(a.no)===no)
   }
   search(query:string,near:Vec,limit=20) {
-    const {street,no}=splitAddress(query)
+    const {street,no}=this.parse(query)
     const raw=cleanName(street),q=shortName(street)
     if(q.length<2&&!no || !q)return []
     const hits:{score:number;address:AddressInfo}[]=[]
@@ -70,6 +74,14 @@ export class AddressBook {
     }
     hits.sort((a,b)=>a.score-b.score)
     return hits.slice(0,limit).map(o=>o.address)
+  }
+  private parse(query:string){
+    const a=splitAddress(query)
+    if((a.no==='4а'||a.no==='4б')&&shortName(a.street)==='винокурова'){
+      const rows=this.entries.find(e=>e.street==='улица Винокурова')?.rows
+      if(rows&&!rows.some(r=>houseNo(r[0])===a.no))a.no=vinokurovaNumber(rows,a.no)
+    }
+    return a
   }
 }
 
