@@ -18,7 +18,7 @@ type Run={
   s:number;next:number;wait:number;dwell:number
   base:number;path:ReturnType<BusLine['at']>[]
 }
-const perLine=3,range=280
+const perLine=3,range=280,carGap=1.6,crossingGap=2.1
 const plans=new WeakMap<Roads,BusLine[]>()
 const distanceTo=(s:number,target:number,length:number)=>target>=s?target-s:length-s+target
 const wrap=(s:number,length:number)=>s>=0&&s<length?s:(s%length+length)%length
@@ -130,8 +130,14 @@ export class BusService {
         if(d<-.05){space=Infinity;break}
         space=Math.min(space,d)
       }
+      // На развороте касательная автобуса может упираться в машину,
+      // которая ждёт его будущий свес. Если поперечная полоса свободна
+      // перед стоящим автобусом, даём этой машине закончить проезд.
+      if(bus.speed===0&&Math.abs(cos)<.72&&space<=crossingGap&&
+        gap(bus,c,c.heading,size.width,size.length,0)<=carGap&&
+        clearance(x,z,u,v,size.length/2,size.width/2+.1,bus.ux,bus.uz,bus.d/2,bus.w/2)===Infinity)continue
       if(space<33){
-        target=Math.min(target,Math.max(0,space-2.1))
+        target=Math.min(target,Math.max(0,space-crossingGap))
         c.speed=Math.min(c.speed,Math.sqrt(16*Math.max(0,space-1)))
       }
     }
@@ -177,7 +183,7 @@ export class BusService {
         if(!c.active||dist2(v,c)>48**2||Math.abs(c.y+ground(c.x,c.z)-v.y)>2.35)continue
         const size=CAR_SIZE[c.kind]
         const margin=gap(v,c,c.heading,size.width,size.length,v.speed<.8?0:.04)
-        if(margin>=0)space=Math.min(space,margin-1.6)
+        if(margin>=0)space=Math.min(space,margin-carGap)
         const lead=(c.x-v.x)*v.ux+(c.z-v.z)*v.uz
         if(lead<=0||lead>23||dist2(v,c)>25**2||space<=0)continue
         for(let i=0;i<6&&2*i<space;i++){

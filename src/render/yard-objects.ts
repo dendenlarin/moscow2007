@@ -86,8 +86,10 @@ function fencing(b:Batch,d:Decor,f:Feature){
 
 function gate(b:Batch,d:Decor,f:Feature,turn:number){
   const a=new Elevation(b,f.x,f.z,-turn),lift=f.style===13
+  // На Вавилова до ближайшего угла здания от узла ворот всего 2,40 м.
+  const narrow=!lift&&f.seed===(1904931741&65535)&&Math.hypot(f.x+2275.4,f.z-5110.1)<.05
   for(const s of [-1,1]){
-    const z=s*2.77,h=lift?1.03:2.24
+    const z=s*(narrow?2.16:2.77),h=lift?1.03:2.24
     a.box(0,-.16,z,.25,h+.16,.25,lift?0xaa3e29:0x35504d,0xc6c7b1)
     a.box(0,h,z,.29,.095,.29,0xf6e6c6)
     const [x,,v]=a.pt(0,0,z)

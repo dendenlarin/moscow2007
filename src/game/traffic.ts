@@ -78,7 +78,7 @@ export class Traffic {
     const g=this.g
     for(let k=g.offsets[node];k<g.offsets[node+1];k++){
       const i=g.edges[k]
-      if(i!==edge&&g.len[i]>.1&&g.canGo(i,node)&&usable(i,g.attr[i]))return true
+      if(i!==edge&&g.len[i]>.1&&g.canGo(i,node,edge)&&usable(i,g.attr[i]))return true
     }
     return false
   }
@@ -249,7 +249,7 @@ export class Traffic {
     let edge=-1,score=-Infinity,turn=0
     for(let j=g.offsets[node];j<g.offsets[node+1];j++) {
       const i=g.edges[j]
-      if(i===car.edge||g.len[i]<=.1||!g.canGo(i,node)||!usable(i,g.attr[i]))continue
+      if(i===car.edge||g.len[i]<=.1||!g.canGo(i,node,car.edge)||!usable(i,g.attr[i]))continue
       const h=g.heading(i,g.b[i]===node)
       const angle=angleDiff(direction,h),bend=Math.abs(angle)
       if(bend>2.65)continue

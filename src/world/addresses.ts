@@ -1,12 +1,16 @@
 import {readData} from '../assets.ts'
+import {academicEastRows,vinokurovaNumber} from './academic-east.ts'
+import {southeastRows} from './academic-southeast.ts'
+import {academicWestAddress} from './academic-west.ts'
 import {southAddress} from './cheryomushki-south.ts'
 import {kotlovkaEastAddress} from './kotlovka-east.ts'
 import {moskvaStoreAddress} from './moskva-store.ts'
 import {dist2, type Vec} from '../math.ts'
+import {northRows,northStop} from './academic-north.ts'
 import {simonovskyAddress} from './simonovsky-val.ts'
 import {drivable, LINK, ONE, TUNNEL, type Roads} from './roads.ts'
 import {novoRows} from './cheryomushki-south-03.ts'
-import {AGES_YEAR,AGES_FLOORS,APPROX,CITY_YEAR, DISPUTED, EDUCATION, HAS_HEIGHT, STUDY, WORKSITE, outlineYear,type DesignInfo} from './houses.ts'
+import {AGES_YEAR,AGES_FLOORS,APPROX,CITY_YEAR, DISPUTED, EDUCATION, HAS_HEIGHT, PLAN_2012, STUDY, WORKSITE, outlineYear,type DesignInfo} from './houses.ts'
 
 export type AddressRow=[string,number,number,number,number,number,number,string?,number?,number?,number?]
 type Source=[street:string,rows:AddressRow[]][]
@@ -25,23 +29,29 @@ function houseNo(input:string){
 }
 export function splitAddress(value:string){
   const q=value.trim().toLowerCase().replace(/^(?:г\.\s*)?москва[,\s]+/,'')
-  const m=/(.+?)(?:[\s,.]+(?:д(?:ом)?\.?\s*)?|(?<=[а-я]))(\d+(?:[/-]\d+)*[а-яa-z]?(?:[\s,.]*(?:к(?:орп(?:ус)?)?|стр(?:оение)?|с|k|c)\.?\s*\d*[а-яa-z]?)*)$/iu.exec(q)
+  const m=/(.+?)(?:[\s,.]+(?:д(?:ом)?\.?\s*)?|(?<=[а-я]))((?:вл\.?\s*)?\d+(?:[/-]\d+)*[а-яa-z]?(?:[\s,.]*(?:к(?:орп(?:ус)?)?|стр(?:оение)?|с|k|c)\.?\s*(?:\d+(?:-\d+)?)?(?:б\/н|[а-яa-z])?)*)$/iu.exec(q)
   return m?{street:m[1],no:houseNo(m[2])}:{street:q,no:''}
 }
 
 export class AddressBook {
   private entries:{street:string;raw:string;short:string;rows:AddressRow[]}[]
   constructor(data:Source){
-    this.entries=data.map(([street,rows])=>({street,rows:novoRows(street,rows),raw:cleanName(street),short:shortName(street)}))
+    this.entries=data.map(([street,rows])=>{
+      rows=novoRows(street,rows)
+      rows=northRows(street,rows)
+      rows=academicEastRows(street,rows)
+      rows=southeastRows(street,rows)
+      return {street,rows,raw:cleanName(street),short:shortName(street)}
+    })
   }
   // Ссылка на корпус не должна незаметно открывать соседний дом.
   exact(query:string,near:Vec){
-    const {street,no}=splitAddress(query)
+    const {street,no}=this.parse(query)
     if(!no||!shortName(street))return
     return this.search(query,near).find(a=>shortName(a.street)===shortName(street)&&houseNo(a.no)===no)
   }
   search(query:string,near:Vec,limit=20) {
-    const {street,no}=splitAddress(query)
+    const {street,no}=this.parse(query)
     const raw=cleanName(street),q=shortName(street)
     if(q.length<2&&!no || !q)return []
     const hits:{score:number;address:AddressInfo}[]=[]
@@ -57,6 +67,7 @@ export class AddressBook {
         kotlovkaEastAddress(address)
         simonovskyAddress(address)
         moskvaStoreAddress(address)
+        academicWestAddress(address)
         // Точный номер важнее всего. Если нет отдельного дома «10»,
         // первый корпус или строение показываем до дворовых корпусов.
         const first=no!==''&&(id===no+'с1'||id===no+'к1')
@@ -67,6 +78,14 @@ export class AddressBook {
     }
     hits.sort((a,b)=>a.score-b.score)
     return hits.slice(0,limit).map(o=>o.address)
+  }
+  private parse(query:string){
+    const a=splitAddress(query)
+    if((a.no==='4а'||a.no==='4б')&&shortName(a.street)==='винокурова'){
+      const rows=this.entries.find(e=>e.street==='улица Винокурова')?.rows
+      if(rows&&!rows.some(r=>houseNo(r[0])===a.no))a.no=vinokurovaNumber(rows,a.no)
+    }
+    return a
   }
 }
 
@@ -99,7 +118,7 @@ export function approach(g:Roads,info:AddressInfo){
   if(!p)return
   // У школы проход к крыльцу важнее расстояния до центра корпуса.
   // У остальных зданий сохраняем вид с улицы, если двор не ближе.
-  const yard=p.distance>33||info.flags&EDUCATION?g.courts?.address(info):null
+  const yard=g.courts&&(p.distance>33||info.flags&EDUCATION)?northStop(g.courts,info):null
   const target=yard&&(yard.byGate||p.distance>33&&dist2(info,yard)<(p.distance-6)**2)
     ?yard:g.point(p.id,p.t,g.attr[p.id]&ONE?0:g.width[p.id]*.24)
   return {title:info.street+', '+info.no,target,house:info}
@@ -112,6 +131,7 @@ export function evidence(h:AddressInfo){
   if(h.levels)facts.push(h.flags&STUDY && h.street==='Тверская улица' && h.no==='15'?'7–9 эт.':h.levels+' эт.')
   if(h.flags&HAS_HEIGHT)facts.push(Number(h.height.toFixed(1))+' м')
   const note=['Контур '+outlineYear(h.flags)]
+  if(h.flags&PLAN_2012)note.push('Этажность по карте 2012 г.')
   if(h.flags&CITY_YEAR)note.push('Год по перечню 2014 г.')
   else if(h.flags&STUDY)note.push('Сверено по адресу')
   if(h.flags&(AGES_YEAR|AGES_FLOORS))note.push('how-old-is-this.house')

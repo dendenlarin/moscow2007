@@ -57,8 +57,11 @@ export function courtyardLane(b:Batch,f:Feature,d?:Decor){
   if(d&&driveway&&f.seed===9440&&Math.abs(p[0]+2465)<2&&Math.abs(p[1]-7937)<2)palaceDrive(b,p,d)
   const w=driveway?laneWidth(f):trail?1.32:1.88
   const y=driveway?yardAsphalt:trail?-.047:-.023
-  const tile=driveway?ASPHALT:trail?GRAIN:SLABS
-  const colour=driveway?0xf9f3ea:trail?0xa78a60:0xc9c1ad
+  // Шверника до трамвая, OSM 105711417 на 31.12.2012. Асфальт
+  // только на пяти частях этой дорожки, ширина и доступ пешеходные.
+  const asphalt=driveway||f.style===4&&f.seed===1849&&f.minX>=-1958&&f.maxX<=-1504&&f.minZ>=6540&&f.maxZ<=6812
+  const tile=asphalt?ASPHALT:trail?GRAIN:SLABS
+  const colour=asphalt?0xf9f3ea:trail?0xa78a60:0xc9c1ad
   for(let i=2;i<p.length;i+=2){
     const x=p[i-2],z=p[i-1],u=p[i],v=p[i+1]
     const len=Math.hypot(u-x,v-z)
