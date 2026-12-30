@@ -12,7 +12,8 @@ const wood=0x8a5a2c,glass=0x34373b
 
 // Высоты в метрах от земли. Найдены совместной привязкой пяти снимков
 // к ширине контура, точность около полуметра, у глав около метра.
-const eaves=6.8,ridge=10.6,box=10.2
+// Восточный край участка ниже западного на полметра, стены доходят до земли.
+const foot=-.55,eaves=6.8,ridge=10.6,box=10.2
 const chapelSpring=10.8,chapelTop=13.5,naveSpring=13.5,naveTop=18.7
 
 type Map3=(x:number,y:number,d:number)=>P3
@@ -178,7 +179,7 @@ function apse(b:Batch,c:{s:number;w:number;r:number},from:number,h:number,top:nu
   }
   path.push({s:from,w:c.w,ns:0,nw:-1})
   const r=c.r,rise=top-h
-  sweep(b,path,[[r,-.3],[r,h]],white,true)
+  sweep(b,path,[[r,foot],[r,h]],white,true)
   sweep(b,path,[[r+.04,h-.55],[r+.04,h-.2]],red,true)
   sweep(b,path,[[r+.5,h+.1],[r*.86,h+rise*.5],[r*.5,h+rise*.86],[0,top]],roof,true)
   if(!near)return
@@ -199,7 +200,7 @@ function chapel(b:Batch,k:-1|1,near:boolean){
   const outer:Side=k<0?0:2
   gable(b,plan.trapeza,w,1,deep,near?6.5:0,chapelSpring,chapelTop,half,keel,near)
   gable(b,plan.chapel,w,3,deep,0,chapelSpring,chapelTop,half,keel,near)
-  gable(b,s,k*plan.side,outer,half,-.3,chapelSpring,chapelTop,deep,keel,near)
+  gable(b,s,k*plan.side,outer,half,foot,chapelSpring,chapelTop,deep,keel,near)
   // К главному кубу обращён такой же щипец, снизу он закрыт кровлей.
   gable(b,s,k*4.9,k<0?2:0,half,chapelSpring-1,chapelSpring,chapelTop,deep,keel,false)
   drum(b,s,w,1.45,13,18.1,23.6,1.95,near)
@@ -227,9 +228,9 @@ function chapel(b:Batch,k:-1|1,near:boolean){
 function nave(b:Batch,near:boolean){
   const [s0,s1]=plan.nave,s=(s0+s1)/2,half=(s1-s0)/2,deep=plan.half
   gable(b,s0,0,1,deep,8,naveSpring,naveTop,half,lobes,near)
-  gable(b,s1,0,3,deep,-.3,naveSpring,naveTop,half,lobes,near)
-  gable(b,s,-deep,0,half,-.3,naveSpring,naveTop,deep,lobes,near)
-  gable(b,s,deep,2,half,-.3,naveSpring,naveTop,deep,lobes,near)
+  gable(b,s1,0,3,deep,foot,naveSpring,naveTop,half,lobes,near)
+  gable(b,s,-deep,0,half,foot,naveSpring,naveTop,deep,lobes,near)
+  gable(b,s,deep,2,half,foot,naveSpring,naveTop,deep,lobes,near)
   drum(b,s,0,2.35,18.2,25.5,32.2,2.8,near)
   cross(b,s,0,32.2,2.4)
   for(const k of [-1,1])apse(b,{...plan.wing,w:k*plan.wing.w},s1,8.4,9.9,near)
@@ -278,20 +279,20 @@ function stairs(b:Batch,k:-1|1,near:boolean){
   const top=(s:number)=>6.9-(s-s0)/l*3.2
   const a=face(b,mid,w1,side),m=on(a),dir=k<0?-1:1,at=(x:number)=>mid+dir*x
   const edge:Curve=[[-l/2,top(at(-l/2))],[l/2,top(at(l/2))]]
-  if(!near)fill(b,m,flat(edge,-.3),edge,0,white)
+  if(!near)fill(b,m,flat(edge,foot),edge,0,white)
   else{
     // Две арки в плоскости стены: высокая у придела, низкая к углу.
     const arches=[[19.05,1.35,4.9],[22.05,1.15,2.95]].map(([s,r,h])=>[dir*(s-mid),r,h]).sort((p,q)=>p[0]-q[0])
     let x=-l/2
     const y=(v:number)=>top(at(v))
-    const slab=(u:number,v:number)=>fill(b,m,[[u,-.3],[v,-.3]],[[u,y(u)],[v,y(v)]],0,white)
+    const slab=(u:number,v:number)=>fill(b,m,[[u,foot],[v,foot]],[[u,y(u)],[v,y(v)]],0,white)
     for(const [c,r,h] of arches){
       slab(x,c-r)
       const o=bow(c,h-r,r,r)
       fill(b,m,o,o.map(([u])=>[u,y(u)] as const),0,white)
-      fill(b,m,flat(o,-.3),o,-.45,0x8d8b86)
+      fill(b,m,flat(o,foot),o,-.45,0x8d8b86)
       for(const e of [-1,1] as const){
-        const p=m(c+e*r,-.3,0),q=m(c+e*r,-.3,-.45),t=m(c+e*r,h-r,-.45),v=m(c+e*r,h-r,0)
+        const p=m(c+e*r,foot,0),q=m(c+e*r,foot,-.45),t=m(c+e*r,h-r,-.45),v=m(c+e*r,h-r,0)
         if(e<0)b.quad(p,q,t,v,0xcfccc4);else b.quad(q,p,v,t,0xcfccc4)
       }
       x=c+r
@@ -300,12 +301,18 @@ function stairs(b:Batch,k:-1|1,near:boolean){
     plate(b,m,dir*(23.5-mid),1.5,.02,.5,.18,green)
   }
   const e=face(b,s1,(w0+w1)/2,3)
-  e.panel(0,-.3,0,2.75,4,white)
-  if(near){const o=bow(0,1.9,.8,.8);fill(b,on(e),flat(o,-.3),o,.02,0x6f6c68)}
+  e.panel(0,foot,0,2.75,3.7-foot,white)
+  if(near){const o=bow(0,1.9,.8,.8);fill(b,on(e),flat(o,foot),o,.02,0x6f6c68)}
   const p=(s:number,w:number,y:number):P3=>[east(s),y,south(w)]
-  const lo=s1+.4,hi=s0,out=w1+k*.4,y0=top(lo)+.12,y1=top(hi)+.12
-  if(k>0)b.quad(p(hi,out,y1),p(lo,out,y0),p(lo,w0,y0),p(hi,w0,y1),roof,METAL,2,1)
-  else b.quad(p(hi,w0,y1),p(lo,w0,y0),p(lo,out,y0),p(hi,out,y1),roof,METAL,2,1)
+  // Кровля спускается к углу куба и немного от стены наружу.
+  const lo=s1+.4,hi=s0,out=w1+k*.4,y0=top(lo)+.12,y1=top(hi)+.12,rise=1.1
+  const [n0,n1,v0,v1]=[p(lo,w0,y0+rise),p(hi,w0,y1+rise),p(lo,out,y0),p(hi,out,y1)]
+  const skirt=([x,y,z]:P3):P3=>[x,y-.22,z]
+  if(k>0)b.quad(v1,v0,n0,n1,roof,METAL,2,1);else b.quad(n1,n0,v0,v1,roof,METAL,2,1)
+  if(k>0)b.quad(skirt(v1),skirt(v0),v0,v1,dark);else b.quad(skirt(v0),skirt(v1),v1,v0,dark)
+  if(k>0)b.quad(skirt(v0),skirt(n0),n0,v0,dark);else b.quad(skirt(n0),skirt(v0),v0,n0,dark)
+  const [q,r,t]=[p(s1,w1,3.7),p(s1,w0,3.7),p(s1,w0,3.7+rise)]
+  if(k>0)b.triangle(q,r,t,white);else b.triangle(r,q,t,white)
 }
 
 /** Низкая трапезная: ряд арочных окон, пояса, зубчатый карниз, вальмовая кровля. */
@@ -314,7 +321,7 @@ function refectory(b:Batch,k:-1|1,near:boolean){
   const corner={s:0,w:k*W,ns:-1,nw:k}
   const path:Path=k<0?[{s:S,w:-W,ns:0,nw:-1},corner,{s:0,w:-t,ns:-1,nw:0}]:
     [{s:0,w:t,ns:-1,nw:0},corner,{s:S,w:W,ns:0,nw:1}]
-  sweep(b,path,[[0,-.3],[0,eaves]],white)
+  sweep(b,path,[[0,foot],[0,eaves]],white)
   sweep(b,path,[[.06,eaves-(near?.25:.7)],[.12,eaves]],red)
   const y=eaves+.25,out=.9
   const p=(s:number,w:number,h:number):P3=>[east(s),h,south(k*w)]
@@ -362,7 +369,7 @@ function refectory(b:Batch,k:-1|1,near:boolean){
 
 function tower(b:Batch,near:boolean){
   const s0=-2.4,s1=3.8,t=3.1,c=(s0+s1)/2,path=rect(s0,s1,-t,t)
-  sweep(b,path,[[0,-.3],[0,box]],white)
+  sweep(b,path,[[0,foot],[0,box]],white)
   sweep(b,path,[[.05,box-.5],[.12,box]],red)
   if(near){
     sweep(b,path,[[.06,box-.55],[.08,box-.28]],green)
