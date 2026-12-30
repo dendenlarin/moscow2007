@@ -23,6 +23,7 @@ import {kedrovaHouse} from './kedrova-six.ts'
 import {northBuilding} from './petro-north.ts'
 import {petroBuilding} from './petro.ts'
 import {kiosk} from './kiosks.ts'
+import {kosyginaHouse} from './kosygina-6.ts'
 import {kapitoly} from './kapitoly.ts'
 import {moskvaStore} from './moskva-store.ts'
 import {academicOffice} from './academic-offices.ts'
@@ -200,7 +201,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(dietBlock(b,f,plates))return true
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
-  if(leninskyQuarter(b,f,plates))return true
+  if(leninskyQuarter(b,f,plates)||kosyginaHouse(b,f,plates))return true
   if(moskvaStore(b,f,plates))return true
   if(redOffice(b,f,plates))return true
   // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
