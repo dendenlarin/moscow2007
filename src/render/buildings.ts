@@ -191,12 +191,12 @@ const academicSites=new Map<number,[string,string,typeof novator]>([
 // Назначение из плана имеет приоритет и над типовым фасадом, и над
 // витринами. Одинаковая развилка для ближнего и дальнего планов.
 function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
+  if(vavilova48(b,f,plates))return true
   // У трёх новых контуров есть план, а сведений о дверях и вывесках нет.
   if(f.planOnly&&f.house&&(f.house.flags&OUTLINE_2010)){
     skyline(b,f)
     return true
   }
-  if(vavilova48(b,f,plates))return true
   if(dubrovkaThree(b,f,plates))return true
   if(babushkinaHouse(b,f,plates))return true
   if(dietBlock(b,f,plates))return true
