@@ -28,7 +28,7 @@
 
 **Чтобы не пропустить остановку**, в салоне открой **M** или коснись мини-карты, выбери остановку своего маршрута и нажми **Доехать**. Для досрочного выхода нажми **E**.
 
-**Прокатись в метро** от «Академической» [к «Профсоюзной»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=profsoyuznaya) или [к «Ленинскому проспекту»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=leninsky). На платформе нажми **M**, выбери станцию и «Доехать». Садись по **E**. В пути можно поменять станцию высадки на карте. **C** переключает салон и вид из кабины. [Начать у входа с улицы](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&entrance=18820).
+**Прокатись в метро** от «Академической» [к «Профсоюзной»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=profsoyuznaya) или [к «Ленинскому проспекту»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=leninsky). На платформе нажми **M**, выбери станцию и «Доехать». Садись по **E**. В пути можно поменять станцию высадки на карте. **C** переключает салон и вид из кабины. [Начни у северного входа «Академической»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&entrance=18820) и держи **W**, чтобы спуститься с улицы.
 
 **Ехать дальше** можно без пересадки. Открой [четыре перегона до «Третьяковской»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=tretyakovskaya) или [восемь до «Новоясеневской»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=novoyasenevskaya). По пути **E** меняет решение об остановке. [Станции, входы и подробности](docs/metro.md).
 

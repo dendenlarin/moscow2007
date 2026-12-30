@@ -193,6 +193,13 @@ export class Stage {
     sun.set(mix(sun.x,.419,n),mix(sun.y,.67,n),mix(sun.z,-.614,n)).normalize()
   }
 
+  // Тот же план ячеек, что при ходьбе по улице. За кадр строится
+  // не более одной, по мере подхода к выходу с другой станции.
+  warmStreet(p:{x:number;z:number}){
+    const low=this.lowDetail
+    if(this.city.update(p,low?163:212,low?465:this.quality==='high'?750:641))this.shadowDirty=true
+  }
+
   frame(source:CameraTarget,dt:number,walking=false,snap=false,rear=false) {
     const {x,z,heading,speed:v}=source
     const p={x,z,heading,speed:v,y:source.y+ground(x,z)}

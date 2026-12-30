@@ -1,4 +1,5 @@
-import {pavilionPlan} from '../world/metro-pavilions.ts'
+import {leninskyBuilding,roofAd} from './leninsky.ts'
+import {pavilionPlan,leninskyFront} from '../world/metro-pavilions.ts'
 import {ground} from '../world/relief.ts'
 import type {Feature} from '../world/tiles.ts'
 import {Elevation} from './architecture.ts'
@@ -179,6 +180,7 @@ function oktyabrskaya(a:Elevation,p:Plan,f:Feature,y:number,plates?:Address[]){
   const wall=f.p,turn=Math.atan2(wall[17]-wall[15],wall[14]-wall[16])
   screen(new Elevation(a.b,wall[16],wall[17],turn),7.3,14.6,y,near)
   wing(a,p,y,near)
+  roofAd(a.at((l+r)/2,-1.92),y+5.23,plates,true)
   if(plates)title(a,p,plates,y+4.72,d+.087,15.46,.66)
 
   // Низкий тёмный купол позади козырька.
@@ -214,6 +216,13 @@ function paving(a:Elevation,p:Plan,sh:boolean){
 /** Вызывается после foundation в обоих режимах. Уровень и высоты
  * табличек относительны основанию, его прибавляет building ровно раз. */
 export function metroPavilion(b:Batch,f:Feature,plates?:Address[]){
+  if(f.seed===29938||f.seed===48338){
+    if(!leninskyBuilding(b,f,plates,doors))return false
+    const site=leninskyFront(f)!
+    const a=new Elevation(b,site.x,site.z,site.turn)
+    emblem(a,ground(site.x,site.z)-b.level!+3.68,2.52)
+    return true
+  }
   const p=pavilionPlan(f)
   if(!p)return false
   const sh=p.entry.station==='shabolovskaya',a=new Elevation(b,p.x,p.z,p.turn)

@@ -29,8 +29,9 @@ test('Вход с улицы. Обычным шагом через все пер
     assert.equal(trip.interact(),true)
     assert.equal(snapshot(hero,false).f,bitFoot|bitMetro)
     assert.equal(trip.station,s)
-    const x=(e.inside.x-s.x)*s.tz-(e.inside.z-s.z)*s.tx
-    const z=(e.inside.x-s.x)*s.tx+(e.inside.z-s.z)*s.tz
+    const top=trip.paths.inside(e)
+    const x=(top.x-s.x)*s.tz-(top.z-s.z)*s.tx
+    const z=(top.x-s.x)*s.tx+(top.z-s.z)*s.tz
     if(s.plan){
       const gate=s.plan.entrances[e.seed-1]
       for(const out of [false,true]){
@@ -70,7 +71,7 @@ test('Вход с улицы. Обычным шагом через все пер
     assert.equal(trip.floor?.zone,'platform')
     assert.ok(Math.abs(trip.y-s.y)<.01)
     assert.equal(trip.exit,undefined)
-    for(const to of [...path.reverse(),e.inside])walk(trip,to)
+    for(const to of [...path.reverse(),top])walk(trip,to)
     assert.equal(trip.exit,e)
     trip.leave(e)
     assert.equal(m.y,0)

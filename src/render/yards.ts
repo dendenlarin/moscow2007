@@ -1,3 +1,4 @@
+import {kedrovaCourt} from './kedrova-court.ts'
 import {schoolLaneHome,schoolLaneYard} from './school-lane-yards.ts'
 import {gagarinGarden,gagarinLanding,gagarinPlay} from './gagarin-yard.ts'
 import {palaceDrive} from './sevastopolets.ts'
@@ -244,6 +245,7 @@ function landing(a:Elevation,u:number,id:number,d:Decor,g:Roads,world:CityData,m
 /** Зелень, асфальтовые полосы вдоль дома и крашеная низкая ограда.
  * Привязка дорожек и подъездов имеет приоритет перед процедурными деталями. */
 export function garden(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
+  if(kedrovaCourt(b,d,g,world,f))return
   schoolLaneYard(b,d,world,f)
   const h=f.house
   if(!h||h.flags&STUDY||!(h.flags&RESIDENTIAL)||f.height<8.5||f.x*f.x+f.z*f.z<2450**2)return
