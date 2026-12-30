@@ -16,19 +16,21 @@ export type MapLine={
 // Внутри игры карта открывается по требованию. Берём уже рассчитанные пути.
 // Флаг для машины ставим на дороге, точку посадки оставляем на тротуаре.
 export function transitMap(g:Roads,metro:Metro,buses:readonly BusLine[]){
-  const tube:MapLine={
-    number:'М6',title:'Метро',color:'#ff9d45',stops:[],
-    path:metro.tunnels.flatMap(t=>[t.north,...t.sections,t.south])
-  }
+  const subway=(n:6|9,color:string):MapLine=>({
+    number:'М'+n,title:'Метро',color,stops:[],
+    path:metro.lines[n].tunnels.flatMap(t=>[t.north,...t.sections,t.south])
+  })
+  const tubes={6:subway(6,'#ff9d45'),9:subway(9,'#b1becd')}
   const tram:MapLine={number:'26',title:'Трамвай',color:'#ff708b',path:tramPath,stops:[]}
   const pin=(line:MapLine,p:Vec,name:string,note:string,extra:Partial<Pick<StopPin,'station'|'entrance'|'berth'>>)=>{
-    const target=g.byStop(p,line===tube)
+    const target=g.byStop(p,!!extra.station)
     if(!target)return
     const {number,color}=line
     line.stops.push({x:p.x,z:p.z,title:line.title+' '+number+' · '+name,label:name,
       target,color,number,note,entrance:false,...extra})
   }
   for(const s of metro.stations){
+    const tube=tubes[s.line]
     // У обзорной метки один подъезд. С увеличением виден каждый реальный порог.
     const entries=[...s.entrances].sort((a,b)=>dist2(a,s)-dist2(b,s))
     for(const [i,e] of entries.entries()){
@@ -45,7 +47,7 @@ export function transitMap(g:Roads,metro:Metro,buses:readonly BusLine[]){
     }
   }
   street(tram,platforms,carriage,2.1)
-  const lines=[tube,tram]
+  const lines=[...Object.values(tubes),tram]
   for(const bus of buses){
     const path:Vec[]=[]
     for(let s=0;s<bus.length;s+=6){

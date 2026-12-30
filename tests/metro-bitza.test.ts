@@ -103,7 +103,7 @@ test('От каждого порога через единственный ве�
 
 test('Ясенево — Новоясеневская. Оба пути, 64 двери и высадка на конечной',()=>{
   const link=metro.tunnels.find(t=>t.north===ya&&t.south===bi)!
-  assert.equal(metro.stations.at(-1),bi)
+  assert.equal(metro.lines[6].stations.at(-1),bi)
   assert.ok(!metro.tunnels.some(t=>t.north===bi))
   close(link.length,1449,.5)
   const trains=metro.trains.filter(t=>t.tunnel===link)

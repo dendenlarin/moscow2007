@@ -470,7 +470,7 @@ async function start(){
   }
   progress('Выезжаем на улицу…',95)
   draw(0,true)
-  if(metroStart&&hero.inMetro)hud.message('Линия 6  ·  '+trip.title,2.2)
+  if(metroStart&&hero.inMetro)hud.message('Линия '+trip.station?.line+'  ·  '+trip.title,2.2)
   if(home){
     if(stage.mode==='chase')stage.chase.inspect(p,home.house,undefined,stage.city.viewTrees(home.house))
     hud.message(home.title,3)

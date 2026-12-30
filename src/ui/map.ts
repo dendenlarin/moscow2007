@@ -462,7 +462,7 @@ export class BigMap {
       if(this.markers.some(q=>dist2(q.p,o)<(stop?9:18)**2))continue
       const title=stop?.label??place.title
       const width=ctx.measureText(title).width+18
-      const visible=!stop?.entrance&&(!stop||this.k>.052||stop.number==='М6')&&
+      const visible=!stop?.entrance&&(!stop||this.k>.052||!!stop.station)&&
         !this.markers.some(q=>Math.abs(o.z-q.p.z)<26 && o.x-q.p.x<q.width+7 && q.p.x-o.x<width+7)
       ctx.beginPath();ctx.arc(o.x,o.z,stop?.entrance?4:5.3,0,Math.PI*2)
       ctx.fillStyle=stop?.color??'#ffcb6b';ctx.fill()
