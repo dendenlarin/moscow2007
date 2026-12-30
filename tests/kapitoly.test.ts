@@ -41,7 +41,9 @@ test('Фасад «Капитолия» совпадает со стеной в�
     }
   }
   assert.ok(far.size<near.size*.4,far.size+' '+near.size)
-  for(const p of plates)assert.ok(!w.blocked(p.x,p.z,.05)||p.y>25,p.name)
+  // Щиты кафе висят в нише глубиной до 1,7 м, остальные вывески снаружи стены.
+  const out=atKapitoly(0,1.7),wall=atKapitoly(0,0)
+  for(const p of plates)assert.ok(!w.blocked(p.x+out.x-wall.x,p.z+out.z-wall.z,.05)||p.y>25,p.name)
 })
 test('Флаги и прохожие у «Капитолия» не мешают проезду',async()=>{
   const w=city()

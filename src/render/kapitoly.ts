@@ -3,7 +3,7 @@ import {ground} from '../world/relief.ts'
 import {CELL,type Roads} from '../world/roads.ts'
 import type {Feature} from '../world/tiles.ts'
 import {eachWall,Elevation} from './architecture.ts'
-import {Batch,FELT,GRAIN,OFFICE,SLABS,tint,type Paint} from './batch.ts'
+import {BARE,Batch,FELT,GRAIN,OFFICE,SLABS,tint,type Paint} from './batch.ts'
 import type {Address} from './plates.ts'
 import {clearOfRoads,type Decor} from './streets.ts'
 
@@ -21,19 +21,62 @@ const roof=26.4,belts=[2.3,7.7,12.9]
 const portals:[number,number][]=[[46,70],[105,131]]
 const low=(x:number)=>{const p=atKapitoly(x,0);return ground(p.x,p.z)}
 
+// Под поясом стена уходит вглубь. На длинном южном крыле утоплены два яруса.
+const recess=1.7
+type Bay=[from:number,to:number,belt:number]
+const bays:Bay[]=[[1.2,portals[0][0]-1.2,2],[portals[0][1]+1.2,portals[1][0]-1.2,2],[portals[1][1]+1.2,153,2],[154.4,length-1.2,1]]
+/** Тень под зелёным поясом и под парапетом. */
+const shadeAt=(y:number)=>{
+  let k=1
+  for(const e of [0,...belts]){const t=roof-e-.35-y;if(t>=-.05&&t<1.1)k=Math.min(k,.76+.22*t)}
+  return k
+}
 /** Стена из длинных панелей. Нижний край идёт по земле. */
-function cladding(a:Elevation,from:number,to:number,c:Paint,near:boolean,d=0){
-  const n=Math.max(1,Math.round((to-from)/(near?5.4:30))),rows=near?8:1
+function cladding(a:Elevation,from:number,to:number,c:Paint,near:boolean,d=0,top=roof,bottom?:number){
+  if(to-from<.05)return
+  const n=Math.max(1,Math.round((to-from)/(near?5.4:30)))
   const base=(x:number)=>{const [u,,v]=a.pt(x,0,d);return ground(u,v)}
   for(let i=0;i<n;i++){
-    const l=from+(to-from)*i/n,r=from+(to-from)*(i+1)/n,yl=base(l),yr=base(r)
-    a.b.quad(a.pt(l,yl-1.3,d),a.pt(r,yr-1.3,d),a.pt(r,yr+.7,d),a.pt(l,yl+.7,d),0x8d8f8c,GRAIN,(r-l)/5,.4)
-    for(let k=0;k<rows;k++){
-      const y=(g:number,m:number)=>g+.7+(roof-g-.7)*m/rows
-      a.b.quad(a.pt(l,y(yl,k),d),a.pt(r,y(yr,k),d),a.pt(r,y(yr,k+1),d),a.pt(l,y(yl,k+1),d),
-        tint(c,near?.96+.024*((i*5+k*3)%4):1))
+    const l=from+(to-from)*i/n,r=from+(to-from)*(i+1)/n,yl=base(l),yr=base(r),w=r-l
+    if(bottom===undefined)a.b.quad(a.pt(l,yl-1.3,d),a.pt(r,yr-1.3,d),a.pt(r,yr+.7,d),a.pt(l,yl+.7,d),0x7f827f,GRAIN,w/2.6,.8,0,0,0x969894)
+    const y0=bottom??Math.max(yl,yr)+.7
+    if(y0>=top)continue
+    // На спуске между цоколем и ровным рядом панелей остаётся клин.
+    if(bottom===undefined&&yr-yl>.01)a.b.triangle(a.pt(l,yl+.7,d),a.pt(r,y0,d),a.pt(l,y0,d),tint(c,.93))
+    if(bottom===undefined&&yl-yr>.01)a.b.triangle(a.pt(l,y0,d),a.pt(r,yr+.7,d),a.pt(r,y0,d),tint(c,.93))
+    if(!near){a.b.quad(a.pt(l,y0,d),a.pt(r,y0,d),a.pt(r,top,d),a.pt(l,top,d),c);continue}
+    const marks=[y0,top]
+    for(const e of [0,...belts])for(const t of [.35,1.5]){const y=roof-e-t;if(y>y0+.05&&y<top-.05)marks.push(y)}
+    marks.sort((p,q)=>p-q)
+    for(let k=1;k<marks.length;k++){
+      const p=marks[k-1],q=marks[k]
+      a.b.quad(a.pt(l,p,d),a.pt(r,p,d),a.pt(r,q,d),a.pt(l,q,d),tint(c,shadeAt(p+.01)),BARE,1,(q-p)/1.3,i+Math.round(from),p/1.3+40,tint(c,shadeAt(q-.01)))
     }
-    if(near)a.panel(l,Math.max(yl,yr)+.7,d+.012,.045,roof-Math.max(yl,yr)-.7,tint(c,.76))
+  }
+}
+/** Утопленный нижний ярус: задняя стена, потолок, пол и щёки. */
+function niche(a:Elevation,[l,r,belt]:Bay,near:boolean){
+  const top=roof-belts[belt]-.3,n=Math.max(1,Math.round((r-l)/8)),d=-recess
+  if(top-low((l+r)/2)<2)return cladding(a,l,r,white,near,0,top)
+  cladding(a,l,r,tint(white,.84),near,d,top)
+  a.b.quad(a.pt(l,top,d),a.pt(r,top,d),a.pt(r,top,0),a.pt(l,top,0),tint(white,.3))
+  for(let i=0;i<n;i++){
+    const u=l+(r-l)*i/n,v=l+(r-l)*(i+1)/n
+    a.b.quad(a.pt(u,low(u)+.04,.1),a.pt(v,low(v)+.04,.1),a.pt(v,low(v)+.04,d),a.pt(u,low(u)+.04,d),0x8e8c86,SLABS,(v-u)/3,.6)
+  }
+  for(const [x,s] of [[l,1],[r,-1]]){
+    const q=[a.pt(x,low(x)-1.3,0),a.pt(x,low(x)-1.3,d),a.pt(x,top,d),a.pt(x,top,0)]
+    if(s<0)q.reverse()
+    a.b.quad(q[0],q[1],q[2],q[3],tint(white,.62))
+  }
+  if(!near)return
+  // Служебные двери и решётки вентиляции.
+  for(let i=1;i<n;i+=2){
+    const x=l+(r-l)*(i+.5)/n,y=low(x)
+    if(top-y<3.4)continue
+    a.box(x,y,d+.03,1.9,2.3,.1,0x767b7b);a.panel(x-.46,y+.05,d+.09,.86,2.2,0x9aa09f);a.panel(x+.46,y+.05,d+.09,.86,2.2,0x9aa09f)
+    a.box(x+3,y+1.9,d+.03,1.5,.9,.08,0x6c7272)
+    for(let k=0;k<5;k++)a.panel(x+3,y+2+k*.16,d+.08,1.36,.05,0x3c4242)
   }
 }
 
@@ -99,13 +142,18 @@ export function kapitoly(b:Batch,f:Feature,plates?:Address[]){
   const near=!!plates
   b.level=0
   const a=front(b)
+  for(const [l,r] of portals)portal(a,l,r,near)
   let x=0
-  for(const [l,r] of portals){
-    cladding(a,x,l,white,near)
-    portal(a,l,r,near)
-    x=r
+  for(const bay of bays){
+    const [l,r,belt]=bay,to=portals.find(p=>p[0]>=r)?.[0]??length,end=bays.find(v=>v[0]>r)?.[0]??length
+    const edge=Math.min(to,end)
+    // Целая стена над поясом и узкие простенки по сторонам ниши.
+    cladding(a,x,edge,white,near,0,roof,roof-belts[belt]-.3)
+    cladding(a,x,l,white,near,0,roof-belts[belt]-.3)
+    cladding(a,r,edge,white,near,0,roof-belts[belt]-.3)
+    niche(a,bay,near)
+    x=portals.find(p=>p[0]===edge)?.[1]??edge
   }
-  cladding(a,x,length,white,near)
   const runs:[number,number][]=[[0,portals[0][0]],[portals[0][1],portals[1][0]],[portals[1][1],length]]
   for(const [l,r] of runs){
     for(const e of belts)if(roof-e>low((l+r)/2)+2.6)a.box((l+r)/2,roof-e-.3,.12,r-l,.5,.4,green)
@@ -113,7 +161,7 @@ export function kapitoly(b:Batch,f:Feature,plates?:Address[]){
     const n=Math.max(2,Math.round((r-l)/9.4))
     for(let i=0;i<=n;i++){
       const u=l+.6+(r-l-1.2)*i/n,y=low(u)
-      a.box(u,y-.9,.3,.95,roof-belts[r===length?1:2]-y+.8,.62,green)
+      a.box(u,y-.9,.12,.95,roof-belts[u>153?1:2]-y+.8,.95,green)
     }
   }
   a.box(length/2,roof-.12,.05,length,.36,.5,0xa4a7a3)
@@ -144,21 +192,57 @@ export function kapitoly(b:Batch,f:Feature,plates?:Address[]){
   if(plates){
     const text=(x:number,y:number,w:number,h:number,title:string,ink:string)=>
       a.sign(plates,x,roof-y,.42,w,h,title,'',ink,'bold 34px Arial')
-    text(153,-1.45,17,1.35,'ТОРГОВЫЙ ЦЕНТР','#2d5794')
-    text(87,4.9,14,2.5,'АШАН СИТИ','#b52a26')
-    text(87,10.2,11,1.7,'БОУЛИНГ','#4d3b86')
-    text(150,5,20,2.3,'КИНОТЕАТР','#28508f')
-    text(23,5,17,2.3,'КАПИТОЛИЙ','#ab2f2b')
-    // Щиты кафе и магазинов без настоящих плакатов.
-    const board=(x:number,y:number,w:number,h:number,title:string,bg:string,color:number,ink='#fff3d4')=>{
-      a.box(x,roof-y-h/2,.3,w,h,.24,color)
-      a.sign(plates,x,roof-y,.44,w-.5,h*.6,title,bg,ink,'bold 34px Arial')
+    text(153,-1.45,17,1.35,'ТОРГОВЫЙ ЦЕНТР','#e9ebec')
+    // Объёмные буквы стоят на направляющих в полуметре от стены.
+    const rails=(x:number,y:number,w:number,h:number)=>{
+      for(const k of [.22,.78])a.beam(x-w/2,roof-y+h*k,.2,x+w/2,roof-y+h*k,.2,.07,0x8d918f)
+      for(let u=-w/2+.4;u<w/2;u+=3)a.box(x+u,roof-y+h*.1,.1,.08,h*.8,.18,0x8d918f)
     }
-    board(173,10.4,7.2,3.2,'РЕСТОРАНЫ','#a82a28',0xa82a28)
-    board(192,10.4,7.2,3.2,'КОФЕ','#4c332a',0x4c332a)
-    board(211,10.4,7.2,3.2,'ЭЛЕКТРОНИКА','#91264d',0x91264d)
+    const sign=(x:number,y:number,w:number,h:number,title:string,ink:string)=>{rails(x,y,title.length*.1*w+.5,h);text(x,y,w,h,title,ink)}
+    sign(83,5.6,15,2.3,'АШАН','#b8322c');sign(87,7.2,10,1.25,'СИТИ','#3d7a45')
+    sign(80.5,11.3,13,2.2,'КОСМИК','#8c2f62')
+    for(const [x,y,w,title,bg,c] of [[94,10.1,6.6,'БОУЛИНГ','#a23b78',0xa23b78],[93,11.5,6.6,'БИЛЬЯРД','#3c79a8',0x3c79a8],[95,12.8,8,'ДЕТСКИЙ ЦЕНТР','#a23b78',0xa23b78]] as const){
+      a.box(x,roof-y,.2,w,1.05,.22,c);a.sign(plates,x,roof-y+.2,.42,w-.6,.65,title,bg,'#fff1ea','bold 30px Arial')
+    }
+    sign(135.4,5.8,9,1.6,'КИНО','#a8302b');sign(157.6,5.8,9,1.6,'ТЕАТР','#a8302b')
+    a.box(146.6,roof-6.6,.3,13.4,3,.3,0x24468c)
+    for(const h of [.18,2.7])for(let i=0;i<27;i++)a.box(140.2+i*.49,roof-6.6+h,.47,.12,.12,.05,0xf3ecd2)
+    a.sign(plates,147.4,roof-5.5,.47,10.8,1.5,'КАРО','#24468c','#f3f5fa','bold 40px Arial');a.sign(plates,149,roof-6.35,.47,7,.75,'ФИЛЬМ','#24468c','#f3f5fa','bold 34px Arial')
+    // Афиши кинотеатра в синей рамке с лампочками, рисунки условные.
+    a.box(147,roof-12.4,.2,16.6,4.3,.24,0x1f3569)
+    for(const y of [.14,4.08])for(let i=0;i<33;i++)a.box(139+i*.5,roof-12.4+y,.34,.1,.1,.04,0xf3ecd2)
+    for(const [i,title,c,top,ink] of [[0,'БОЕВИК',0x7a2f1d,0xd98b3a,'#fff0c8'],[1,'ТРИЛЛЕР',0x1c2430,0x5e7488,'#dfe8ef'],[2,'МУЛЬТФИЛЬМ',0x3c8a5d,0x9fd0e6,'#fff7c9'],[3,'КОМЕДИЯ',0x8a3358,0xe6a7a0,'#fff3e6']] as const){
+      const x=141+i*4
+      a.panel(x,roof-12,.33,3.3,3.5,c,GRAIN,.6,.6,0,0,top)
+      for(const [u,h,w] of [[-.7,1.5,.5],[.1,1.9,.62],[.85,1.35,.46]]){a.box(x+u,roof-11.3,.34,w,h*.66,.02,tint(c,.45));a.disk(x+u,roof-11.3+h*.78,.36,w*.3,tint(c,.45),w*.36,12)}
+      a.sign(plates,x,roof-11.85,.38,3,.5,title,'',ink,'bold 28px Arial')
+    }
+    // Вывеска магазина техники в рамке из панелей.
+    for(const [y,h] of [[7.4,.09],[3.1,.09]] as const)a.box(180,roof-y,.05,30,h,.12,tint(white,.7))
+    for(const x of [165,195])a.box(x,roof-7.4,.05,.09,4.3,.12,tint(white,.7))
+    sign(180,5.6,24,2.3,'МЕДИА МАРКТ','#ad2338')
+    text(180,6.7,21,.75,'ТВ • ФОТО • ПК • БЫТОВАЯ ТЕХНИКА','#3a3d3f')
+    sign(23,11.8,18,2.2,'МЕДИА МАРКТ','#ad2338')
+    // Щиты кафе висят перед утопленной стеной на кронштейнах.
+    const board=(x:number,y:number,w:number,h:number,title:string,bg:string,color:number,ink='#fff3d4',d=.3)=>{
+      a.box(x,roof-y-h/2,d,w,h,.24,color)
+      a.box(x,roof-y-h/2-.08,d-.05,w+.16,h+.16,.2,0x4c5151)
+      if(d<0)for(const s of [-1,1])for(const k of [-.3,.3])a.box(x+s*(w/2+.3),roof-y+h*k,d-.1,.5,.07,.5,0x5b6060)
+      a.sign(plates,x,roof-y-h*.3,d+.14,w-.5,h*.6,title,bg,ink,'bold 34px Arial')
+    }
+    board(171.8,10.3,6.4,3.2,'МАКДОНАЛДС','#a82a28',0xa82a28,'#fff3d4',-1.2)
+    board(189.6,10.3,7,3.2,'КАРТОШКА','#a65a22',0xa65a22,'#33211a',-1.2)
+    board(216.4,10.3,7,3,'РЕСТОРАН','#574431',0x574431,'#f4e7c6',-1.2)
+    // Рекламные щиты верхнего яруса.
+    for(const [x,w] of [[203.5,8],[218,17],[232.5,8]]){
+      a.box(x,roof-7.3,.12,w+.3,4.3,.24,0x4c5151)
+      if(w>10){a.panel(x-3.7,roof-7.15,.26,9.6,4,0xb02b33,GRAIN,.5,.5,0,0,0x8a2549);a.panel(x+4.8,roof-7.15,.26,7.4,4,0x2b6ea6,GRAIN,.5,.5,0,0,0x7fb2d6)}
+      else a.panel(x,roof-7.15,.26,w,4,0xa8325c,GRAIN,.5,.5,0,0,0x8a2549)
+    }
+    a.sign(plates,214.3,roof-5.2,.3,9.4,1.5,'ЦЕНЫ ТАЮТ!','','#fff2f4','bold 34px Arial');a.sign(plates,222.8,roof-5.6,.3,7.2,1.1,'ТЕЛЕВИЗОРЫ','','#f3f7fb','bold 34px Arial')
+    a.sign(plates,203.5,roof-5.4,.3,7,1.2,'СКИДКИ','','#fff2f4','bold 34px Arial');a.sign(plates,232.5,roof-5.4,.3,7,1.2,'НОУТБУКИ','','#fff2f4','bold 34px Arial')
     for(const [x,title,bg,c] of [[8,'ОБУВЬ','#33435f',0x33435f],[20,'ОДЕЖДА','#6d3557',0x6d3557],[32,'ДЕТЯМ','#a55b22',0xa55b22]] as const)
-      board(x,10.4,7.4,3,title,bg,c)
+      board(x,5.2,7.4,3,title,bg,c)
   }
   b.level=null
   return true
