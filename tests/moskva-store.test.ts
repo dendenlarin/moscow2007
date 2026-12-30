@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {city,json,roads} from './fixture.ts'
 import {ground} from '../src/world/relief.ts'
+import {AddressBook} from '../src/world/addresses.ts'
 import {decodeFeature,HOUSE} from '../src/world/tiles.ts'
 import {isMoskvaStore,moskvaStoreProfile} from '../src/world/moskva-store.ts'
 import {Batch,CURTAIN,SHOPS} from '../src/render/batch.ts'
@@ -11,6 +12,8 @@ import type {Address} from '../src/render/plates.ts'
 
 test('Ленинский, 54. Семь этажей универмага и два витража на одном контуре 2009 года',async()=>{
   const world=city(),x=-3743.2,z=5806.85
+  const entry=new AddressBook(json('map/addresses.bin')).exact('Ленинский проспект 54',{x,z})!
+  assert.deepEqual([entry.levels,entry.year,entry.height],[7,1963,0])
   const p=decodeFeature(json('map/archive/-2_2.bin')[24],-4096,4096).p
   for(const w of [world,world.forMap()]){
     await w.load({x,z},90)
