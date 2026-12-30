@@ -42,12 +42,70 @@ def exits(graph, first):
             edge.reverse()
 
 
+def street_curbs(curbs, points, streets):
+    """Переход у площади Тито и пути у кольца Вавилова и на Ивана Бабушкина.
+    Оси OSM 123432152, 123432157, 123432135 и 123432136 на 31.12.2012.
+    Интервалы в дм вдоль игровой дороги, 1 справа по ходу от a к b.
+    """
+    cuts = [
+        # Дорожка 112933903 к переходу 1210701791 выходит на излом кромки.
+        (279269, (-3558.5, 8019.6), (-3570.6, 8007.6), [(1, 0, 32)]),
+        (280616, (-4007, 7264.8), (-3991.3, 7274.9), [(1, 149, 187)]),
+        (280617, (-3991.3, 7274.9), (-3974.6, 7285.7), [(1, 0, 7)]),
+        (280619, (-3934.2, 7309.9), (-3893.7, 7334.2), [(1, 44, 92)]),
+        # Через обе колеи без коротких обломков у перекрёстка и между путями.
+        (281127, (-3800, 7390.1), (-3795.9, 7384), [(-1, 39, 74), (1, 39, 74)]),
+        (281128, (-3795.9, 7384), (-3789.2, 7373.6), [(-1, 0, 58), (1, 0, 60)]),
+    ]
+    extra = []
+    for edge, a, b, gaps in cuts:
+        street = streets[edge]
+        assert dist(points[street['a']], a) < .01 and dist(points[street['b']], b) < .01
+        for side, lo, hi in gaps:
+            row = [edge, side, lo, hi]
+            if row not in curbs:
+                extra.append(row)
+    curbs.extend(extra)
+    return bool(extra)
+
+
+def kedrova_stops(rows):
+    # У «Морозко» обе отметки OSM v2 от 22.08.2012. Северную возвращаем
+    # на место до смещения на 12,79 м. У этих точек нет посадок 196 и 329м.
+    changed = False
+    for node, source, target in [
+        (940730317, [8829, 10989], [8954, 11016]),
+        (940730319, [8502, 11049], [8502, 11049]),
+    ]:
+        row, = (r for r in rows if r[0] == 13 and r[2:4] == [0, node & 65535]
+                and r[4:] in (source, target))
+        assert row[1] in ('Улица Кедрова, 10', 'Магазин «Морозко»')
+        if row[1] != 'Магазин «Морозко»' or row[4:] != target:
+            row[1] = 'Магазин «Морозко»'
+            row[4:] = target
+            changed = True
+    return changed
+
+
+def arch_walk(rows):
+    """Профсоюзная, 16/10. Выход 97704081 к переходу по оси 97704084 на 31.12.2012."""
+    path = [8, 4, 0, 1153973011 & 65535, 9219, 12514, -165, -98, -203, -116, -130, -81]
+    # От пересечения с тротуаром (−3223.9, 7365.9) до конца ребра 279580.
+    tail = [-70, -37]
+    row, = (r for r in rows if r[:len(path)] == path)
+    if row == path + tail:
+        return False
+    assert row == path
+    row.extend(tail)
+    return True
+
 def restore(rows, graph):
     points, streets, _ = roads()
+    cuts = street_curbs(graph['curbs'], points, streets)
     nodes, gates = graph['nodes'], graph['gates']
     if any(edge == 279561 and t == 0 for _, edge, t in gates):
         assert any(r[:6] == [8, 2, 0, 55596252 & 65535, 4566, 11501] for r in rows)
-        return False
+        return cuts
     first = len(gates)
 
     def connect(way, start, chain, street, t):
@@ -160,6 +218,8 @@ if __name__ == '__main__':
         stops.remove(late)
         moved = True
     moved |= restore(*data)
+    moved |= kedrova_stops(data[0])
+    moved |= arch_walk(data[0])
     moved |= boulevard(data[0])
     moved |= crossings(data[1])
     trimmed = vinokurova_stop(data[0])
