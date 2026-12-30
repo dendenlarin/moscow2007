@@ -46,6 +46,11 @@ const tours={
     steps:'metro=cheryomushki&entrance=86272',warm:'metro=teplystan&entrance=17230',
     phone:'metro=profsoyuznaya&entrance=18073',bitza:'metro=novoyasenevskaya&entrance=11380'
   },
+  'south-academic':{
+    gar27:'address=Гарибальди 27 к1',salon:'address=Гарибальди 31 с1',
+    terrace:'address=Гарибальди 36',school:'address=Новочерёмушкинская 56 к2',
+    office:'address=Новочерёмушкинская 56 к3',phone:'address=Новочерёмушкинская 58'
+  },
   'transport-academic':{lines:'place=academy',phone:'place=academy'},
   'prof-academic':{
     inion:'place=inion',library:'metro=profsoyuznaya&entrance=18073',
