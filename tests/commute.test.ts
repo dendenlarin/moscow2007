@@ -134,6 +134,10 @@ test('Поездки из ссылки по всем перегонам в об�
   for(const t of trip.metro.trains){
     assert.ok(trip.start(t.from.id,t.to.id,0))
     assert.ok(trip.hint.includes(t.to.name))
+    const doors=trip.metro.platformDoors(t.from.id).filter(r=>r.to===t.to.id)
+    const nextDoor=doors[13].departure
+    const ahead=(nextDoor.x-m.x)*Math.sin(trip.look!)-(nextDoor.z-m.z)*Math.cos(trip.look!)
+    assert.ok(ahead>3,t.from.name+' · пассажиры у соседней двери должны быть впереди')
     for(let i=0;i<30;i++)trip.walk({...idle,gas:1},m.heading,1/60)
     assert.equal(trip.floor?.zone,'platform')
     assert.ok(trip.interact())
