@@ -201,7 +201,7 @@ export class City {
     kapitolyStreet(b,key,{decor:patch,roads:this.roads})
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
-    zisMonument(b,key,patch)
+    zisMonument(b,key,patch,patch.plates)
     hospitalYard(b,key,{decor:patch,roads:this.roads})
     rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
