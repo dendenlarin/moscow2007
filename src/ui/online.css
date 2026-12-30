@@ -19,6 +19,8 @@
 .room-address input {height:43px;font-weight:600;color:#c3cdd0;font-size:14px}
 .room-main .primary,.room-info .primary {margin-top:11px}
 .room-roster {margin:15px 0}
+#city-roster {max-height:36vh}
+.room-main .join-row {margin-top:10px}
 .room-driver {display:flex;align-items:center;min-height:65px;gap:12px;padding:8px 0;border-bottom:var(--thin)}
 .driver-mark {color:var(--car)}
 .driver-name {display:block;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:800}
@@ -39,6 +41,15 @@
   .room-art {display:none}
   .room-layout:has(.room-roster) {gap:6px}
   .room-layout:has(.room-roster) .room-info {padding-top:10px}
+  .city-layout .room-main {display:contents}
+  .city-layout .room-main>:nth-child(n+3) {order:2}
+  .city-layout .room-info {order:1;border:0}
+  .city-layout .room-roster {margin:0}
+  .city-layout h1 {margin-bottom:0}
+  .city-layout .room-info h2 {font-size:21px}
+  .city-layout .room-driver {min-height:48px}
+  .city-layout .room-info p.room-help {margin:9px 0 0}
+  .city-layout .divider {margin:13px 0}
   .passkey button {margin:4px 0 12px}
   .room-main .quit-room {min-height:32px}
   .room-main p.room-help {margin:10px 0}

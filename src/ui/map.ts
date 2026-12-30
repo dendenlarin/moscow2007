@@ -366,7 +366,7 @@ export class BigMap {
       ${this.atlas.net.racing?'<p class="warning">Во время заезда следуй к золотым отметкам</p>':`
       <div class="map-actions"><button data-do="route" class="primary" ${ride&&!ride.ok?'disabled':''}>${icon('go',18)} ${ride?'Доехать':'Маршрут'}</button>
       <button data-do="teleport" class="secondary">${icon('bolt',16)} Перенестись</button></div>
-      ${this.atlas.net.connected?'<button data-do="pin" class="secondary">'+icon('friends',17)+' Точка встречи для всех</button>':''}
+      ${this.atlas.net.connected&&this.atlas.net.code?'<button data-do="pin" class="secondary">'+icon('friends',17)+' Точка встречи для комнаты</button>':''}
       ${where.target&&where.job<0?'<button data-do="cancel" class="plain">Убрать маршрут</button>':''}`}`
     show('destination',true)
     this.profile()
