@@ -87,6 +87,7 @@ const protectedArea=(x:number,z:number)=>radialSights.some(s=>(s.x-x)**2+(s.z-z)
 const solids=new Set(['kiosk','flowers','stop','garage','phone'])
 
 export class City {
+  blocksMetroView?:(p:Plant,detail:boolean)=>boolean
   readonly root=new T.Group()
   readonly horizon:Horizon
   readonly distant:BackgroundCity
@@ -183,15 +184,16 @@ export class City {
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     this.park.decorate(patch,key)
     // Прореживаем тесные группы деревьев при пересечении скверов и полос вдоль улиц.
-    const spacing=new Set<number>()
+    const spacing=new Set<number>(),detail=patch.plants.length<125
     let count=0
     for(const p of patch.plants) {
       const k=p.type===8?gridKey(Math.floor(p.x),Math.floor(p.z)):gridKey(Math.floor(p.x/4),Math.floor(p.z/4))
       if(spacing.has(k)||atStation(p.x,p.z)||this.world.has(p.x,p.z,PITCH,.36)||inCourtyardClearing(p.x,p.z)||occupied(p.x,p.z,p.r*.86)||entrance(p.x,p.z)||nearExit(p.x,p.z)||this.world.onTrack(p.x,p.z,.68)||this.world.onPaving(p.x,p.z,.47)||protectedArea(p.x,p.z)||!p.bed&&onPlaza(p.x,p.z)||forecourt(p.x,p.z))continue
-      patch.plants[count++]=p
       spacing.add(k)
+      if(this.blocksMetroView?.(p,detail))continue
+      patch.plants[count++]=p
       b.level=leaves.level=ground(p.x,p.z)+(p.bed??0)
-      tree(b,leaves,p,patch.plants.length<125)
+      tree(b,leaves,p,detail)
     }
     patch.plants.length=count
     for(const p of patch.props) {

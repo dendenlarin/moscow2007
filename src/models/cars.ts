@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { shapes, type CarKind } from './cars/spec.ts'
 import { Builder } from './cars/mesh.ts'
+import { bike } from './cars/bike.ts'
 import { body } from './cars/body.ts'
 import { cabin, windows, mirrors } from './cars/cabin.ts'
 import { passengerTrim } from './cars/trim.ts'
@@ -24,14 +25,29 @@ for (const kind of Object.keys(shapes) as CarKind[]) {
   }
 }
 
+CAR_LIGHTS.bike={front:{x:0,y:.83,z:-1.008},rear:{x:0,y:.84,z:1.018}}
+
 const traffic = new THREE.MeshLambertMaterial({vertexColors: true})
 // Цвет краски уже в вершинах. У экземпляра в красном канале храним
-// долю видимых пикселей. Один непрозрачный проход, без сортировки машин.
+// долю видимых пикселей, в двух остальных — по четыре зоны урона.
+// Один непрозрачный проход без новых групп по повреждениям.
 traffic.onBeforeCompile=shader=>{
-  shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',`
+  shader.vertexShader='attribute vec2 panel;\n'+shader.vertexShader.replace('#include <color_vertex>',`
     #include <color_vertex>
     #ifdef USE_INSTANCING_COLOR
       vColor = vec4(color.rgb, instanceColor.r);
+    #endif
+  `).replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    #ifdef USE_INSTANCING_COLOR
+      if (instanceColor.g + instanceColor.b > 0.) {
+        int shift = (position.x > 0. ? 4 : 0) + (position.z > 0. ? 8 : 0);
+        float endD = float((int(instanceColor.g) >> shift) & 15) / 15.;
+        float sideD = float((int(instanceColor.b) >> shift) & 15) / 15.;
+        transformed.x -= .17 * sideD * panel.x;
+        transformed.z -= .34 * endD * panel.y;
+        transformed.y += .08 * endD * abs(panel.y);
+      }
     #endif
   `)
   shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`
@@ -50,15 +66,18 @@ const finishes = [
   [0.19, 0.05], // оптика
 ].map(([roughness,metalness]) => new THREE.MeshStandardMaterial({vertexColors:true, roughness, metalness}))
 
-function template(kind: CarKind, detailed: boolean) {
+function template(kind: CarKind, detailed: boolean,riders:0|1|2) {
   const m = new Builder(kind,detailed)
-  body(m)
-  const shell = cabin(m)
-  if (m.tall) transit(m,shell)
-  else passengerTrim(m,windows(m,shell))
-  mirrors(m)
-  optics(m)
-  wheels(m)
+  if(kind==='bike')bike(m,riders)
+  else {
+    body(m)
+    const shell = cabin(m)
+    if (m.tall) transit(m,shell)
+    else passengerTrim(m,windows(m,shell))
+    mirrors(m)
+    optics(m)
+    wheels(m)
+  }
   return { tint: m.bake(), colors: new Map<number, THREE.BufferGeometry>() }
 }
 
@@ -70,11 +89,11 @@ const cache = new Map<string, ReturnType<typeof template>>()
  * Геометрии и материалы общие, их не следует изменять или удалять для одной
  * машины. Для InstancedMesh достаточно geometry и material первого потомка.
  */
-export function makeCar(kind: CarKind, color: number, detailed = false): THREE.Group {
-  const key = detailed ? kind+'-detail' : kind
+export function makeCar(kind: CarKind, color: number, detailed = false, riders:0|1|2=0): THREE.Group {
+  const key = (detailed ? kind+'-detail' : kind)+(kind==='bike'?'-'+riders:'')
   let entry = cache.get(key)
   if (!entry) {
-    entry = template(kind,detailed)
+    entry = template(kind,detailed,riders)
     cache.set(key,entry)
   }
   const rgb = color & 0xffffff

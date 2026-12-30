@@ -1,3 +1,4 @@
+import {readDents} from './car-damage.ts'
 import {hasRadio} from './radio.ts'
 import { clamp } from '../math.ts'
 import type { CarKind } from '../models/cars.ts'
@@ -14,7 +15,13 @@ export const vehicles:Record<CarKind,{name:string;price:number;paint:number}>={
   van:{name:'Маршрутка',price:2200,paint:0xf5c265},
   suv:{name:'Внедорожник',price:3500,paint:0x23252a},
   police:{name:'Патрульная',price:5000,paint:0xf1f1ee},
-  bus:{name:'Автобус',price:6200,paint:0xeee7d9}
+  bus:{name:'Автобус',price:6200,paint:0xeee7d9},
+  wagon:{name:'Универсал',price:0,paint:0x375979},
+  compact:{name:'Малолитражка',price:450,paint:0x527969},
+  delivery:{name:'Грузовой фургон',price:1500,paint:0xe8eced},
+  executive:{name:'Представительский',price:4900,paint:0x191925},
+  trail:{name:'Вездеход',price:2000,paint:0x59724c},
+  bike:{name:'Мотоцикл',price:0,paint:0xab2b24}
 }
 export const kinds=Object.keys(vehicles) as CarKind[]
 export const colors=[0xc9291b,0xf5b328,0x437648,0x1e6099,0x473678,0xfff8e9,0x9aabb7,0x1d2129]
@@ -31,7 +38,7 @@ const key=globalThis.window?.__cityFiles&&location.protocol!=='file:'?'moskva-09
 
 export class Save {
   settings:Settings={...defaults}
-  owned=new Set<CarKind>(['classic','sedan'])
+  owned=new Set<CarKind>(['classic','sedan','wagon','bike'])
   paints:Partial<Record<CarKind,number>>={}
   available=true
   private data:Partial<{
@@ -82,7 +89,7 @@ export class Save {
     const d=this.data
     if(Array.isArray(d.owned))for(const car of d.owned)if(isCar(car))this.owned.add(car)
     for(const k of kinds)if(Number.isInteger(d.paints?.[k]))this.paints[k]=d.paints?.[k]
-    if(isCar(d.car?.kind)&&Number.isInteger(d.car?.color))hero.car={...d.car!}
+    if(isCar(d.car?.kind)&&Number.isInteger(d.car?.color))hero.car={kind:d.car!.kind,color:d.car!.color,dents:readDents(d.car?.dents)}
     if(Number.isFinite(d.cash))hero.cash=Math.max(0,d.cash!)
     if(Number.isFinite(d.damage))hero.damage=clamp(d.damage!,0,100)
     if(Number.isFinite(d.distance))hero.distance=Math.max(0,d.distance!)
@@ -92,7 +99,7 @@ export class Save {
   }
   write(hero:Player,j:Journey,soloWeather?:Pick<Settings,'minutes'|'rain'|'automatic'>) {
     this.data={
-      viewVersion:1,settings:{...this.settings,...soloWeather},cash:hero.cash,car:hero.car,owned:[...this.owned],paints:this.paints,
+      viewVersion:1,settings:{...this.settings,...soloWeather},cash:hero.cash,car:{...hero.car},owned:[...this.owned],paints:this.paints,
       place:{id:hero.road.id,t:hero.road.t,yard:hero.road.court===undefined?undefined:{x:hero.road.x,z:hero.road.z}},
       damage:hero.damage,distance:hero.distance,
       record:hero.speedRecord,jobs:j.records,finished:j.finishCount
@@ -113,7 +120,7 @@ export class Save {
     this.paints[k]=color
     hero.cash-=cost
     if(hero.car.kind!==k)hero.damage=0
-    hero.car={kind:k,color}
+    hero.car={kind:k,color,dents:hero.car.kind===k?hero.car.dents:0}
     hero.reset()
     return true
   }

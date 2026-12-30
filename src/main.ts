@@ -13,6 +13,11 @@ import { Fleet } from './render/fleet.ts'
 import { Stage } from './render/stage.ts'
 import { Actors } from './render/actors.ts'
 import { Guide,Rain } from './render/guide.ts'
+import { StreetTransit } from './game/street-transit.ts'
+import { metroTrees } from './render/metro-trees.ts'
+import { registerMouths } from './world/metro-south.ts'
+import { Commute } from './game/commute.ts'
+import { MetroActors } from './render/metro-actors.ts'
 import { Player } from './game/player.ts'
 import { Traffic } from './game/traffic.ts'
 import { Input } from './game/inputs.ts'
@@ -87,13 +92,30 @@ async function start(){
   }
   const spawn=arrival??home
   if(spawn)hero.teleport(spawn.target)
+  const trip=new Commute(hero)
+  const mouths=registerMouths(model,trip.metro.stations)
+  stage.city.blocksMetroView=metroTrees(trip.metro.entrances,mouths)
+  const metroStart=!invited&&!spawn&&trip.start(query.get('metro')??'',query.get('to'),Number(query.get('entrance')))
+  let underground:MetroActors|undefined
   const traffic=new Traffic(roads)
+  const kind=query.get('transit')
+  const transitStart=!invited&&!spawn&&!metroStart&&(kind==='tram'||kind==='bus'||kind==='van')
+  if(transitStart){
+    if(kind==='tram')hero.teleport(j.places.tram.target)
+    else{
+      const vehicle=traffic.buses.first(kind)
+      const stop=vehicle&&roads.stop(vehicle,80,0)
+      if(stop)hero.teleport(stop)
+    }
+  }
+  trip.street=new StreetTransit(hero,world,stage.city,traffic)
   traffic.density=s.traffic
+  traffic.transitOnly=transitStart&&!s.traffic
   const fleet=new Fleet(stage)
   const actors=new Actors(stage),guide=new Guide(stage,roads),rain=new Rain(stage)
   const net=new Online(hero,traffic,s)
   const tags=new FriendLabels()
-  const atlas=new Atlas(roads,world,j,net)
+  const atlas=new Atlas(roads,world,j,net,trip,traffic.buses)
   const hud=new Hud(atlas)
   const menu=new Menu(stage,hero,atlas,j,save)
   const sound=new Sound(s)
@@ -116,17 +138,26 @@ async function start(){
   void atlas.load().then(()=>menu.map?.resize()).catch(()=>hud.message('Обзорная карта загружена без парков и рек'))
   const draw=(dt=0,snap=false)=>{
     const rear=input.keys.has('KeyV')
-    stage.carKind=hero.vehicle.kind
-    stage.frame(p,dt,hero.walking,snap,rear)
-    actors.update(hero,traffic,dt,net)
-    fleet.update(p,net.active?net.time*.001:stage.clock)
-    guide.update(p,stage,j)
-    rain.update(p,stage)
-    stage.draw()
+    let camera=stage.camera
+    if(hero.inMetro){
+      underground??=new MetroActors()
+      camera=underground.draw(stage,trip,net,dt,rear)
+    }else{
+      stage.carKind=hero.riding?trip.ride.kind==='van'?'van':'bus':hero.vehicle.kind
+      // Ракурс с правой стороны: из точки строго за первым вагоном виден только второй.
+      const focus=hero.riding?{x:p.x,z:p.z,y:p.y,heading:p.heading-.72,speed:p.speed}:p
+      stage.chase.traffic=hero.riding?undefined:traffic
+      stage.frame(focus,dt,hero.walking&&!hero.riding,snap,rear)
+      actors.update(hero,traffic,dt,net)
+      fleet.update(p,net.active?net.time*.001:stage.clock)
+      guide.update(p,stage,j)
+      rain.update(p,stage)
+      stage.draw()
+    }
     if(!hiddenHud){
-      hud.draw(hero,j,traffic,stage,s,dt,stage.yaw+(rear?Math.PI:0),snap)
+      hud.draw(hero,j,traffic,stage,s,dt,stage.yaw+(rear?Math.PI:0),snap,trip)
       hud.sound(s,sound.active)
-      tags.draw(net,hero,stage)
+      tags.draw(net,hero,stage,camera)
     }
   }
   const screen=(page:Page|null)=>{
@@ -149,6 +180,8 @@ async function start(){
     try{
       await stage.city.prepare(dest)
       j.cancel()
+      if(hero.inMetro)underground?.leave()
+      trip.reset()
       hero.teleport(dest)
       if(h!==undefined)p.heading=h
       if(job===4&&!net.active)s.minutes=22*60+17
@@ -173,7 +206,35 @@ async function start(){
     }
   }
   const room=session(net,hero,traffic,j,hud,menu,move,()=>screen(null),()=>draw(0,true),failure)
+  const exitMetro=async(e:NonNullable<typeof trip.exit>)=>{
+    loading=true
+    input.clear()
+    sound.pause(true)
+    progress('Выходим в город…',42)
+    try{
+      await stage.city.prepare(e.outside)
+      trip.leave(e)
+      underground?.leave()
+      if(!net.active)traffic.reset(p)
+      else net.transmit(true)
+      stage.shadowDirty=true
+      draw(0,true)
+      persist()
+    }catch(error){
+      if(!hero.inMetro)throw error
+      console.warn('Не загрузился выход',error)
+      hud.message('Не получилось загрузить квартал. Попробуй ещё раз')
+    }finally{
+      loading=false
+      acc=0
+      prev=performance.now()
+      show('loading',false)
+      sound.pause(false)
+    }
+  }
   const reset=()=>{
+    if(hero.inMetro){void move(hero.road).catch(failure);return}
+    trip.reset()
     hero.reset()
     input.clear()
     stage.shake=0
@@ -186,6 +247,11 @@ async function start(){
   }
   const action=(type:string,i=-1)=>{
     if(lost||loading)return
+    if((hero.inMetro||hero.riding)&&['garage','buy'].includes(type)){
+      if(menu.visible)screen(null)
+      hud.message('Гараж доступен на улице · R к машине')
+      return
+    }
     if(net.driver&&['jobs','garage','begin','buy','teleport','nearby','reset','race','race-academy'].includes(type)){
       if(menu.visible)screen(null)
       hud.message('Сначала выйди из машины друга · E')
@@ -220,6 +286,15 @@ async function start(){
       case 'route':{
         const place=menu.map?.selected
         if(place){
+          if(hero.inMetro&&place.stop?.station){
+            if(trip.chooseStation(place.stop.station))screen(null)
+            return
+          }
+          if(place.stop&&trip.ride.chooseStop(place.stop)){
+            screen(null)
+            hud.message('Выход · '+place.stop.label)
+            return
+          }
           j.mark(place.target,place.title)
           screen(null)
           if(!j.route)hud.message('Связного пути нет. Отметка осталась на карте')
@@ -234,7 +309,28 @@ async function start(){
       case 'buy':if(menu.pick()){screen(null);draw(0,true);hud.message('Можно ехать')}return
       case 'cancel':j.cancel();screen(null);hud.message('Свободная поездка');return
       case 'reset':if(menu.visible)screen(null);reset();return
-      case 'interact':room.interact(stage.city);return
+      case 'through':
+        if(trip.ride.metroRide){trip.toggleThrough();draw(0,true)}
+        return
+      case 'interact':{
+        if(menu.visible||buffering)return
+        const exit=trip.exit
+        if(exit){void exitMetro(exit).catch(failure);return}
+        if(trip.ride.metroRide){
+          if(i===1)trip.camera()
+          else trip.toggleThrough()
+          draw(0,true)
+          return
+        }
+        const wasRiding=hero.riding
+        if(hero.walking&&trip.interact()){
+          input.clear()
+          acc=0
+          if(net.active)net.transmit(true)
+          draw(0,!wasRiding||!hero.riding)
+        }else room.interact(stage.city)
+        return
+      }
       case 'station':
         if(!hasRadio)return
         s.station=s.station?0:1
@@ -259,6 +355,8 @@ async function start(){
         draw()
         break
       case 'traffic':
+        if(hero.riding&&!hero.inMetro){hud.message('Сначала выйди на остановке');return}
+        traffic.transitOnly=false
         s.traffic=densities[(densities.indexOf(s.traffic)+1)%densities.length]
         traffic.density=s.traffic
         traffic.reset(p);draw()
@@ -278,6 +376,7 @@ async function start(){
         if(menu.page==='pause'){stage.rain=Number(s.rain);draw()}
         break
       case 'camera':
+        if(hero.inMetro){trip.camera();draw(0,true);return}
         s.camera=stage.mode=stage.mode==='chase'?'follow':stage.mode==='follow'?'wide':stage.mode==='wide'?'north':'chase'
         if(!menu.visible)hud.message(cameras[s.camera],1.7)
         draw(0,true)
@@ -293,7 +392,7 @@ async function start(){
     const btn=e.target.closest<HTMLButtonElement>('[data-do]')
     if(!btn||btn.disabled)return
     btn.blur()
-    action(btn.dataset.do!,Number(btn.dataset.i))
+    action(btn.dataset.do!,btn.id==='walking'?1:Number(btn.dataset.i))
   })
   document.addEventListener('input',e=>{
     if(!(e.target instanceof HTMLInputElement))return
@@ -360,15 +459,23 @@ async function start(){
   })
 
   progress('Загружаем квартал…',72)
-  await stage.city.prepare(p)
-  traffic.reset(p)
+  if(!hero.inMetro){
+    await stage.city.prepare(p)
+    if(transitStart){
+      if(!trip.street.start(kind))hud.message('Подойди к остановке',3)
+      else if(kind==='tram')traffic.trams.start(true)
+    }
+    traffic.reset(p)
+    if(transitStart)trip.update(0)
+  }
   progress('Выезжаем на улицу…',95)
   draw(0,true)
+  if(metroStart&&hero.inMetro)hud.message('Линия 6  ·  '+trip.title,2.2)
   if(home){
     if(stage.mode==='chase')stage.chase.inspect(p,home.house,undefined,stage.city.viewTrees(home.house))
     hud.message(home.title,3)
   }else if(address)hud.message('Не удалось открыть этот адрес. Проверь улицу и корпус на карте.',4)
-  if(arrival?.view&&(arrival.target.court!==undefined||arrival.key==='tram')&&stage.mode==='chase'){
+  if(arrival?.view&&(arrival.target.court!==undefined||arrival.key==='tram'||arrival.key==='inion'||arrival.key==='das')&&stage.mode==='chase'){
     const hidden=arrival.key==='tram'&&!traffic.density
     if(!hidden)stage.chase.inspect(p,arrival.view,arrival.view.height)
     hud.message(hidden?'Трамвай № 26 · Включите трафик в настройках':arrival.title,2.4)
@@ -384,14 +491,18 @@ async function start(){
     const dt=clamp(elapsed,0,.084)
     net.update(now,dt,menu.visible||loading||lost||paused||buffering)
     if(!paused&&!loading&&!lost) {
-      if(menu.visible)menu.draw(now)
+      if(menu.visible){
+        // У друзей транспорт продолжает движение, пока мы выбираем остановку.
+        if(net.connected&&hero.riding&&!hero.inMetro)trip.update(dt)
+        menu.draw(now)
+      }
       else {
         stage.measure(elapsed)
         if(s.automatic)s.minutes=(s.minutes+dt*.11)%1440
         stage.daytime(s.minutes)
         stage.rain=mix(stage.rain,Number(s.rain),ease(1.7,dt))
         if(!s.rain && stage.rain<.002)stage.rain=0
-        if(!world.readyAround(p)){
+        if(!hero.inMetro&&!world.readyAround(p)){
           if(!buffering){
             buffering=true
             input.clear()
@@ -410,19 +521,22 @@ async function start(){
         }
         acc+=dt
         const controls=input.read()
-        if(!net.active)traffic.update(p,dt,stage.clock,hero.wanted,hero.walking?undefined:hero.vehicle.kind)
-        if(net.driver)acc=0
+        if(!net.active&&!hero.inMetro)traffic.update(p,dt,stage.clock,hero.wanted,hero.walking?undefined:hero.vehicle.kind,hero.riding)
+        if(net.driver||hero.riding)acc=0
         else if(net.frozen){p.stop();acc=0}
+        const obstacles=traffic.obstacles
         while(acc>=step){
-          hero.update(step,controls,stage.yaw,stage.rain,stage.city,traffic.cars,traffic.trams.cars)
+          if(hero.inMetro)trip.walk(controls,stage.yaw,step)
+          else hero.update(step,controls,stage.yaw,stage.rain,stage.city,traffic.cars,obstacles)
           acc-=step
         }
+        trip.update(dt)
         if(net.active){
           room.step()
           hero.wanted=0
         }
-        j.update(dt,net.racing||!!net.driver)
-        sound.update(hero,traffic,!net.driver&&input.keys.has('KeyH'),stage.rain,stage.yaw+(input.keys.has('KeyV')?Math.PI:0))
+        j.update(dt,net.racing||!!net.driver||hero.inMetro||hero.riding)
+        sound.update(hero,traffic,!net.driver&&input.keys.has('KeyH'),stage.rain,stage.yaw+(input.keys.has('KeyV')?Math.PI:0),trip.ride)
         draw(dt)
         saveIn-=dt
         if(saveIn<=0)persist()
@@ -435,7 +549,7 @@ async function start(){
       await move(roads.place(project(lat,lon),street),-1,h)
       return p
     }
-    Object.assign(window,{preview:{stage,roads,net,p,hero,j,save,atlas,hud,menu,sound,traffic,world,go,draw,move,action,pause:(v:boolean)=>paused=v}})
+    Object.assign(window,{preview:{trip,stage,roads,net,p,hero,j,save,atlas,hud,menu,sound,traffic,world,go,draw,move,action,pause:(v:boolean)=>paused=v}})
   }
   requestAnimationFrame(loop)
 }

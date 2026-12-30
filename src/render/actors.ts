@@ -6,16 +6,18 @@ import { makePerson, posePerson } from '../models/street.ts'
 import {Residents} from './residents.ts'
 import type {ImpactCar} from '../game/pedestrian-impact.ts'
 import {Trams} from './trams.ts'
+import {LineCars} from './line-cars.ts'
 import { clamp, dist2, TAU, type Vec } from '../math.ts'
 import type { Player } from '../game/player.ts'
 import type { Vehicle } from '../game/physics.ts'
 import {carVisibility,ParkedGrades} from './car-view.ts'
 import {signalRed,TRAFFIC_VIEW,type Traffic} from '../game/traffic.ts'
 import type { Stage } from './stage.ts'
+import {lampPower} from '../game/car-damage.ts'
 import { CarEffects } from './car-effects.ts'
 import { groundY } from './streets.ts'
 import type { Online } from '../net/client.ts'
-import { bitBrake,bitFoot,bitSiren } from '../net/protocol.ts'
+import { bitAway,bitBrake,bitFoot,bitMetro,bitTransit,bitSiren } from '../net/protocol.ts'
 
 function softTexture(shape:'car'|'spot'|'haze'|'skid') {
   const size=128
@@ -95,6 +97,7 @@ export class Actors {
   private residents=new Residents()
   private friendCars:ImpactCar[]=[]
   private trams=new Trams()
+  private lineCars:LineCars
   private shadows:Decals
   private halo:Decals
   private glow:Decals
@@ -116,11 +119,13 @@ export class Actors {
     this.spots=new Decals(stage.scene,'haze',108,.39,true)
     this.tracks=new Decals(stage.scene,'skid',240,.49)
     this.dust=new Decals(stage.scene,'haze',64,.28)
+    this.lineCars=new LineCars({shadows:this.shadows,halo:this.halo,glow:this.glow,spots:this.spots})
     this.allDecals=[this.shadows,this.glow,this.halo,this.spots,this.tracks,this.dust]
   }
 
-  private car(v:Vehicle,player:boolean,brake:boolean,police:boolean,roll=0,pitch=0,friend=-1,parked=false,visibility=1){
-    const key=v.kind+':'+v.color
+  private car(v:Vehicle,player:boolean,brake:boolean,police:boolean,roll=0,pitch=0,friend=-1,parked=false,visibility=1,riders:0|1|2=parked?0:1){
+    const dents=v.dents??0
+    const key=v.kind+':'+v.color+(v.kind==='bike'?':'+riders:'')
     const {x,z,heading:h}=v
     // Между пакетами положение друга продолжаем по местному профилю.
     const ramp=player||friend>=0?crossingPose(this.stage.roads,x,z,h,v.kind):undefined
@@ -133,7 +138,7 @@ export class Actors {
     if(player) {
       if(key!==this.current || !this.playerCar){
         if(this.playerCar)this.stage.scene.remove(this.playerCar)
-        this.playerCar=makeCar(v.kind,v.color,true)
+        this.playerCar=makeCar(v.kind,v.color,true,riders)
         this.effects.attach(this.playerCar)
         this.stage.scene.add(this.playerCar)
         this.current=key
@@ -145,7 +150,7 @@ export class Actors {
       const o=this.friends[friend]
       if(o.key!==key || !o.car){
         if(o.car)this.stage.scene.remove(o.car)
-        o.car=makeCar(v.kind,v.color,true)
+        o.car=makeCar(v.kind,v.color,true,riders)
         o.fx??=new CarEffects()
         o.fx.attach(o.car)
         this.stage.scene.add(o.car)
@@ -157,7 +162,7 @@ export class Actors {
     } else {
       let m=this.autos.get(key)
       if(!m) {
-        const car=makeCar(v.kind,v.color).children[0] as T.Mesh
+        const car=makeCar(v.kind,v.color,false,riders).children[0] as T.Mesh
         m=new T.InstancedMesh(car.geometry,car.material,36)
         m.name=key
         m.count=0;m.receiveShadow=true
@@ -170,7 +175,7 @@ export class Actors {
         matrix.rotation.set(pitch,-h,roll,'YXZ')
         matrix.scale.setScalar(1)
         matrix.updateMatrix()
-        m.setColorAt(m.count,color.setScalar(visibility))
+        m.setColorAt(m.count,color.setRGB(visibility,dents&0xffff,dents>>>16))
         m.setMatrixAt(m.count++,matrix.matrix)
       }
     }
@@ -182,16 +187,18 @@ export class Actors {
     const n=Math.max(this.stage.night,clamp((-y-2)*.24,0,.8))
     const active=!parked&&(player||friend>=0||brake||n>.1)
     if(active)for(const side of [-1,1]){
+      if(front.x===0&&side===-1)continue
       const rx=x+side*rear.x*cs-sn*rear.z,rz=z+side*rear.x*sn+cs*rear.z
       const ax=x+side*front.x*cs-sn*front.z,az=z+side*front.x*sn+cs*front.z
       const d=brake?1.18:.66
+      const headlight=visibility*lampPower(dents,side),taillight=visibility*lampPower(dents,side,true)
       const toward=(this.stage.camera.position.x-x)*sn-(this.stage.camera.position.z-z)*cs
-      if(toward<0&&(brake||n>.09))this.halo.add(rx-sn*.09,y+rear.y,rz+cs*.09,h,d,d*.68,0xff250c,((brake?.76:.22)+n*.57)*visibility)
-      if(toward>0 && n>.09)this.halo.add(ax+sn*.09,y+front.y,az-cs*.09,h,.82+n,.61+n,0xffefd7,1.3*n*visibility)
-      if(brake||n>.1) this.glow.add(rx-sn*.35,y+.036,rz+cs*.35,h,2,2.1,0xf32a0f,(brake?.69:.29)*visibility)
+      if(toward<0&&(brake||n>.09))this.halo.add(rx-sn*.09,y+rear.y,rz+cs*.09,h,d,d*.68,0xff250c,((brake?.76:.22)+n*.57)*taillight)
+      if(toward>0 && n>.09)this.halo.add(ax+sn*.09,y+front.y,az-cs*.09,h,.82+n,.61+n,0xffefd7,1.3*n*headlight)
+      if(brake||n>.1) this.glow.add(rx-sn*.35,y+.036,rz+cs*.35,h,2,2.1,0xf32a0f,(brake?.69:.29)*taillight)
       if(n>.01){
         const power=player?n:.56*n
-        this.spots.add(ax+sn*3.7,y+.038,az-cs*3.7,h,3.8,11.5,0xffe6b3,power*visibility)
+        this.spots.add(ax+sn*3.7,y+.038,az-cs*3.7,h,3.8,11.5,0xffe6b3,power*headlight)
       }
     }
     if(police){
@@ -212,8 +219,9 @@ export class Actors {
     const h=m.heading,dx=Math.sin(h),dz=-Math.cos(h)
     if(skidding && distance>.27) {
       this.lastSkid={x:m.x,z:m.z}
-      for(const side of [-.77,.77]){
-        const x=m.x-dz*side-dx*1.41,z=m.z+dx*side-dz*1.41
+      const bike=player.vehicle.kind==='bike',axle=bike?.65:1.41
+      for(const side of bike?[0]:[-.77,.77]){
+        const x=m.x-dz*side-dx*axle,z=m.z+dx*side-dz*axle
         const level=crossingPose(this.stage.roads,x,z,h)?.y??m.y
         this.trails.push({x,z,y:level+.012,heading:h,len:clamp(distance,.33,1.5)+.1,life:5})
         if(this.smoke.length<40)this.smoke.push({x,z,y:m.y+.18,heading:Math.random()*TAU,len:1.55,life:.86})
@@ -248,16 +256,19 @@ export class Actors {
     for(const mesh of this.autos.values())mesh.count=0
     for(const d of this.allDecals)d.reset()
     if(this.playerCar)this.playerCar.visible=false
-    this.playerBody.visible=hero.walking
-    if(hero.walking) {
+    this.playerBody.visible=hero.walking&&!hero.riding
+    if(this.playerBody.visible) {
       this.playerBody.position.set(m.x,m.y+ground(m.x,m.z),m.z)
       this.playerBody.rotation.y=-m.heading
       posePerson(this.playerBody,m.steps,m.speed)
       this.shadows.add(m.x,m.y+.01,m.z,m.heading,.79,.98,0x282426)
-    } else {
+    } else if(!hero.walking){
       const car=hero.vehicle
-      this.car({x:m.x,y:m.y,z:m.z,heading:m.heading,...car},true,m.brake,car.kind==='police'&&m.boosting)
-      this.effects.update(car.kind,dt,m.speed,m.steer,stage.night,m.brake,m.roll,m.pitch)
+      const bike=car.kind==='bike'
+      const riders=bike&&(net.driver||net.passengerOf(net.id))?2:1
+      this.car({x:m.x,y:m.y,z:m.z,heading:m.heading,...car},true,m.brake,car.kind==='police'&&m.boosting,
+        bike?m.roll:0,0,-1,false,1,riders)
+      this.effects.update(car.kind,dt,m.speed,m.steer,stage.night,m.brake,bike?0:m.roll,m.pitch,car.dents)
     }
     for(const o of this.friends)if(o){
       if(o.car)o.car.visible=false
@@ -265,8 +276,9 @@ export class Actors {
     }
     this.friendCars.length=0
     for(const f of net.friends.values()){
-      if(f.id===net.driver||dist2(f,m)>185**2)continue
-      const {x,y,z,h,k,c,f:flags,vx,vz}=f.pose
+      if(f.id===net.driver||f.pose.f&(bitMetro|bitTransit)||dist2(f,m)>185**2)continue
+      const {x,y,z,h,k,c,f:flags}=f.pose
+      const vx=flags&bitAway?0:f.pose.vx,vz=flags&bitAway?0:f.pose.vz
       const o=this.friends[f.slot]??={step:0}
       if(flags&bitFoot){
         if(!o.body){
@@ -281,15 +293,18 @@ export class Actors {
         posePerson(o.body,o.step,speed)
         this.shadows.add(x,y+.01,z,h,.79,.98,0x282426)
       }else {
-        const vehicle={x,y,z,heading:h,kind:k,color:c,vx,vz}
+        const vehicle={x,y,z,heading:h,kind:k,color:c,vx,vz,dents:f.pose.dents}
         this.friendCars.push(vehicle)
-        this.car(vehicle,false,!!(flags&bitBrake),!!(flags&bitSiren),0,0,f.slot)
-        o.fx!.update(k,dt,vx*Math.sin(h)-vz*Math.cos(h),0,stage.night,!!(flags&bitBrake))
+        this.car(vehicle,false,!!(flags&bitBrake),!!(flags&bitSiren),f.pose.lean??0,0,f.slot,false,1,
+          k==='bike'&&net.passengerOf(f.id)?2:1)
+        o.fx!.update(k,dt,vx*Math.sin(h)-vz*Math.cos(h),0,stage.night,!!(flags&bitBrake),0,0,f.pose.dents)
       }
     }
     const lights=stage.materials.lights
     lights.car.value.set(m.x,m.z,Math.sin(m.heading),-Math.cos(m.heading))
-    lights.lamps.value=hero.walking?0:Math.max(stage.night*.91,clamp((-m.y-2)*.21,0,.7))
+    const dents=hero.vehicle.dents??0
+    lights.lamps.value=hero.walking?0:Math.max(stage.night*.91,clamp((-m.y-2)*.21,0,.7))*
+      (lampPower(dents,-1)+lampPower(dents,1))*.5
     const range=stage.lowDetail&&visible===98?118:TRAFFIC_VIEW
     for(const c of traffic.cars){
       if(!c.active)continue
@@ -309,6 +324,7 @@ export class Actors {
       }
     }
     this.trams.update(stage,m,traffic.trams.cars,this.shadows)
+    this.lineCars.update(stage,m,traffic.buses.cars,dt)
     this.residents.update(stage,m,net.active?net.time*.001:this.clock,this.shadows,dt,
       hero.walking?undefined:{x:m.x,y:m.y,z:m.z,heading:m.heading,kind:hero.vehicle.kind,vx:m.vx,vz:m.vz},
       traffic.cars,this.friendCars)

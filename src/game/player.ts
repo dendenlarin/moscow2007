@@ -11,22 +11,27 @@ import {driveway} from '../world/access.ts'
 import { drivingOffset } from '../world/route.ts'
 import { CityData, HOUSE, WATER, yardAsphalt } from '../world/tiles.ts'
 import type { Parked, Block } from '../render/streets.ts'
-import {bitBrake,bitBoost,type Pose} from '../net/protocol.ts'
+import {addDent,readDents} from './car-damage.ts'
+import {bitBrake,bitBoost,type Bump,type Impact,type Pose} from '../net/protocol.ts'
 import type { Driver } from './traffic.ts'
 import type { Coach } from './trams.ts'
 import { collideBox, collidePolygon, type Control, Motion, SurfaceContacts } from './physics.ts'
 import { clearContact, collideCar, contactMotion, stepParkedContact, writeContactPose } from './car-contact.ts'
 
+type Barrier=Pick<Coach,'x'|'y'|'z'|'d'|'w'|'ux'|'uz'|'heading'|'speed'>
+
 export interface Street {
   parked:Parked[]
   obstacles:Block[]
 }
-export interface CarInfo { kind: CarKind;color:number }
+export interface CarInfo { kind: CarKind;color:number;dents?:number }
 export type FreeCar = Parked | Driver
 
 export class Player {
   motion=new Motion()
   walking=false
+  inMetro=false
+  riding=false
   car:CarInfo={kind:'sedan',color:0xc9291b}
   // Собственная машина остаётся в гараже и сохранении.
   passenger?:CarInfo
@@ -54,6 +59,7 @@ export class Player {
   private screenRoad=''
   private readonly city:CityData
   readonly roads:Roads
+  onBump?:(msg:Bump)=>void
   events: {message:(s:string)=>void;hit:(strength:number)=>void;reward:()=>void}={message:()=>{},hit:()=>{},reward:()=>{}}
 
   constructor(roads:Roads,world:CityData,p:RoadPoint){
@@ -69,7 +75,7 @@ export class Player {
 
   teleport(place:RoadPoint) {
     if(this.walking && this.emptyCars.length)this.emptyCars.pop()
-    this.walking=false
+    this.walking=this.inMetro=this.riding=false
     this.inGallery=false
     this.road=place
     this.safe=place
@@ -77,7 +83,7 @@ export class Player {
     const id=place.id
     const offset=drivingOffset(this.roads,id,Math.min(1,((this.roads.attr[id]>>>4)&15)-1))
     const pt=place.court===undefined?this.roads.point(id,place.t,offset):place
-    this.motion.snap({...pt,y:pt.y+.09})
+    this.motion.snap({...pt,y:pt.y+.09,kind:this.car.kind})
     this.prior={x:Infinity,z:Infinity}
     this.offRoad=false
     this.screenRoad=pt.court===undefined?this.roads.name(id)||'Москва':driveway
@@ -119,6 +125,8 @@ export class Player {
       this.invalidateCars()
       m.stop()
     }
+    this.passenger.dents=readDents(p.dents)
+    m.roll=p.lean??0
     m.x=p.x;m.z=p.z;m.y=p.y;m.heading=p.h
     m.vx=p.vx;m.vz=p.vz
     m.speed=p.vx*Math.sin(p.h)-p.vz*Math.cos(p.h)
@@ -171,7 +179,7 @@ export class Player {
         }
       }
       if(!place){this.events.message('Нет места у дверей');return}
-      this.emptyCars.push({...this.car,x:m.x,z:m.z,heading:m.heading,y:m.y,key:'mine-'+this.parkedId++})
+      this.emptyCars.push({...this.car,damage:this.damage,x:m.x,z:m.z,heading:m.heading,y:m.y,key:'mine-'+this.parkedId++})
       if(this.emptyCars.length>18)this.emptyCars.shift()
       m.x=place.x;m.z=place.z
       m.stop()
@@ -190,9 +198,10 @@ export class Player {
       } else {
         this.taken.add(vehicle.key)
         this.wanted=Math.max(this.wanted,16)
-        this.damage=0
       }
-      this.car={kind:vehicle.kind,color:vehicle.color}
+      this.damage=vehicle.damage??0
+      this.impactTime=0
+      this.car={kind:vehicle.kind,color:vehicle.color,dents:readDents(vehicle.dents)}
       m.snap(vehicle)
       this.walking=false
       this.prior.x=Infinity
@@ -200,7 +209,7 @@ export class Player {
     this.vehicles(street,traffic)
   }
 
-  private collideWorld(m:Motion,street:Street,trams?:Coach[]) {
+  private collideWorld(m:Motion,street:Street,trams?:readonly Barrier[]) {
     const hero=m===this.motion,walking=hero&&this.walking,hit=this.surfaces
     const dims=CAR_SIZE[m.kind]
     const r=walking?.31:dims.width*.43
@@ -239,12 +248,16 @@ export class Player {
   }
 
   private bump(m:Motion,other:FreeCar){
+    const x=m.x-other.x,z=m.z-other.z,vx=m.vx,vz=m.vz,yaw=m.yaw
     const hit=collideCar(m,other)
+    if(hit>.2&&m===this.motion&&this.onBump&&'active' in other){
+      this.onBump({type:'bump',id:other.id,dx:x,dz:z,h:Math.atan2(Math.sin(m.heading),Math.cos(m.heading)),vx,vz,yaw})
+    }
     if(hit>0&&!this.moving.includes(other))this.moving.push(other)
     return hit
   }
 
-  private collide(dt:number,street:Street,traffic:Driver[],trams?:Coach[]) {
+  private collide(dt:number,street:Street,traffic:Driver[],trams?:readonly Barrier[]) {
     const m=this.motion,lists=[this.cached,traffic]
     // Вне аварии обходим только пары с игроком. Задетые машины могут
     // передать удар соседу и упереться в стену. NPC уже двигались в Traffic.
@@ -295,7 +308,14 @@ export class Player {
       writeContactPose(car,body)
     }
     this.collideWorld(m,street,trams)
+    this.acceptImpact(carImpact)
+  }
+
+  private acceptImpact(carImpact:number){
+    const m=this.motion
     if(!this.walking && m.lastImpact>3 && this.impactTime<=0) {
+      const {x,z,nx,nz}=m.contact
+      this.car.dents=addDent(this.car.dents??0,this.car.kind,m.lastImpact,x,z,nx,nz)
       this.impactTime=.37
       this.events.hit(m.lastImpact)
       this.damage=clamp(this.damage+Math.min(32,(m.lastImpact-2)*1.12),0,100)
@@ -303,7 +323,27 @@ export class Player {
     }
   }
 
-  update(dt:number,input:Control,camYaw:number,wet:number,street:Street,traffic:Driver[],trams?:Coach[]){
+  repair(){
+    this.damage=0
+    this.car.dents=0
+    const car=this.emptyCars.at(-1)
+    if(car&&(this.walking||this.passenger)){car.dents=car.damage=0}
+  }
+
+  roomImpact(u:Impact){
+    const m=this.motion
+    if(this.walking||this.passenger||this.car.kind!==u.k||dist2(m,u)>14**2)return
+    m.x+=u.dx;m.z+=u.dz
+    m.vx+=u.dvx;m.vz+=u.dvz;m.yaw=clamp(m.yaw+u.yaw,-3.6,3.6)
+    const limit=86/Math.max(86,Math.hypot(m.vx,m.vz))
+    m.vx*=limit;m.vz*=limit
+    const {x,z,nx,nz}=u.contact,c=Math.cos(m.heading),s=Math.sin(m.heading)
+    m.lastImpact=0
+    m.afterImpact(u.speed,x*c-z*s,z*c+x*s,nx*c-nz*s,nz*c+nx*s)
+    this.acceptImpact(u.speed)
+  }
+
+  update(dt:number,input:Control,camYaw:number,wet:number,street:Street,traffic:Driver[],trams?:readonly Barrier[]){
     if(this.passenger)return
     const m=this.motion,g=this.roads
     this.impactTime-=dt

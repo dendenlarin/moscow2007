@@ -32,7 +32,10 @@ test('У дворовых линий есть реальный асфальт, �
     const p={x:(u.x+v.x)*.5,z:(u.z+v.z)*.5}
     assert.ok(roads.stop(p,3))
   }
-  assert.ok(length>68000&&data.gates.length>440)
+  // Несколько привязок к одному звену, например вдоль арки, не дают
+  // новых направлений выезда. Считаем разные рёбра уличного графа.
+  assert.ok(length>91000)
+  assert.ok(new Set(data.gates.map(([,id])=>id)).size>400)
   const reachable=new Set<number>()
   for(const [n,id,t] of data.gates){
     const p=roads.point(id,t)
@@ -86,6 +89,24 @@ test('К адресу в глубине квартала можно подъех
   assert.ok(home.target.court!==undefined)
   assert.ok(distance(home.target,home.house)<53)
   assert.equal(find('Тверская 15',places.tverskaya).target.court,undefined)
+  // Важен выход дорожки на проезд, в том числе когда глухой участок
+  // ограды или сама улица ближе к центру корпуса.
+  const gates:[string,number,number][]=[
+    ['Шверника 16А',-1867.1,6711.1],
+    ['Новочерёмушкинская 3',-1953.2,6684.8],
+    ['Вавилова 51',-3431.4,6393.2],
+    ['Новочерёмушкинская 39 к3',-2780.9,8343.8],
+    ['Винокурова 13А',-1781.7,6910.8],
+    ['Большая Черёмушкинская 14А',-1978.8,7252.8],
+    ['Ферсмана 7А',-2939.8,6218],
+    ['Кедрова 22 к1',-2791.1,7717.9]
+  ]
+  for(const [name,x,z] of gates){
+    const house=book.exact(name,{x,z})
+    assert.ok(house,name)
+    const p=approach(roads,house)?.target
+    assert.ok(p&&p.court!==undefined&&distance(p,{x,z})<.1,name)
+  }
 })
 
 test('Навигатор замечает прямой угол даже с коротким стыком двух планов',()=>{

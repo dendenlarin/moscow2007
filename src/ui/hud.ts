@@ -1,3 +1,4 @@
+import type {Commute} from '../game/commute.ts'
 import {elevation} from '../world/relief.ts'
 import { clamp,formatDistance,TAU } from '../math.ts'
 import type { Player } from '../game/player.ts'
@@ -74,7 +75,7 @@ function content(){
     </button>
     <div id="bottom-left">
       <button data-do="map" id="location" title="Карта Москвы · M">
-        <span class="street-info"><span id="road">Тверская улица</span><span class="map-link">${icon('map',16)} Карта <kbd>M</kbd><span id="altimeter" title="Высота дороги над уровнем моря">${icon('relief',15)} <span id="meters-high"></span></span></span></span>
+        <span class="street-info"><span id="road">Тверская улица</span><span id="ride-goal"></span><span class="map-link">${icon('map',16)} Карта <kbd>M</kbd><span id="altimeter" title="Высота дороги над уровнем моря">${icon('relief',15)} <span id="meters-high"></span></span></span></span>
         <span class="mini"><canvas id="mini" aria-label="Мини-карта"></canvas></span>
       </button>
       <button data-do="map" id="guidance" hidden>
@@ -93,6 +94,7 @@ function content(){
       </button>
       <button class="garage-link" data-do="garage">${icon('garage',16)} Гараж <kbd>G</kbd></button>
     </div>
+    <button id="through" class="glass" data-do="through" hidden></button>
     <button id="walking" data-do="interact" hidden></button>
     <div id="keys" class="glass">
       ${key('W A S D','Ехать')}${key('Пробел','Ручник')}${key('Shift','Ускорение')}${key('F','Выйти')}${key('C','Камера')}
@@ -139,8 +141,8 @@ export class Hud {
     document.querySelector('.sound-btn')!.innerHTML=icon(off?'mute':'audio',18)
     $('dial').classList.toggle('off',!station)
   }
-  draw(hero:Player,j:Journey,traffic:Traffic,stage:Stage,s:Settings,dt:number,yaw:number,snap=false){
-    this.mini.draw(hero,j,traffic,yaw,stage.clock,snap)
+  draw(hero:Player,j:Journey,traffic:Traffic,stage:Stage,s:Settings,dt:number,yaw:number,snap=false,trip?:Commute){
+    if(!hero.inMetro)this.mini.draw(hero,j,traffic,yaw,stage.clock,snap)
     if(this.hitStamp>0) {
       this.hitStamp=Math.max(0,this.hitStamp-dt*1.55)
       $('flash').style.opacity=String(this.hitStamp)
@@ -163,10 +165,13 @@ export class Hud {
     this.updateIn-=dt
     if(!snap && this.updateIn>0)return
     this.updateIn=.045
+    if(hero.inMetro&&trip)this.mini.metro(trip,yaw)
+    document.body.classList.toggle('subway',hero.inMetro)
+    document.body.classList.toggle('cab-view',!!trip?.cab)
     const speed=hero.speedKmh
     const job=j.contract
     const net=this.atlas.net,driver=net.friends.get(net.driver)
-    document.body.classList.toggle('passenger',!!driver)
+    document.body.classList.toggle('passenger',!!driver||hero.riding)
     $('keys').classList.toggle('gone',!!driver || !s.hints || this.hint>4.5 || !!j.target || hero.walking)
     label('cash',hero.cash.toLocaleString('ru-RU'))
     label('clock',duration(s.minutes))
@@ -179,17 +184,19 @@ export class Hud {
     if(s.fps)label('fps',stage.fps+' FPS')
     show('wanted',hero.wanted>0)
     if(hero.wanted>0)label('wanted-time',duration(Math.ceil(hero.wanted)))
-    show('objective',!!job)
+    show('objective',!!job&&!hero.inMetro)
     if(job){
       label('obj-text',job.title+'  ·  '+j.summary)
       label('obj-time',!j.moving?'СТАРТ':duration(job.seconds?Math.ceil(j.remaining):j.time))
       $('obj-time').classList.toggle('urgent',!!job.seconds && j.remaining<30)
     }
-    const street=hero.street
+    const street=trip?.title??hero.street
     label('road',street)
+    const goal=hero.inMetro?trip?.alight?.name:trip?.ride.stop?.label
+    label('ride-goal',goal?'Выход · '+goal:'')
     label('meters-high',Math.round(elevation(p.x,p.z)+p.y)+' м')
-    show('guidance',!!j.target)
-    if(j.target){
+    show('guidance',!!j.target&&!hero.inMetro)
+    if(j.target&&!hero.inMetro){
       const g=j.route,near=g && !!g.direction && g.nextTurn<490
       const end=!near && j.meters<100
       const turn=near?g.direction:0
@@ -204,6 +211,9 @@ export class Hud {
       const next=near?(g.street||(turn<0?'Налево':'Направо')):!g?'До цели по прямой':j.label
       label('street-to',next)
     }
+    const onward=trip?.nextAction
+    show('through',!!onward)
+    if(onward)label('through','E · '+onward)
     show('walking',hero.walking||!!driver)
     if(driver)label('walking',speed>9?'За рулём · '+driver.name:'E · Выйти  /  За рулём · '+driver.name)
     if(!hero.walking){
@@ -214,6 +224,8 @@ export class Hud {
       $('health').classList.toggle('danger',hero.damage>65)
       $('dash').classList.toggle('boosting',p.boosting)
     }else{
+      const action=trip?.hint
+      if(action){label('walking',action);return}
       const near=hero.nearestParked.some(c=>Math.hypot(p.x-c.x,p.z-c.z)<4.8)
       const offer=net.nearSeat()
       const hint=offer&&!offer.reason?'E · Пассажиром  /  '+offer.friend.name:

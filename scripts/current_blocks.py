@@ -17,12 +17,21 @@ from scenery import exterior
 
 # Те же биты в src/world/houses.ts. Назначение не зависит от высоты,
 # возраста, цвета фасада или от того, сохранился ли адрес в реестре.
-GARAGE,SCHOOL,NURSERY,COLLEGE,RETAIL=(1<<i for i in range(16,21))
+GARAGE,SCHOOL,NURSERY,COLLEGE,RETAIL,SKYBRIDGE=(1<<i for i in range(16,22))
 EDUCATION={'school':SCHOOL,'kindergarten':NURSERY,'college':COLLEGE}
+
+
+def open_below(row):
+    # У АЗС 99234498 контур задаёт кровлю. Колонки и кассу учитывает
+    # src/world/academic-fuel.ts, а проезд 314797474 проходит между ними.
+    if row[7]&SKYBRIDGE:return True
+    return row[2]==99234498%65536 and row[12]=='проспект 60-летия Октября' and row[13]=='19А'
 
 
 def purpose(t):
     kind=t.get('building')
+    # Галереи над проездами между корпусами на Вавилова, 21 и 23.
+    if kind=='bridge':return SKYBRIDGE
     if kind in ('garage','garages','garage_boxes','parking') or t.get('parking')=='multi-storey':
         return GARAGE
     if kind in EDUCATION:return EDUCATION[kind]

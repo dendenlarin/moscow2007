@@ -1,3 +1,4 @@
+import {schoolLaneHome} from './school-lane-yards.ts'
 import {approach,frontage} from './storefronts.ts'
 import {oldBalcony,porch,services} from './housing-details.ts'
 import {avenueFloor,archedWindows} from './profsoyuznaya.ts'
@@ -219,7 +220,8 @@ export function apartments(b:Batch,f:Feature,plates?:Address[]) {
   const hasDoors=!!(f.entrances??f.estimatedDoors)
   const shops=district&&detail?frontage(f):undefined
   const doorsOn=hasDoors&&district&&detail?doorwayOffsets(b,f):undefined
-  const stairWindows=!!doorsOn&&cheryomushkiStairs(f)
+  const laneHome=doorsOn&&schoolLaneHome(f)
+  const stairWindows=!!laneHome||!!doorsOn&&cheryomushkiStairs(f)
   let first=0
   if(!hasDoors&&detail){
     for(let i=0,j=f.p.length-2;i<f.p.length;j=i,i+=2){
@@ -304,6 +306,7 @@ export function apartments(b:Batch,f:Feature,plates?:Address[]) {
         const x=(col+.5-cols/2)*dx
         const span=Math.min(2.71,dx*.83,w-2*Math.abs(x)-.27)
         if(span<1.55)continue
+        if(laneHome&&stairs?.some(u=>Math.abs(u-x)<span*.5+1.2))continue
         for(let j=1;j<rows;j++){
           oldBalcony(a,x,floor+j*pitch,span,pitch,seed+k*37+j*13,j===rows-1,j<4)
         }

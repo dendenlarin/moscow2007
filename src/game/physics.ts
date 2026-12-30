@@ -1,17 +1,20 @@
 import { shapes, type CarKind } from '../models/cars/spec.ts'
 import { area, clamp, ease, inside, mix, along, type Ring, type Vec } from '../math.ts'
 
-export type Vehicle = Vec & {y:number;heading:number;kind:CarKind;color:number}
+export type Vehicle = Vec & {y:number;heading:number;kind:CarKind;color:number;dents?:number;damage?:number}
 export type Control = { steer:number;gas:number;handbrake:boolean;boost:boolean }
 export const idle:Control={steer:0,gas:0,handbrake:false,boost:false}
 export const power:Record<CarKind,[number,number,number]>={
   sedan:[8.55,59,1],classic:[5.5,43,1.04],hatch:[6.75,47,1.13],
-  suv:[7.2,50,.92],van:[4.55,37,.79],taxi:[7.1,50,.99],bus:[3.35,29,.54],police:[8.1,57,1.05]
+  suv:[7.2,50,.92],van:[4.55,37,.79],taxi:[7.1,50,.99],bus:[3.35,29,.54],police:[8.1,57,1.05],
+  wagon:[5.15,41,1.02],compact:[4.95,39,1.23],delivery:[3.92,35,.76],
+  executive:[8.7,62,.94],trail:[5.8,43,1.07],bike:[11.7,61,1.26]
 }
 
 // Игровые массы в кг. Момент инерции прямоугольника относительно центра кузова.
 export const carMass:Record<CarKind,number>={
-  sedan:1480,classic:1040,hatch:1080,suv:2180,van:2520,taxi:1560,bus:10500,police:1260
+  sedan:1480,classic:1040,hatch:1080,suv:2180,van:2520,taxi:1560,bus:10500,police:1260,
+  wagon:1170,compact:760,delivery:2350,executive:1950,trail:1330,bike:282
 }
 function inverseInertia(kind:CarKind){
   const {body,length}=shapes[kind]
@@ -35,6 +38,7 @@ export class Motion {
   pitch=0
   roll=0
   lastImpact=0
+  contact={x:0,z:0,nx:0,nz:0}
   brake=false
   drift=false
   boosting=false
@@ -91,7 +95,8 @@ export class Motion {
     if(input.gas<0)speed=Math.max(speed,-11.8)
     speed=Math.min(speed,maxSpeed*1.17)
     this.skid=Math.max(0,this.skid-dt)
-    const grip=drift?1.22:mix(13.6,3.8,Math.min(1,this.skid*6))*traction
+    // После бокового толчка шины набирают сцепление постепенно.
+    const grip=drift?1.22:mix(13.6,1.58,Math.min(1,this.skid*6))*traction
     const side=lateral*Math.exp(-dt*grip)
     // На ручнике траектория сохраняет инерцию, кузов доворачивается независимо.
     const blend=drift?.18:.61
@@ -102,7 +107,8 @@ export class Motion {
     this.z+=this.vz*dt
     this.speed=speed; this.slip=side
     this.drift=drift || Math.abs(side)>3.3
-    this.roll=mix(this.roll,clamp(-this.yaw*speed*.0037,-.071,.071),ease(9,dt))
+    const bank=kind==='bike'?clamp(-Math.atan(this.steeringYaw*speed/13),-.55,.55):clamp(-this.yaw*speed*.0037,-.071,.071)
+    this.roll=mix(this.roll,bank,ease(kind==='bike'?6.8:9,dt))
     this.pitch=mix(this.pitch,clamp((df-Math.sign(speed)*slow)*.0035,-.05,.043),ease(6,dt))
     const normalized=Math.abs(speed)*59/maxSpeed
     const gear=speed<-.25?-1:normalized<11?1:normalized<20?2:normalized<31?3:normalized<44?4:5
@@ -124,12 +130,16 @@ export class Motion {
     this.steps+=this.speed*dt*3.59
   }
 
-  private afterImpact(speed:number) {
+  afterImpact(speed:number,dx:number,dz:number,nx:number,nz:number) {
     const s=Math.sin(this.heading),c=Math.cos(this.heading)
     this.speed=s*this.vx-c*this.vz
     this.slip=c*this.vx+s*this.vz
-    this.skid=Math.max(this.skid,clamp((speed-2)*.028,0,.52))
-    if(speed>.2)this.lastImpact=Math.max(this.lastImpact,speed)
+    this.skid=Math.max(this.skid,clamp((speed-2)*.048,0,.62))
+    if(speed>.2&&speed>this.lastImpact){
+      this.lastImpact=speed
+      this.contact.x=dx*c+dz*s;this.contact.z=dz*c-dx*s
+      this.contact.nx=nx*c+nz*s;this.contact.nz=nz*c-nx*s
+    }
   }
 
   // Нормаль направлена от второго тела к этому. Для стены и вагона
@@ -156,10 +166,10 @@ export class Motion {
     normal=Math.max(normal,(closing*(1+restitution)-turnA*an+turnB*bn)/(ma+mb))
     const ix=normal*nx-tangent*nz,iz=normal*nz+tangent*nx
     this.vx+=ix*ma;this.vz+=iz*ma;this.yaw+=turnA
-    this.afterImpact(closing)
+    this.afterImpact(closing,ax,az,nx,nz)
     if(b){
       b.vx-=ix*mb;b.vz-=iz*mb;b.yaw+=turnB
-      b.afterImpact(closing)
+      b.afterImpact(closing,bx,bz,-nx,-nz)
     }
     return closing
   }

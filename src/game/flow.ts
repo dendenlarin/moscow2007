@@ -7,6 +7,7 @@ import type {Driver,Focus} from './traffic.ts'
 export const MAX_STEP=3
 const cell=56
 const vertical=2.5
+export const signalRed=(heading:number,time:number)=>((Math.floor(time/11)+(Math.abs(Math.sin(heading))>.71?1:0))&1)===0
 
 class Box {
   x=0;z=0;y=0
@@ -61,7 +62,7 @@ function consider(a:Body,b:Box){
   const reach=a.l+b.l*ac+b.w*as
   const across=a.w+b.w*ac+b.l*as
   if(!(b instanceof Body)){
-    if(forward>0&&Math.abs(side)<across+.32)
+    if(forward>=reach&&Math.abs(side)<across+.32)
       a.follow(forward-reach,Math.max(0,b.speed*cos),3.6)
     return
   }
@@ -75,14 +76,22 @@ function consider(a:Body,b:Box){
     o.exit&&o.exit.edge===c.edge&&o.exit.node!==c.from||
     exit&&o.exit&&exit.edge>=0&&exit.edge===o.exit.edge&&exit.node!==o.exit.node
   ))return
+  // В крутом повороте носы соседних машин могут смотреть друг на друга.
+  // Въехавший на выходное звено завершает манёвр первым. Реальное
+  // перемещение по-прежнему проверяется по обоим кузовам в move().
+  if(o.exit?.edge===c.edge&&o.exit.node===c.from&&Math.abs(o.exit.turn)>1)return
   if(exit&&exit.edge>=0){
     // На выходе с дуги нос уже близок к хвосту очереди, даже если
     // нынешнее направление пока не смотрит на ведущую машину.
-    if(exit.edge===o.edge&&exit.lane===o.lane&&exit.node===o.from){
+    // На резком изгибе две машины бок о бок срезают угол навстречу
+    // друг другу. Пропускаем первую, пока её зад не покинет поворот.
+    const tight=Math.abs(exit.turn)>1
+    if(exit.edge===o.edge&&exit.node===o.from&&(exit.lane===o.lane||tight&&o.done<b.l+2)){
       a.follow(a.remaining+o.done-a.l-b.l,b.speed)
       return
     }
-    if(o.exit&&exit.edge===o.exit.edge&&exit.node===o.exit.node&&exit.lane===o.exit.lane&&
+    if(o.exit&&exit.edge===o.exit.edge&&exit.node===o.exit.node&&
+      (exit.lane===o.exit.lane||tight&&c.edge===o.edge)&&
       (c.edge!==o.edge||c.lane!==o.lane)){
       const lead=a.remaining-b.remaining
       if(lead>0||lead===0&&c.id>o.id){
@@ -149,10 +158,12 @@ export class Flow {
   private slots:Body[]=[]
   private observers:Box[]=[]
 
-  begin(heroes:Focus[]){
+  begin(heroes:Focus[],buses:Focus[]=[]){
     this.cells.clear()
-    this.observers.length=heroes.length
-    for(let i=0;i<heroes.length;i++)(this.observers[i]??=new Box()).read(heroes[i])
+    let count=0
+    for(const h of heroes)if(!h.riding)(this.observers[count++]??=new Box()).read(h)
+    for(const bus of buses)(this.observers[count++]??=new Box()).read(bus)
+    this.observers.length=count
   }
 
   add(i:number,car:Driver,remaining:number){

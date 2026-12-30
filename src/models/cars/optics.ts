@@ -1,4 +1,4 @@
-import { Builder, Panel, type P, type UV, sides, black, rubber, steel, chrome, ice, red, amber, blue, paint, bevel, rectangle, TRIM, LENS, METAL } from './mesh.ts'
+import { Builder, Panel, type P, type UV, sides, black, rubber, steel, chrome, ice, red, amber, blue, paint, bevel, rectangle, BODY, TRIM, LENS, METAL } from './mesh.ts'
 import { bumperY, bumperDepth } from './body.ts'
 import { lettering } from './lettering.ts'
 
@@ -7,10 +7,12 @@ export const lampDepth = 0.034
 
 function plate(p: Panel, sign: number, x: number, y: number, depth: number) {
   const {kind,d} = p.m
+  if(kind==='bike')return
   const service = kind === 'police'
   const color = service ? 0xf3f6fa : 0x171f27
   const registrations = {sedan:'М709КН', classic:'А210КС', hatch:'Н909НА', taxi:'Т311АТ',
-    police:'А027М', suv:'К744ЕТ', van:'Т475СК', bus:'А144ХС'}
+    police:'А027М', suv:'К744ЕТ', van:'Т475СК', bus:'А144ХС',
+    wagon:'С482ОН', compact:'Е138АК', delivery:'Т628МК', executive:'В506НЕ', trail:'К359АВ'}
   p.rect(x,y,0.552,0.139,black,depth-0.007,TRIM,d ? 0.014 : 0)
   p.rect(x,y,0.52,0.113,service ? blue : p.m.tall ? 0xf8c745 : 0xf1f0e5,depth-0.004)
   p.rect(x+sign*0.148,y,0.008,0.111,color,depth-0.002)
@@ -21,6 +23,8 @@ function plate(p: Panel, sign: number, x: number, y: number, depth: number) {
     p.rect(x+sign*0.208,y-0.022,0.066,0.009,0xffffff,depth)
     p.rect(x+sign*0.208,y-0.031,0.066,0.009,blue,depth)
     p.rect(x+sign*0.208,y-0.04,0.066,0.009,red,depth)
+  } else if (p.m.light) {
+    p.rect(x-sign*0.049,y,0.294,0.042,steel,depth)
   } else {
     for (let i = 0; i < 6; i++)
       p.rect(x+sign*(i*0.059-0.201),y,0.028,i > 0 && i < 4 ? 0.066 : 0.046,color,depth)
@@ -30,6 +34,10 @@ function plate(p: Panel, sign: number, x: number, y: number, depth: number) {
 
 /** Вынесенная рамка с фаской, видимая сверху и с торцов. */
 function bezel(p: Panel, x: number, y: number, w: number, h: number, color: number, cap: number) {
+  if (p.m.light) {
+    p.rect(x,y,w,h,cap,0.022,LENS)
+    return
+  }
   const d = p.m.d
   const outline = (width: number, height: number) => d
     ? bevel(x,y,width,height,Math.min(0.026,height*0.17)) : rectangle(x,y,width,height)
@@ -44,6 +52,11 @@ function bezel(p: Panel, x: number, y: number, w: number, h: number, color: numb
 }
 
 function circular(p: Panel, x: number, y: number, radius: number, warm: boolean) {
+  if (p.m.light) {
+    p.disc(x,y,radius,radius,8,steel,0.026,METAL)
+    p.disc(x,y,radius*0.823,radius*0.823,8,warm ? 0xffeac3 : ice,lampDepth,LENS)
+    return
+  }
   const n = p.m.d ? 24 : 10
   const r = radius
   p.disc(x,y,r,r,n,chrome,0.026,METAL)
@@ -215,12 +228,91 @@ function rear(m: Builder) {
   }
 }
 
+function fleetFront(m: Builder) {
+  const p = m.end(-1), [x,y] = m.s.front, {kind,d} = m
+  const small = kind === 'compact', trail = kind === 'trail', formal = kind === 'executive'
+  const bright = formal || m.square
+  const width = small ? 0.486 : trail ? 0.824 : m.square ? 0.624 : 0.775
+  const height = small ? 0.106 : formal ? 0.254 : m.square ? 0.177 : 0.222
+  const center = y-(small ? 0.047 : formal ? 0.003 : 0.012)
+  p.rect(0,center,width,height,bright ? chrome : rubber,0.012,bright ? METAL : TRIM,d ? 0.021 : 0)
+  p.rect(0,center,width-0.041,height-0.03,black,0.015)
+  const bars = !d ? 1 : formal ? 13 : trail ? 5 : small ? 2 : 4
+  for (let i = 1; i <= bars; i++) {
+    const t = i/(bars+1)-0.5
+    if (formal && d) p.rect(t*width,center,0.015,height-0.037,chrome,0.019,METAL)
+    else p.rect(0,center+t*(height-0.023),width-0.048,0.015,bright ? chrome : steel,0.019,METAL)
+  }
+  for (const s of sides) {
+    const a = x*s
+    if (small || trail) {
+      if (trail) bezel(p,a,y,0.276,0.254,rubber,black)
+      circular(p,a,y,trail ? 0.113 : 0.104,true)
+      if (trail) p.rect(a,y+0.151,0.188,0.041,amber,lampDepth,LENS)
+      else p.rect(a+s*0.136,y-0.023,0.046,0.085,amber,lampDepth,LENS,d ? 0.013 : 0)
+    } else {
+      const w = m.square ? 0.374 : 0.414, h = m.square ? 0.164 : 0.181
+      bezel(p,a,y,w,h,bright ? chrome : rubber,black)
+      const u = a-s*0.032
+      p.rect(u,y,w-0.106,h-0.05,ice,lampDepth,LENS,d ? 0.009 : 0)
+      p.rect(a+s*(w/2-0.052),y,0.057,h-0.05,amber,lampDepth,LENS)
+      if (d) {
+        p.rect(u,y-h*0.247,w-0.122,0.017,0x93aebd,0.036,LENS)
+        for (let j = -4; j <= 4; j++) p.rect(u+j*0.029,y,0.005,h-0.057,0xb5cdd7,0.037,LENS)
+        if (formal) p.rect(a-s*0.083,y,0.016,h-0.032,chrome,0.038,METAL)
+      }
+    }
+    if (d && (formal || kind === 'delivery')) {
+      p.rect(s*m.w*0.634,bumperY(m),0.212,0.084,black,0.076,TRIM,0.012)
+      p.rect(s*m.w*0.634,bumperY(m),0.175,0.047,formal ? ice : 0xffdb8a,0.078,LENS)
+    }
+  }
+  plate(p,-1,0,bumperY(m),bumperDepth(m))
+}
+
+function fleetRear(m: Builder) {
+  const p = m.end(1), [x,y] = m.s.rear, {kind,d} = m
+  const formal = kind === 'executive', small = kind === 'compact', truck = kind === 'delivery'
+  const w = formal ? 0.456 : truck ? 0.259 : small ? 0.151 : 0.164
+  const h = formal || truck ? 0.171 : m.offroad ? 0.339 : 0.257
+  for (const s of sides) {
+    const a = x*s
+    bezel(p,a,y,w,h,black,0x701929)
+    if (small) p.disc(a,y,0.056,0.056,d ? 16 : 8,red,lampDepth,LENS)
+    else p.rect(a,y,w-0.034,h*0.417,red,lampDepth,LENS)
+    p.rect(a,y+h*0.307,w-0.034,h*0.169,amber,lampDepth,LENS)
+    p.rect(a,y-h*0.307,w-0.034,h*0.16,ice,lampDepth,LENS)
+    if (d) {
+      p.rect(a,y+h*0.102,w-0.067,0.009,0xff9187,0.036,LENS)
+      p.rect(s*m.w*0.671,bumperY(m),0.142,0.03,0xb62029,0.079,LENS)
+      for (let i = -2; i <= 2; i++)
+        p.rect(a+i*(w-0.049)/6,y,0.005,h*0.369,0xb71e29,0.037,LENS)
+    }
+  }
+  const px = m.offroad ? -0.317 : 0, py = m.offroad ? 0.685 : formal ? 0.711 : y-0.008
+  p.rect(px,py,0.565,0.157,paint.lower,0.008,BODY)
+  if (formal) p.rect(0,y+0.034,0.783,0.081,0x8c1f2c,0.011,LENS)
+  if (!m.offroad) p.rect(0,py+0.089,0.568,0.026,formal || m.square ? chrome : rubber,0.016,METAL)
+  plate(p,1,px,py,0.029)
+  if (d) {
+    const a = -m.w*0.62, v = m.low+0.043
+    m.block(a,v,m.b-0.043,0.072,0.058,0.226,steel,METAL)
+    p.disc(a,v,0.043,0.038,12,steel,0.071,METAL)
+    p.disc(a,v,0.034,0.029,12,black,0.073)
+  }
+}
+
 export function optics(m: Builder) {
   // Короткие защитные вставки задают край габарита обоих бамперов.
   for (const sign of sides) {
     const p = m.end(sign)
     for (const s of sides) p.rect(s*m.w*0.433,bumperY(m),0.052,0.091,rubber,bumperDepth(m))
   }
-  front(m)
-  rear(m)
+  if (m.s.interior) {
+    fleetFront(m)
+    fleetRear(m)
+  } else {
+    front(m)
+    rear(m)
+  }
 }

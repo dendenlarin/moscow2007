@@ -1,17 +1,21 @@
 import {angleDiff,clamp,dist2,ease,mix,type Vec} from '../math.ts'
+import {followDriverContact,predictDriverContact} from '../game/car-contact.ts'
 import type {Player} from '../game/player.ts'
 import type {Settings} from '../game/save.ts'
 import type {Driver,Traffic} from '../game/traffic.ts'
-import {bitAway,bitBoost,bitBrake,bitFoot,bitSiren,cleanName,cleanCode,defaultPath,netKinds,peopleColors,seatDistance,seatRange,moving,version,
+import {bitAway,bitBoost,bitBrake,bitFoot,bitMetro,bitTransit,bitSiren,cleanName,cleanCode,defaultPath,netKinds,peopleColors,seatDistance,seatRange,moving,version,
   type Destination,type Member,type Message,type Pose,type Race,type TrafficFrame,type Update,type Weather} from './protocol.ts'
 
 const rounded=(x:number)=>Math.round(x*100)/100
 export function snapshot(hero:Player,idle:boolean):Pose {
   const m=hero.motion
-  return {x:rounded(m.x),z:rounded(m.z),y:rounded(m.y),vx:idle?0:rounded(m.vx),vz:idle?0:rounded(m.vz),
+  const p:Pose={x:rounded(m.x),z:rounded(m.z),y:rounded(m.y),vx:idle?0:rounded(m.vx),vz:idle?0:rounded(m.vz),
     h:Math.round(angleDiff(0,m.heading)*10000)*.0001,k:hero.car.kind,c:hero.car.color,
-    f:(hero.walking?bitFoot:0)|(m.brake?bitBrake:0)|(m.boosting?bitBoost:0)|(idle?bitAway:0)|
+    f:(hero.inMetro?bitMetro:0)|(hero.riding?bitTransit:0)|(hero.walking?bitFoot:0)|(m.brake?bitBrake:0)|(m.boosting?bitBoost:0)|(idle?bitAway:0)|
       (hero.car.kind==='police'&&m.boosting?bitSiren:0)}
+  if(hero.car.dents&&!hero.walking)p.dents=hero.car.dents
+  if(hero.car.kind==='bike'&&!hero.walking)p.lean=rounded(m.roll)
+  return p
 }
 type Sample={p:Pose;t:number}
 
@@ -31,7 +35,7 @@ export class Friend {
   }
   add(p:Pose,t:number){
     const last=this.samples.at(-1)
-    if(last && (dist2(last.p,p)>22**2 || t-last.t>700 || (last.p.f^p.f)&bitFoot)){
+    if(last && (dist2(last.p,p)>22**2 || t-last.t>700 || (last.p.f^p.f)&(bitFoot|bitMetro|bitTransit))){
       this.samples.length=0
       Object.assign(this.pose,p)
     }
@@ -46,7 +50,9 @@ export class Friend {
     const b=a[1]
     const from=first.p,r=this.pose
     Object.assign(r,from)
+    r.dents=from.dents;r.lean=from.lean
     if(!b){
+      if(from.f&bitAway)return
       const seconds=clamp((t-first.t)*.001,0,.18)
       r.x+=r.vx*seconds;r.z+=r.vz*seconds
       return
@@ -54,11 +60,39 @@ export class Friend {
     const u=clamp((t-first.t)/(b.t-first.t||1),0,1)
     r.x=mix(from.x,b.p.x,u);r.z=mix(from.z,b.p.z,u);r.y=mix(from.y,b.p.y,u)
     r.h=from.h+angleDiff(from.h,b.p.h)*u
+    if(from.k==='bike')r.lean=mix(from.lean??0,b.p.lean??0,u)
     r.vx=mix(from.vx,b.p.vx,u);r.vz=mix(from.vz,b.p.vz,u)
   }
 }
 
-type GuestCar={driver:Driver;goal:TrafficFrame}
+type GuestCar={driver:Driver;goal:TrafficFrame;vx:number;vz:number;predictedUntil:number}
+function target(driver:Driver,frame:TrafficFrame,old?:GuestCar):GuestCar{
+  const c=old??{driver,goal:frame,vx:0,vz:0,predictedUntil:0}
+  const angle=frame[4]*.001,speed=frame[5]*.05
+  c.goal=frame
+  c.vx=frame[9]===undefined?Math.sin(angle)*speed:frame[9]*.05
+  c.vz=frame[10]===undefined?-Math.cos(angle)*speed:frame[10]*.05
+  if(frame[9]!==undefined)c.predictedUntil=0
+  return c
+}
+/** Вкладка без кадров может вернуться раньше, чем браузер отдаст
+ * накопившиеся пакеты. Сначала даём сокету ответить на контрольный ping. */
+export class RoomPulse {
+  private last=0
+  private check=0
+  private ping=0
+  heard(now:number){this.last=now;this.check=0}
+  tick(now:number,hidden:boolean){
+    if(hidden||now-this.last<5000)this.check=0
+    else if(!this.check){this.check=now;this.ping=0}
+    else if(now-this.check>=3000)return 'close'
+    if(!this.ping||now-this.ping>=3200){
+      this.ping=now
+      return 'ping'
+    }
+  }
+}
+
 export class Online {
   code=''
   id=0
@@ -68,7 +102,7 @@ export class Online {
   driver=0
   passengerOf(id:number){return this.members.find(m=>m.driver===id)}
   nearSeat(){
-    if(!this.connected||this.racing||!this.hero.walking)return
+    if(!this.connected||this.racing||!this.hero.walking||this.hero.inMetro||this.hero.riding)return
     let best=11,friend:Friend|undefined,reason=''
     for(const f of this.friends.values()){
       const distance=seatDistance(this.hero.motion,f.pose)
@@ -125,9 +159,8 @@ export class Online {
   private disconnectAt=0
   private attempts=0
   private lastSend=0
-  private lastPing=0
+  private pulse=new RoomPulse()
   private lastCars=0
-  private lastReceive=0
   private offset=0
   private token=''
   private targets=new Map<number,GuestCar>()
@@ -140,6 +173,12 @@ export class Online {
   private sessionReady=false
   constructor(hero:Player,traffic:Traffic,s:Settings){
     this.hero=hero;this.traffic=traffic;this.settings=s
+    hero.onBump=msg=>{
+      if(!this.connected||this.driver||this.racing)return
+      const c=this.targets.get(msg.id)
+      if(!c||this.time<c.predictedUntil)return
+      if(this.send(msg))c.predictedUntil=this.time+clamp(this.ping+115,165,350)
+    }
     try{this.nickname=cleanName(localStorage.getItem('msk09.name')??'')}catch{}
     this.entry=cleanCode(new URLSearchParams(location.hash.slice(1)).get('room')??'')
   }
@@ -187,7 +226,7 @@ export class Online {
     const url=new URL(defaultPath,location.href)
     url.protocol=location.protocol==='https:'?'wss:':'ws:'
     let s:WebSocket
-    try{s=this.socket=new WebSocket(url)}
+    try{s=this.socket=new WebSocket(url);this.pulse=new RoomPulse()}
     catch{this.fail('Браузер заблокировал подключение');return}
     const ev=()=>this.socket===s
     this.timeout=window.setTimeout(()=>{if(ev())s.close()},8500)
@@ -197,10 +236,11 @@ export class Online {
     }
     s.onmessage=e=>{
       if(!ev()||typeof e.data!=='string')return
-      this.lastReceive=performance.now()
+      const now=performance.now()
+      this.pulse.heard(now)
       let u:Update
       try{u=JSON.parse(e.data)}catch{return}
-      this.receive(u,this.lastReceive)
+      this.receive(u,now)
     }
     s.onclose=e=>{
       if(!ev())return
@@ -268,13 +308,16 @@ export class Online {
       this.hero.taken=new Set(u.parked)
       this.status='online'
       this.error=''
-      this.lastPing=0
       this.sessionReady=false
       this.clearTraffic()
       Object.assign(this.settings,u.weather)
       return
     }
     if(!this.active)return
+    if(u.type==='impact'){
+      if(!this.driver&&!this.racing)this.hero.roomImpact(u)
+      return
+    }
     if(u.type==='roster'){
       if(this.sessionReady)for(const m of u.members){
         const prev=this.members.find(c=>c.id===m.id)
@@ -307,6 +350,7 @@ export class Online {
       if(u.cars){
         this.cars(u.cars,u.time)
         this.traffic.trams.receive(u.trams??[])
+        this.traffic.buses.receive(u.buses??[])
       }
       if(!this.sessionReady){
         this.sessionReady=true
@@ -337,6 +381,7 @@ export class Online {
     this.targets.clear()
     this.traffic.cars.length=0
     this.traffic.trams.reset()
+    this.traffic.buses.reset()
     this.lastCars=0
   }
   private cars(cars:TrafficFrame[],time:number) {
@@ -346,10 +391,10 @@ export class Online {
       const [id,x,z,y,h,s,k,color,brake]=frame
       keep.add(id)
       const prev=entries.get(id)
-      if(prev){prev.goal=frame;continue}
-      const driver:Driver={id,x:x*.05,z:z*.05,y:y*.01,heading:h*.001,speed:s*.05,kind:netKinds[k],color,brake:!!brake,
+      if(prev){target(prev.driver,frame,prev);continue}
+      const driver:Driver={id,x:x*.05,z:z*.05,y:y*.01,heading:h*.001,speed:s*.05,kind:netKinds[k],color,brake:!!(brake&1),dents:Math.floor(brake/2),
         active:true,edge:0,from:0,done:0,lane:0,cruise:1,steer:0,stop:0,phase:0,patrol:false}
-      entries.set(id,{driver,goal:frame})
+      entries.set(id,target(driver,frame))
     }
     this.traffic.cars.length=0
     for(const [id,body] of entries) {
@@ -361,7 +406,9 @@ export class Online {
     if(!this.connected||this.driver)return
     const pose=snapshot(this.hero,idle)
     const jump=!this.prevPos || dist2(this.prevPos,pose)>12**2
-    if(warp||this.prevPos&&jump)this.clearTraffic()
+    // Смена места внутри рейса тоже помечается warp для друзей.
+    // Убирать свой автобус или трамвай при этом нельзя.
+    if((warp||this.prevPos&&jump)&&(!this.hero.riding||this.hero.inMetro))this.clearTraffic()
     this.send({type:'move',pose,warp:warp||jump||undefined})
     this.prevPos=pose
   }
@@ -375,23 +422,30 @@ export class Online {
       this.transmit(false,idle)
       this.lastSend=now
     }
-    if(!this.lastPing||now-this.lastPing>3200){
-      this.send({type:'ping',t:now});this.lastPing=now
-    }
-    if(now-this.lastReceive>8000 && !document.hidden)this.socket?.close()
+    const pulse=this.pulse.tick(now,document.hidden)
+    if(pulse==='ping')this.send({type:'ping',t:now})
+    if(pulse==='close')this.socket?.close(4008,'no response')
     const age=this.time-this.lastCars
-    if(this.lastCars&&age>1000)this.clearTraffic()
+    if(this.lastCars&&age>1000){
+      // Когда все открыли меню, сервер приостанавливает движение и
+      // снимки. Сохраняем место до следующего пакета или отключения.
+      if(this.hero.riding&&!this.hero.inMetro)return
+      this.clearTraffic()
+    }
     const seconds=clamp(age*.001,0,.15)
     this.traffic.trams.interpolate(dt,seconds)
+    this.traffic.buses.interpolate(dt,seconds)
     const alpha=ease(27,dt)
-    for(const {driver:v,goal:f} of this.targets.values()){
-      const a=f[4]*.001,speed=f[5]*.05
-      const x=Math.sin(a)*speed,z=-Math.cos(a)*speed
+    const time=this.time
+    for(const {driver:v,goal:f,vx:x,vz:z,predictedUntil} of this.targets.values()){
+      if(time<predictedUntil&&predictDriverContact(v,dt))continue
+      const spin=(f[11]??0)*.001,a=f[4]*.001+spin*seconds,speed=f[5]*.05
       v.x=mix(v.x+x*dt,f[1]*.05+x*seconds,alpha)
       v.z=mix(v.z+z*dt,f[2]*.05+z*seconds,alpha)
       v.y=mix(v.y,f[3]*.01,alpha)
       v.heading+=angleDiff(v.heading,a)*alpha
-      v.speed=speed;v.brake=!!f[8]
+      v.speed=speed;v.brake=!!(f[8]&1);v.dents=Math.floor(f[8]/2)
+      if(f[9]!==undefined)followDriverContact(v,x,z,spin)
     }
   }
 }

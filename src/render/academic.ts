@@ -1,4 +1,5 @@
 import {kedrovaBlock,kedrovaArch} from './kedrova.ts'
+import {rinkBuilding} from './rink-blocks.ts'
 import {ground} from '../world/relief.ts'
 import type {Feature} from '../world/tiles.ts'
 import {betweenCorners,doorwayOffsets,eachWall,Elevation,shell} from './architecture.ts'
@@ -253,6 +254,7 @@ export function academicBuilding(b:Batch,f:Feature,plates?:Address[]){
     return true
   }
   if(f.z>7470&&f.z<7500&&f.house?.street==='улица Кедрова'&&f.house.no==='14 к3'){salut(b,f,plates);return true}
+  if(f.z>7570&&rinkBuilding(b,f,plates))return true
   if(f.z>7350)return f.z>7800&&estate(b,f,!!plates)
   if(f.seed===64923)pyramid(b,f,plates)
   else if(f.seed>=27840&&f.seed<=27843)lowWing(b,f,!!plates)

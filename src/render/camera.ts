@@ -1,4 +1,7 @@
 import {ground} from '../world/relief.ts'
+import type {Traffic,Driver} from '../game/traffic.ts'
+import type {StopVehicle} from '../game/buses.ts'
+import {clearance,type Coach} from '../game/trams.ts'
 import {grade} from '../world/grade.ts'
 import type {Roads} from '../world/roads.ts'
 import {passageAt} from '../world/portico.ts'
@@ -12,6 +15,25 @@ import type { CameraTarget } from './stage.ts'
 import {wallDistance,facadeView,type FacadeView} from './facade-view.ts'
 import type {Plant} from './streets.ts'
 export {wallDistance} from './facade-view.ts'
+
+// Высоту задаёт ближняя грань крыши между целью и объективом.
+// Обычные машины ниже луча. Для дальних даже не считаем поворот кузова.
+function overRoof(c:Driver|Coach|StopVehicle,p:CameraTarget,ux:number,uz:number,distance:number,above:number){
+  const traffic='active' in c
+  if(traffic&&!c.active)return 0
+  const shape='kind' in c?shapes[c.kind]:undefined
+  if(shape&&shape.roof<2)return 0
+  const dx=c.x-p.x,dz=c.z-p.z
+  if(dx*dx+dz*dz>(distance+9)**2)return 0
+  const y=c.y+(traffic?ground(c.x,c.z):0)-p.y
+  if(Math.abs(y)>3.5)return 0
+  const length=traffic?shape!.length:c.d,width=traffic?shape!.body:c.w
+  const near=clearance(dx,dz,-ux,-uz,0,.32,traffic?Math.sin(c.heading):c.ux,
+    traffic?-Math.cos(c.heading):c.uz,length*.5,width*.5)
+  if(near<0||near>distance+.35)return 0
+  const roof=y+(shape?.roof??3.2)+.32+(traffic?0:Math.abs(c.pitch)*length*.5)
+  return Math.min(1.48,(roof-above)/Math.max(.4,near))*clamp((distance+.35-near)/.7,0,1)
+}
 
 const focus=new T.Vector3(),forward=new T.Vector3()
 export class ChaseCamera {
@@ -38,6 +60,7 @@ export class ChaseCamera {
   private rotation=0
   yaw=0
   invertMouseY=false
+  traffic?:Traffic
   constructor(world:CityData,canvas:HTMLCanvasElement,private roads?:Roads) {
     this.world=world
     let x=0,y=0,id=-1
@@ -66,6 +89,15 @@ export class ChaseCamera {
       id=-1
       this.decay=1.5
     })
+  }
+  indoor(heading?:number){
+    if(heading!==undefined){
+      this.shot=undefined
+      this.walking=true
+      this.rotation=heading
+      this.pitch=this.orbit=0
+    }
+    return {yaw:this.rotation,pitch:this.pitch}
   }
   /** Повернуть взгляд к адресу, сохраняя автомобиль вдоль улицы. */
   inspect(p:Vec,house:Vec,height?:number,trees?:Plant[]) {
@@ -153,7 +185,7 @@ export class ChaseCamera {
     const zoomFactor=clamp(.05+.95*zoom,.7,1.98)
     const width=mobile?clamp(.85/camera.aspect,1,1.75):1
     const distance=(walking?3.7:Math.max(4.05+size.length*.65,5.6)+speed*1.35)*zoomFactor*width
-    const above=walking?1.08:Math.max(.66,size.roof*.5)
+    const above=walking?1.08:car==='bike'?.96:Math.max(.66,size.roof*.5)
     const rise=(walking?1.25:1.33+size.roof*.46+speed*.55)*zoomFactor*Math.sqrt(width)
     const pitch=clamp(Math.atan2(rise,distance)+this.pitch,-.075,1.29)
     const d=Math.hypot(distance,rise)
@@ -198,15 +230,28 @@ export class ChaseCamera {
         if(reach<clear+4)ceiling=Math.min(ceiling,ground(a.x,a.z)-p.y+3.59+Math.max(0,reach-clear)*.45)
       }
     }
-    const high=Math.min(ceiling,underground?Math.min(desired,3.83+back):desired)
+    let high=Math.min(ceiling,underground?Math.min(desired,3.83+back):desired)
+    let reach=clear
+    const traffic=this.traffic
+    if(traffic&&!inspect&&!underground&&!this.dragging&&ceiling===Infinity){
+      let slope=0
+      for(const c of traffic.buses.cars)slope=Math.max(slope,overRoof(c,p,ux,uz,clear,above))
+      for(const c of traffic.trams.cars)slope=Math.max(slope,overRoof(c,p,ux,uz,clear,above))
+      for(const c of traffic.cars)slope=Math.max(slope,overRoof(c,p,ux,uz,clear,above))
+      if(slope>0&&slope*clear>high-above){
+        // По дуге вокруг машины, без смены курса и скачка масштаба.
+        reach=Math.hypot(clear,high-above)/Math.sqrt(1+slope*slope)
+        high=above+reach*slope
+      }
+    }
     if(snap||this.lastRear!==rear || !this.length){
-      this.length=clear
+      this.length=reach
       this.height=high
       this.lastY=p.y
     }else{
-      this.length=mix(this.length,clear,ease(clear<this.length?21:6,dt))
+      this.length=mix(this.length,reach,ease(clear<this.length?21:reach<this.length?10:6,dt))
       this.length=Math.min(clear+.16,this.length)
-      this.height=mix(this.height,high,ease(add>0?14:7,dt))
+      this.height=mix(this.height,high,ease(add>0?14:reach<clear?10:7,dt))
       this.lastY=mix(this.lastY,p.y,ease(24,dt))
     }
     if(underground)this.height=Math.min(this.height,4.02-slope*this.length)

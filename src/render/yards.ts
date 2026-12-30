@@ -1,10 +1,13 @@
+import {schoolLaneHome,schoolLaneYard} from './school-lane-yards.ts'
+import {gagarinGarden,gagarinLanding,gagarinPlay} from './gagarin-yard.ts'
 import {palaceDrive} from './sevastopolets.ts'
+import {rinkGarden,rinkPlay} from './rink-gardens.ts'
 import {frontGarden,houseCourt,playhouse,playPlan,sandShade,type PlayPlan} from './cheremushki-courts.ts'
 import {laneRepair} from './driveways.ts'
 import {approach} from './storefronts.ts'
 import {parkingKey} from '../net/protocol.ts'
 import {CURRENT,RESIDENTIAL,STUDY} from '../world/houses.ts'
-import {PATH,LOT,PITCH,yardAsphalt} from '../world/tiles.ts'
+import {PATH,LOT,PITCH,laneWidth,yardAsphalt} from '../world/tiles.ts'
 import {along,area,clamp,inside,randomSequence} from '../math.ts'
 import {ground} from '../world/relief.ts'
 import {TUNNEL,BRIDGE,type Roads} from '../world/roads.ts'
@@ -45,7 +48,7 @@ export function courtyardLane(b:Batch,f:Feature,d?:Decor){
   if(f.style===5||f.style===6)return runningTrack(b,f.p,f.style===6,!!d)
   const driveway=f.style===2,trail=f.style===3,p=f.p
   if(d&&driveway&&f.seed===9440&&Math.abs(p[0]+2465)<2&&Math.abs(p[1]-7937)<2)palaceDrive(b,p,d)
-  const w=driveway?4.32:trail?1.32:1.88
+  const w=driveway?laneWidth(f):trail?1.32:1.88
   const y=driveway?yardAsphalt:trail?-.047:-.023
   const tile=driveway?ASPHALT:trail?GRAIN:SLABS
   const colour=driveway?0xf9f3ea:trail?0xa78a60:0xc9c1ad
@@ -54,7 +57,7 @@ export function courtyardLane(b:Batch,f:Feature,d?:Decor){
     const len=Math.hypot(u-x,v-z)
     if(len<.08)continue
     if(d&&driveway){
-      b.strip(x,z,u,v,-.009,-.009,w+.38,0x8c867c,GRAIN,w/4,len/4)
+      b.strip(x,z,u,v,-.009,-.009,w+(w<4?.2:.38),0x8c867c,GRAIN,w/4,len/4)
       laneRepair(b,f.seed+i,x,z,u,v,y,w)
     }
     b.strip(x,z,u,v,y,y,w,colour,tile,w/11,len/11)
@@ -95,7 +98,7 @@ export function playground(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
     return new Elevation(b,cx,cz,turn)
   }
   const iron=0x30737d,yellow=0xf5bd3c,red=0xc25137,slate=0x4c4946
-  const local=playPlan(f),plan=local??commonPlay
+  const local=rinkPlay(f)??gagarinPlay(f)??playPlan(f),plan=local??commonPlay
   const slide=plan.slide&&usable(...plan.slide,2.4)
   if(slide){
     for(const side of [-.56,.56]){
@@ -168,7 +171,7 @@ export function carPark(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
   const a=new Elevation(b,f.x,f.z,turn)
   const count=clamp(Math.floor((max-min)/2.62),2,42)
   const w=(max-min)/count
-  const types=['classic','hatch','sedan','suv','van','sedan'] as const
+  const types=['classic','hatch','sedan','suv','van','sedan','compact','classic','trail','wagon','hatch','bike','compact','sedan','wagon','suv'] as const
   // Два ряда у противоположных сторон и свободный проезд между ними.
   // На больших стоянках добавляем пары через каждые 16 м.
   const depth=front-back
@@ -241,23 +244,27 @@ function landing(a:Elevation,u:number,id:number,d:Decor,g:Roads,world:CityData,m
 /** Зелень, асфальтовые полосы вдоль дома и крашеная низкая ограда.
  * Привязка дорожек и подъездов имеет приоритет перед процедурными деталями. */
 export function garden(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
+  schoolLaneYard(b,d,world,f)
   const h=f.house
   if(!h||h.flags&STUDY||!(h.flags&RESIDENTIAL)||f.height<8.5||f.x*f.x+f.z*f.z<2450**2)return
   b.level=null
   const forward=area(f.p)>0,rnd=randomSequence(f.seed*71+371)
-  const entries=f.entrances??f.estimatedDoors,court=houseCourt(f)
+  const entries=f.entrances??f.estimatedDoors,plot=rinkGarden(f)??schoolLaneHome(f)
+  const vavilova=gagarinGarden(f),court=plot??vavilova??houseCourt(f)
   eachWall(b,f.p,(a,w,i)=>{
     const doors:number[]=[]
     if(entries)for(let k=0;k<entries.length;k+=2){
       if(entries[k]!==i/2)continue
       const x=(forward?1:-1)*(w/2-entries[k+1]*.1)
       doors.push(x)
-      landing(a,x,k/2,d,g,world,!!(h.flags&CURRENT),court?.benchDepth?.[k/2])
+      const mapped=!!(h.flags&CURRENT)||!!vavilova&&gagarinLanding(a,x,world)
+      landing(a,x,k/2,d,g,world,mapped,court?.benchDepth?.[k/2])
     }
     const wide=doors.length>0
     const apron=wide?2.45:.73
     const [ax,,az]=a.pt(-w*.5,0,apron/2),[bx,,bz]=a.pt(w*.5,0,apron/2)
     if(w>2.9||wide)b.strip(ax,az,bx,bz,wide?-.031:-.052,wide?-.031:-.052,apron,wide?0xd9d3c7:0x938a7e,SLABS,apron/6,w/6)
+    if(plot){frontGarden(a,i/2,plot,d,g,world);return}
     if(w<9)return
     const planted=wide&&court&&frontGarden(a,i/2,court,d,g,world)
     // Защитная полоса перед окнами. Нужен запас под крону и ступени.

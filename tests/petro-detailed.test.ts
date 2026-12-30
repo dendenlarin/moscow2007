@@ -53,13 +53,13 @@ function probe(b:Batch){
   }
 }
 
-test('Локомотивный, 3 и 5. Семь крылец выходят к дворовой дороге, полосы мощения лежат на земле',()=>{
-  for(const [x,z,seed,count] of [[-2756.8,-9863.85,21770,4],[-2688.2,-9925.8,21771,3]]){
+test('Локомотивный, 3 и 5. Восемь крылец выходят к дворовой дороге, полосы мощения лежат на земле',()=>{
+  for(const [x,z,seed] of [[-2756.8,-9863.85,21770],[-2688.2,-9925.8,21771]]){
     const {b,plates,f}=model(x,z,seed)
     assert.equal(f.house?.levels,5)
     assert.ok(plates.some(p=>p.name==='Локомотивный проезд|'+(seed===21770?'3':'5')))
     const doors=plates.filter(p=>p.name.includes('ПОДЪЕЗД'))
-    assert.equal(doors.length,count)
+    assert.equal(doors.length,4)
     const ray=probe(b)
     try{
       for(const p of doors){

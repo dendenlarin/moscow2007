@@ -1,3 +1,8 @@
+import {profSquare} from './prof-square.ts'
+import {metroPavilion} from './metro-pavilions.ts'
+import {gagarinBuilding} from './gagarin-houses.ts'
+import {schoolLaneHall} from './school-lane.ts'
+import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
 import {courtyardPassages} from './courtyard-passages.ts'
 import {frontage,storefronts} from './storefronts.ts'
 import {petroBuilding} from './petro.ts'
@@ -17,7 +22,7 @@ import {ground} from '../world/relief.ts'
 import {portico,gnezdnik,savvin,georgiev} from '../world/portico.ts'
 import {apartments,mappedDoors,wallTone} from './residential.ts'
 import {tverskaya} from './tverskaya.ts'
-import {inFeature,RESIDENTIAL,STUDY,TOWER,CURRENT,GARAGE,EDUCATION,NURSERY,COLLEGE,RETAIL} from '../world/houses.ts'
+import {inFeature,RESIDENTIAL,STUDY,TOWER,CURRENT,GARAGE,EDUCATION,NURSERY,COLLEGE,RETAIL,SKYBRIDGE} from '../world/houses.ts'
 import { area, clamp, inside, randomSequence, type Ring } from '../math.ts'
 import {drivable,type Roads} from '../world/roads.ts'
 import type {Address} from './plates.ts'
@@ -162,6 +167,7 @@ const academicSites=new Map<number,[string,string,typeof novator]>([
 // Назначение из плана имеет приоритет и над типовым фасадом, и над
 // витринами. Одинаковая развилка для ближнего и дальнего планов.
 function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
+  if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
   const flags=f.house?.flags??0
   if(flags&CURRENT&&f.house){
     if(kiosk(b,f,plates))return true
@@ -171,6 +177,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
       return true
     }
   }
+  if(schoolLaneHall(b,f,!!plates))return true
   if(flags&GARAGE)garageRows(b,f,plates,world)
   else if(flags&EDUCATION){
     const label=flags&COLLEGE?(f.house?.street==='Профсоюзная улица'?'ИНСТИТУТ':'КОЛЛЕДЖ'):
@@ -180,9 +187,26 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   return true
 }
 
+// Две застеклённые галереи на Вавилова опираются на соседние корпуса.
+// Высота просвета оценочная. Замыкаем низ треугольниками от центра.
+function skybridge(b:Batch,f:Feature){
+  const p=ordered(f.p),h=f.height
+  b.level=ground(f.x,f.z)+5.2
+  b.walls(p,0,.32,0x787777,GRAIN)
+  b.walls(p,.32,h-.56,0x96a6a6,GLASS,8,(f.house?.levels||1)*.25)
+  b.walls(p,h-.24,.24,0x86877f,METAL)
+  b.plane(p,h,roofPaint(f),FELT)
+  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+    b.triangle([f.x,0,f.z],[p[j],0,p[j+1]],[p[i],0,p[i+1]],0x787777,GRAIN)
+  }
+  b.level=null
+}
+
 export function farBuilding(b:Batch,f:Feature,world?:CityData) {
   if(custom(f))return
+  if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f)
+  if(cheryomushkiBuilding(b,f))return
   const first=b.index.length
   foundation(b,f)
   if(!purpose(b,f,world))skyline(b,f)
@@ -203,7 +227,9 @@ function skyline(b:Batch,f:Feature){
 
 export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?:CityData) {
   if(custom(f))return
+  if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f,plates)
+  if(cheryomushkiBuilding(b,f,plates))return
   const offset=plates.length,first=b.index.length
   const y=foundation(b,f)
   if(!purpose(b,f,world,plates)){

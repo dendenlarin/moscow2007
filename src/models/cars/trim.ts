@@ -5,25 +5,34 @@ function doors(m: Builder, b: number) {
   const { kind, d } = m
   const [front, back] = m.s.axles
   const r = m.s.wheel, y = m.s.deck[1]
-  const classic = kind === 'classic', suv = kind === 'suv', taxi = kind === 'taxi'
-  const bright = classic || taxi || kind === 'sedan'
-  const first = Math.max(m.s.cabin[0]+0.066,front+r+0.096)
+  const classic = m.square, suv = m.offroad, taxi = kind === 'taxi'
+  const single = kind === 'compact' || kind === 'trail' || kind === 'delivery'
+  const bright = classic || taxi || kind === 'sedan' || kind === 'executive'
+  const first = Math.max(m.s.cabin[0]+0.066,front+r+(kind === 'trail' ? 0.181 : 0.096))
   const end = back - r*0.408
   const rocker = m.low+0.055
   const seam = paint.lower
-  const start = front+r+(suv ? 0.165 : 0.084), stop = back-r-(suv ? 0.165 : 0.084)
+  const start = front+r+(suv ? 0.165 : 0.084)
+  const stop = kind === 'delivery' ? b+0.04 : back-r-(suv ? 0.165 : 0.084)
   const center = (start+stop)/2
   for (const sign of sides) {
     const p = m.side(sign)
     const yTrim = classic ? 0.714 : suv ? 0.633 : kind === 'hatch' ? 0.48 : 0.452
-    const width = classic ? 0.024 : suv ? 0.208 : kind === 'hatch' ? 0.101 : 0.054
+    const width = classic ? 0.024 : suv ? 0.208 : kind === 'hatch' || kind === 'compact' ? 0.101 : 0.054
     const a = classic ? m.f+0.13 : start, c = classic ? m.b-0.134 : stop
     const side = bright ? chrome : 0x515860
     p.rect((a+c)/2,yTrim,c-a,width,classic ? chrome : rubber,0.006,classic ? METAL : TRIM)
+    const handles = single ? [b-0.143] : [b-0.143,end-0.125]
+    if (m.light) {
+      p.rect(center,rocker,stop-start,0.082,paint.lower,0.004,BODY)
+      p.line([b,y-0.072],[b-0.018,rocker+0.057],0.014,seam,0.003)
+      for (const z of handles) p.rect(z,y-(suv ? 0.148 : 0.12),0.17,0.044,bright ? chrome : black,0.009)
+      continue
+    }
     if (!classic) p.rect(center,yTrim+width*0.276,stop-start,0.011,side,0.008,METAL)
     p.rect(center,rocker,stop-start,0.09,classic ? paint.shade : paint.lower,0.004,BODY)
     p.rect(center,rocker-0.026,stop-start,0.022,classic ? chrome : black,0.007)
-    if (suv) {
+    if (kind === 'suv') {
       m.block(sign*(m.w+0.032),m.low+0.002,center,0.137,0.078,stop-start+0.12,rubber,TRIM,0.008,steel)
       if (d) {
         for (let i = 0; i < 3; i++)
@@ -31,16 +40,25 @@ function doors(m: Builder, b: number) {
       }
     }
     const bottom = rocker+0.057
+    // У короткого капота петли двери начинаются над передним колесом.
+    const hinge = single ? m.s.cabin[0]+0.116 : first
+    const leading: UV[] = [[hinge,y-0.072]]
+    if (single) {
+      const arc = r+(suv ? 0.165 : 0.084)
+      leading.push([hinge,r+arc],[Math.max(hinge,front+arc*0.78),r+arc*0.8],[first,r+0.145])
+    }
+    leading.push([first-0.01,bottom+0.045],[first+0.035,bottom])
     const paths: UV[][] = [
-      [[first,y-0.072],[first-0.01,bottom+0.045],[first+0.035,bottom]],
+      leading,
       [[b+0.008,y-0.072],[b-0.018,bottom]],
-      [[end,y-0.072],[end-0.006,r*2+0.067],[stop+0.048,r+0.178],[stop-0.039,bottom]],
     ]
+    if (!single) paths.push([[end,y-0.072],[end-0.006,r*2+0.067],[stop+0.048,r+0.178],[stop-0.039,bottom]])
     for (const path of paths) {
       for (let j = 1; j < path.length; j++) p.line(path[j-1],path[j],d ? 0.009 : 0.014,seam,0.003)
     }
-    p.rect((first+stop)/2,bottom,stop-first-0.07,0.009,seam,0.003)
-    for (const z of [b-0.143,end-0.125]) {
+    const last = single ? b : stop
+    p.rect((first+last)/2,bottom,last-first-0.07,0.009,seam,0.003)
+    for (const z of handles) {
       const v = y-(suv ? 0.148 : 0.12)
       p.rect(z,v,0.175,0.059,black,0.009,TRIM,d ? 0.017 : 0)
       p.rect(z,v+0.008,0.141,0.025,bright ? chrome : steel,0.012,METAL,d ? 0.007 : 0)
@@ -51,14 +69,14 @@ function doors(m: Builder, b: number) {
     }
     if (d) {
       // Разрывы защитной полосы по краям дверей.
-      for (const z of [first,b-0.012,stop-0.006])
+      for (const z of single ? [first,b-0.012] : [first,b-0.012,stop-0.006])
         p.rect(z,yTrim,0.01,width+0.003,black,0.014)
-      if (sign > 0) {
+      if (sign > 0 && kind !== 'delivery') {
         p.rect(back+0.118,y-0.13,0.157,0.1,paint.lower,0.003,BODY,0.013)
         p.rect(back+0.118,y-0.13,0.142,0.085,paint.base,0.004,BODY,0.011)
       }
     }
-    const z = front+0.274
+    const z = single ? hinge-0.104 : front+0.274
     p.rect(z,y-0.167,0.094,0.041,black,0.009)
     p.rect(z,y-0.164,0.08,0.028,amber,0.012,LENS)
     if (taxi) {
@@ -78,6 +96,10 @@ function doors(m: Builder, b: number) {
 
 function sunroof(m: Builder) {
   const p = m.top(), z = 0.184
+  if (m.light) {
+    p.rect(0,z,0.89,0.58,0x223342,0.008,GLASS)
+    return
+  }
   p.rect(0,z,0.904,0.598,paint.glint,0.004,METAL,0.054)
   p.rect(0,z,0.886,0.582,black,0.006,TRIM,0.05)
   p.rect(0,z,0.836,0.532,0x223342,0.008,GLASS,0.037)
@@ -89,6 +111,58 @@ function sunroof(m: Builder) {
   if (m.d) {
     p.line([-0.161,z-0.248],[0.145,z+0.247],0.008,0x6a8292,0.012,GLASS)
     p.rect(0,z+0.248,0.722,0.008,0x435064,0.012,GLASS)
+  }
+}
+
+/** Низкая трубчатая корзина. Перекладины и два борта читаются и в трафике. */
+function basket(m: Builder) {
+  const y = m.s.roof, z = 0.6
+  for (const s of sides) {
+    const a = z+s*0.729, x = s*0.558
+    m.block(x,y+0.127,z,0.039,0.036,1.58,steel,METAL,0.004,chrome)
+    m.block(0,y+0.113,a,1.126,0.039,0.044,steel,METAL,0.004,chrome)
+    for (const i of sides) m.block(x,y+0.057,z+i*0.729,0.052,0.116,0.069,rubber,TRIM,0.008)
+    if (!m.d) continue
+    m.block(x,y+0.068,z,0.032,0.024,1.52,chrome,METAL)
+    for (const i of sides) m.block(x,y+0.095,z+i*0.296,0.017,0.058,0.025,steel,METAL)
+    for (let j = -2; j <= 2; j++)
+      m.block(0,y+0.066,z+s*(0.374+j*0.149),1.121,0.022,0.028,steel,METAL,0.003,chrome)
+  }
+}
+
+/** Кабина окрашивается вместе с шасси, рифлёная будка остаётся светлой. */
+function cargoBox(m: Builder) {
+  const start = m.s.cabin[3]+0.091, length = m.b-start, z = (start+m.b)/2
+  const base = m.s.deck[1], h = m.s.roof-base, y = base+h/2
+  const panel = 0xe2e1d8, rim = 0x89949a, rail = 0xc3cacc
+  m.block(0,y,z,m.s.body,h,length,panel,BODY,0,0xf1f0e9)
+  m.block(0,base-0.038,z,m.s.body+0.014,0.104,length+0.012,rim,METAL)
+  const rear = m.end(1)
+  rear.rect(0,y,0.023,h,black,0.004)
+  rear.rect(0,m.s.roof-0.038,m.s.body,0.076,rim,0.007,METAL)
+  for (const s of sides) {
+    const p = m.side(s)
+    p.rect(z,m.s.roof-0.036,length,0.072,rim,0.003,METAL)
+    for (const i of sides) p.rect(z+i*(length/2-0.034),y,0.068,h,rim,0.005,METAL)
+    rear.rect(s*(m.w-0.043),y,0.086,h,rim,0.006,METAL)
+    const x = s*0.302
+    rear.rect(x,y,0.037,h-0.1,steel,0.008,METAL)
+    rear.rect(x+s*0.071,y-0.235,0.221,0.068,black,0.013)
+    if (!m.d) continue
+    for (let i = 1; i < 9; i++) {
+      p.rect(z,base+i*0.15,length-0.145,0.019,rail,0.005,METAL)
+      p.rect(z,base+i*0.15+0.015,length-0.145,0.01,0xf8f8ef,0.006,BODY)
+    }
+    for (const v of [y-0.498,y,y+0.498]) {
+      rear.rect(s*(m.w-0.126),v,0.224,0.079,steel,0.01,METAL,0.01)
+      rear.rect(s*(m.w-0.117),v+0.008,0.171,0.031,chrome,0.012,METAL)
+      rear.rect(x,v,0.081,0.053,rubber,0.012)
+    }
+    rear.rect(x-0.009,y,0.012,h-0.123,chrome,0.011,METAL)
+    rear.rect(x+s*0.071,y-0.223,0.188,0.023,chrome,0.015,METAL)
+    p.rect(z,base-0.028,length-0.052,0.018,chrome,0.011,METAL)
+    p.rect(m.b-0.171,base-0.061,0.145,0.035,amber,0.012)
+    rear.rect(s*(m.w-0.146),m.s.roof-0.04,0.11,0.039,0xc52724,0.012,LENS)
   }
 }
 
@@ -141,7 +215,12 @@ function rack(m: Builder) {
 
 export function passengerTrim(m: Builder, pillar: number) {
   doors(m,pillar)
-  if (m.kind === 'sedan') sunroof(m)
+  if (m.kind === 'sedan' || m.kind === 'executive') sunroof(m)
+  if (m.kind === 'wagon') basket(m)
+  if (m.kind === 'delivery') cargoBox(m)
+  if (m.kind === 'trail') {
+    for (const x of [-0.371,0,0.371]) m.top().rect(x,0.455,0.052,1.466,paint.shade,0.004,BODY)
+  }
   if (m.kind === 'police') lightbar(m)
   if (m.kind === 'taxi') taxiSign(m)
   if (m.kind === 'suv') rack(m)

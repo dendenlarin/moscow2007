@@ -3,7 +3,7 @@ import { Builder, Panel, type P, type UV, ellipse, tau, sides, TRIM, METAL, blac
 /** Обод и резина задаются профилем от внутренней стороны колеса к наружной. */
 function wheel(p: Panel, r: number, width: number) {
   const { kind, d } = p.m
-  const sport = kind === 'sedan', luxury = kind === 'taxi' || kind === 'suv'
+  const sport = kind === 'sedan', luxury = kind === 'taxi' || kind === 'suv' || kind === 'executive'
   const n = d ? (sport ? 32 : 24) : 12
   const rim = r * (sport ? 0.695 : luxury ? 0.634 : 0.57)
   const circle = (radius: number, depth: number) =>
@@ -39,6 +39,11 @@ function wheel(p: Panel, r: number, width: number) {
       }
     }
   } else p.disc(0, 0, r, r, n, rubber)
+  if (p.m.light) {
+    p.disc(0, 0, rim, rim, 8, luxury ? chrome : 0x9ca5aa, 0.004, METAL)
+    p.disc(0, 0, rim*0.49, rim*0.49, 6, kind === 'trail' ? black : 0x505963, 0.007, METAL)
+    return
+  }
   p.disc(0, 0, rim, rim, n, chrome, 0.004, METAL)
   const disk = (ratio: number, color: number, depth: number, segments = n) =>
     p.disc(0, 0, rim*ratio, rim*ratio, segments, color, depth, METAL)
@@ -53,7 +58,7 @@ function wheel(p: Panel, r: number, width: number) {
       disk(0.537, 0x57616a, 0.009)
       p.rect(-rim * 0.62, 0.02, rim*0.25, rim*0.59, sport ? 0xba392d : 0x363c47, 0.01, METAL, 0.012)
     }
-    const count = kind === 'taxi' ? 8 : 5
+    const count = kind === 'taxi' ? 8 : kind === 'executive' ? 10 : 5
     for (let i = 0; i < count; i++) {
       const a = i * tau / count + 0.12
       const spread = sport ? 0.18 : 0.25
@@ -76,20 +81,20 @@ function wheel(p: Panel, r: number, width: number) {
     disk(0.315, steel, 0.015, d ? 16 : 6)
     if (d) disk(0.17, black, 0.016, 12)
   } else {
-    disk(0.863, kind === 'classic' ? 0x626568 : steel, 0.006)
-    const holes = kind === 'bus' ? 10 : 8
+    disk(0.863, p.m.square ? 0x626568 : steel, 0.006)
+    const holes = kind === 'bus' ? 10 : kind === 'trail' ? 5 : kind === 'compact' ? 6 : 8
     for (let i = 0; i < holes; i++) {
       const [x,y] = polar(tau * i / holes, 0.67)
       p.disc(x, y, rim*0.125, rim*0.125, d ? 8 : 4, black, 0.008)
     }
-    disk(kind === 'classic' ? 0.53 : 0.4, chrome, 0.009, d ? 16 : 8)
+    disk(p.m.square ? 0.53 : 0.4, kind === 'trail' ? rubber : chrome, 0.009, d ? 16 : 8)
     if (d) {
-      disk(0.285, kind === 'classic' ? 0xdbe2e4 : 0x505c68, 0.011, 12)
+      disk(0.285, p.m.square ? 0xdbe2e4 : 0x505c68, 0.011, 12)
       disk(0.176, steel, 0.012, 12)
     }
   }
   if (d) {
-    const studs = p.m.tall ? 8 : sport || luxury ? 5 : 4
+    const studs = p.m.tall ? 8 : sport || luxury || kind === 'trail' ? 5 : 4
     for (let i = 0; i < studs; i++) {
       const [x,y] = polar(tau*i/studs + 0.55, sport || luxury ? 0.24 : 0.364)
       p.disc(x, y, 0.01, 0.01, 6, 0x444b54, 0.017)
@@ -100,7 +105,7 @@ function wheel(p: Panel, r: number, width: number) {
 
 export function wheels(m: Builder) {
   const r = m.s.wheel
-  const width = r * (m.kind === 'classic' ? 0.57 : m.kind === 'sedan' ? 0.71 : 0.65)
+  const width = r * (m.square || m.kind === 'compact' ? 0.57 : m.kind === 'sedan' ? 0.71 : 0.65)
   for (const sign of sides) {
     for (const z of m.s.axles) {
       m.onAxle([sign*(m.w-.022-width*.5),r,z],()=>{
@@ -108,11 +113,12 @@ export function wheels(m: Builder) {
       })
     }
   }
-  if (m.kind === 'suv') {
+  if (m.offroad) {
     // Полноразмерное запасное колесо на задней двери входит в паспортную длину.
     const z = m.s.length / 2 - 0.018
-    m.block(0.145, 1.015, m.b + 0.04, 0.23, 0.23, 0.10, black)
-    wheel(new Panel(m, [0, 0, 1], (u, v, d) => [0.145+u, 1.015+v, z+d]), r, width)
-    if (!m.d) m.end(1).disc(0.145, 1.015, 0.052, 0.052, 8, steel, 0.308, METAL)
+    const y = m.kind === 'trail' ? 1.123 : 1.015
+    m.block(0.145, y, m.b + 0.04, 0.23, 0.23, 0.10, black)
+    wheel(new Panel(m, [0, 0, 1], (u, v, d) => [0.145+u, y+v, z+d]), r, width)
+    if (!m.d) m.end(1).disc(0.145, y, 0.052, 0.052, 8, steel, 0.308, METAL)
   }
 }

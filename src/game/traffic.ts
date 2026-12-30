@@ -3,25 +3,28 @@ import { angleDiff, clamp, dist2, ease, mix, randomSequence, type Vec } from '..
 import { laneCount, ONE, LINK, roadClass, Roads, drivable } from '../world/roads.ts'
 import { drivingOffset } from '../world/route.ts'
 import {laneBlend,stepDriverContact} from './car-contact.ts'
-import { Flow, MAX_STEP } from './flow.ts'
+import {BusService} from './buses.ts'
+import { Flow, MAX_STEP,signalRed } from './flow.ts'
 import { TramService } from './trams.ts'
 import type { Motion, Vehicle } from './physics.ts'
 
-export type Focus=Vec & {speed:number;heading:number;y:number;kind?:CarKind}
+export type Focus=Vec & {speed:number;heading:number;y:number;kind?:CarKind;riding?:boolean}
 export interface Driver extends Vehicle {
   id:number
   edge:number;from:number;done:number;lane:number;speed:number;cruise:number
   steer:number;stop:number;phase:number;brake:boolean;active:boolean;patrol:boolean
   coasting?:boolean
+  backing?:number
   exit?:{edge:number;node:number;lane:number;turn:number}
 }
 const models:CarKind[]=['classic','hatch','sedan','classic','hatch','taxi','van','sedan','suv',
-  'sedan','classic','hatch','sedan','taxi','classic','suv','police','bus','sedan','hatch','van','sedan']
+  'sedan','classic','hatch','sedan','taxi','classic','suv','police','bus','sedan','hatch','van','sedan',
+  'wagon','compact','delivery','classic','executive','trail','wagon','compact','sedan','bike','taxi']
 const speeds=[28,22,17,14,12,10,8,7,5,8,5,4]
 const modelColor=(kind:CarKind,rnd:number)=> kind==='taxi'?0xf7b629:
   kind==='police'?0xe8eced:kind==='bus'?0xf4eee1:kind==='van'?(rnd>.46?0xedbd44:0xe9e9de):paints[Math.floor(rnd*paints.length)]
 
-export const signalRed=(heading:number,time:number)=>((Math.floor(time/11)+(Math.abs(Math.sin(heading))>.71?1:0))&1)===0
+export {signalRed}
 
 // Радиусы считаются от игрока во всех направлениях, в том числе за спиной.
 // Между последней видимой машиной, первым пакетом и спавном есть запас
@@ -39,6 +42,11 @@ const capacity=(density:number)=>Math.round(36*clamp(density,0,1.3)**1.65)
 
 export class Traffic {
   readonly trams=new TramService()
+  readonly buses:BusService
+  get obstacles(){
+    const {trams,buses}=this
+    return buses.cars.length?[...trams.cars,...buses.cars]:trams.cars
+  }
   cars:Driver[]=[]
   private random=randomSequence(1953)
   private serial=0
@@ -48,15 +56,17 @@ export class Traffic {
   private views:Vec[]=[]
   private pool:{edge:number;rank:number}[]=[]
   density=1
-  constructor(roads:Roads) {this.g=roads}
+  transitOnly=false
+  constructor(roads:Roads) {this.g=roads;this.buses=new BusService(roads)}
   reset(p:Vec){
     this.cars.length=0
-    this.trams.reset()
+    this.trams.reset(true);this.buses.reset(true)
     this.random=randomSequence(Math.round(31*p.x+p.z))
     this.views=[]
-    if(this.density){
+    if(this.density||this.transitOnly){
       const hero={...p,y:0,speed:0,heading:0}
       this.trams.simulate([hero],[],0)
+      this.buses.simulate([hero],[],this.trams.cars,0,0)
       this.seed(hero,[hero],true,false)
     }
     this.views.push({x:p.x,z:p.z})
@@ -103,19 +113,23 @@ export class Traffic {
       // Оставляем шанс боковым улицам, с которых можно повернуть к нему.
       if(approach*approach<(d2-TRAFFIC_VIEW**2)*(vx*vx+vz*vz)&&this.random()>.25)return
     }
-    if(!this.through(edge,reverse?g.a[edge]:g.b[edge])||this.trams.entering(pt))return
+    if(!this.through(edge,reverse?g.a[edge]:g.b[edge])||this.trams.entering(pt)||this.buses.entering(pt))return
     const kind=patrol?'police':models[Math.floor(this.random()*models.length)]
     const size=CAR_SIZE[kind]
     if(size.length>8&&roadClass(g.attr[edge])>4)return
     const cruise=(.69+this.random()*.43)*(kind==='bus'?.77:1)
-    let queued=0
+    let queued=0,ahead=0
     for(const o of this.cars){
       const dx=o.x-pt.x,dz=o.z-pt.z,d=dx*dx+dz*dz
       if(Math.abs(pt.y+.089-o.y)>=2.5)continue
       // Затор перед одним светофором не перекрывает приток в соседний
       // квартал. Не подпираем неподвижную очередь в своём ряду.
-      if(!initial&&o.speed<1&&d<outer**2&&dx*u+dz*v>0&&Math.abs(dz*u-dx*v)<2.6&&
-        Math.cos(heading-o.heading)>.8&&++queued>=2)return
+      if(!initial&&d<outer**2&&dx*u+dz*v>0&&Math.abs(dz*u-dx*v)<3&&Math.cos(heading-o.heading)>.8){
+        if(o.speed<1&&++queued>=2)return
+        // Вместо непрерывного пополнения хвоста одной колонны оставляем
+        // разрывы для манёвра. Соседние и встречные полосы независимы.
+        if(++ahead>=Math.max(2,Math.round(this.density*3.2)))return
+      }
       if(d>56**2)continue
       const other=CAR_SIZE[o.kind]
       // При рождении оставляем место и для разворота кузова. На одной
@@ -226,7 +240,7 @@ export class Traffic {
 
   private next(car:Driver) {
     const g=this.g,node=g.other(car.edge,car.from)
-    const direction=g.heading(car.edge,g.b[car.edge]===car.from)
+    const direction=g.heading(car.edge,g.b[car.edge]===car.from),rows=lanes(g.attr[car.edge])
     let edge=-1,score=-Infinity,turn=0
     for(let j=g.offsets[node];j<g.offsets[node+1];j++) {
       const i=g.edges[j]
@@ -234,17 +248,23 @@ export class Traffic {
       const h=g.heading(i,g.b[i]===node)
       const angle=angleDiff(direction,h),bend=Math.abs(angle)
       if(bend>2.65)continue
-      const weight=(g.title[i]===g.title[car.edge]?1.7:0)-bend*1.25
+      // Если есть прямой ход, не пересекаем все полосы ради съезда
+      // или разворота из противоположного ряда.
+      const wrongLane=angle<-.2?car.lane!==rows-1:angle>.2&&car.lane!==0
+      const weight=(g.title[i]===g.title[car.edge]?1.7:0)-bend*1.25-(wrongLane?10:0)
         -roadClass(g.attr[i])*.21+this.random()*2.9-(this.through(i,g.other(i,node))?0:8)
       if(weight>score){score=weight;edge=i;turn=angle}
     }
-    const lane=edge<0?car.lane:Math.min(car.lane,lanes(g.attr[edge])-1)
+    const nextRows=edge<0?rows:lanes(g.attr[edge])
+    // Оси на площади проходят по центру полотна. При сужении 5 → 3
+    // средние ряды продолжаются прямо, крайние сливаются с ними.
+    const lane=clamp(car.lane+Math.trunc((nextRows-rows)/2),0,nextRows-1)
     return {edge,node,lane,turn}
   }
 
   private step(heroes:Focus[],dt:number,time:number,wanted:number){
     const g=this.g,cars=this.cars
-    this.flow.begin(heroes)
+    this.flow.begin(heroes,this.buses.bodies)
     for(let i=0;i<cars.length;i++){
       const c=cars[i]
       if(!c.active)continue
@@ -285,6 +305,7 @@ export class Traffic {
       }
       const before=c.speed
       if(this.trams.cars.length)target=this.trams.limit(c,body.u,body.v,target)
+      if(this.buses.cars.length)target=this.buses.limit(c,body.u,body.v,target)
       c.speed+=clamp(target-c.speed,-9.6*dt,3.8*dt)
       if(c.speed*c.speed>body.safe)c.speed=Math.sqrt(body.safe)
       c.brake=target<1||c.speed<before-.8*dt
@@ -293,7 +314,15 @@ export class Traffic {
       const c=cars[i]
       if(!c.active||c.coasting)continue
       if(c.stop>0){c.stop-=dt;c.brake=true;continue}
-      if(c.speed>0)this.advance(i,c,dt)
+      if(c.backing&&c.backing>0){
+        c.backing-=dt
+        const d=Math.min(c.done,.85*dt),u=Math.sin(c.heading),v=-Math.cos(c.heading)
+        const x=c.x-u*d,z=c.z-v*d,y=g.levelAt(c.edge,x,z)+.089
+        c.speed=0;c.brake=true
+        if(d>0&&this.flow.move(i,x,z,y,u,v,0)){
+          c.done-=d;c.x=x;c.z=z;c.y=y
+        }
+      }else if(c.speed>0)this.advance(i,c,dt)
     }
   }
 
@@ -335,23 +364,36 @@ export class Traffic {
       dx*=k;dz*=k
     }
     // На съезде высота над землёй меняется и поперёк настила.
-    const x=c.x+dx,z=c.z+dz,y=g.levelAt(edge,x,z)+.089
+    let x=c.x+dx,z=c.z+dz,y=g.levelAt(edge,x,z)+.089
+    let facing=heading
     if(!this.flow.move(index,x,z,y,u,v,turn)){
-      c.speed=0;c.brake=true
-      return
+      // На стыке полос центр ряда может сдвинуться в соседа. Если прямо
+      // свободно, закончим проезд и отложим только боковое смещение.
+      const a=Math.sin(c.heading),b=-Math.cos(c.heading)
+      x=c.x+a*travel;z=c.z+b*travel;y=g.levelAt(edge,x,z)+.089
+      const side=(z-g.z[from])*ux-(x-g.x[from])*uz
+      if(Math.abs(delta)>.13||Math.abs(side)+CAR_SIZE[c.kind].width/2>g.width[edge]*.5||
+        Math.abs(side-offset)>3.6||!this.flow.move(index,x,z,y,a,b,0)){
+        c.speed=0;c.brake=true
+        return
+      }
+      facing=c.heading
     }
     if(edge!==c.edge)c.exit=undefined
     c.edge=edge;c.from=from;c.lane=lane;c.done=done
-    c.x=x;c.z=z;c.y=y;c.heading=heading;c.steer=delta
+    c.x=x;c.z=z;c.y=y;c.heading=facing;c.steer=delta
   }
 
-  update(p:Motion,dt:number,time:number,wanted:number,kind?:CarKind) {
+  update(p:Motion,dt:number,time:number,wanted:number,kind?:CarKind,riding=false) {
     const {x,z,y,speed,heading}=p
-    this.simulate([{x,z,y,speed,heading,kind}],dt,time,wanted)
+    this.simulate([{x,z,y,speed,heading,kind,riding}],dt,time,wanted)
   }
   simulate(heroes:Focus[],dt:number,time:number,wanted=0) {
     if(!heroes.length)return
-    if(this.density)this.trams.simulate(heroes,this.cars,dt)
+    if(this.density||this.transitOnly){
+      this.trams.simulate(heroes,this.cars,dt,this.buses.bodies)
+      this.buses.simulate(heroes,this.cars,this.trams.cars,dt,time)
+    }
     this.respawn-=dt
     if(this.respawn<=0||heroes.some(p=>!this.observed(p))) {
       this.respawn=refresh

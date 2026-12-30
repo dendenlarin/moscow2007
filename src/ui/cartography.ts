@@ -1,7 +1,11 @@
+import {transitMap,type MapLine} from '../world/transit-map.ts'
+import type {BusService} from '../game/buses.ts'
+import type {Commute} from '../game/commute.ts'
+import {bitMetro} from '../net/protocol.ts'
 import {paintRelief} from './topography.ts'
 import type { Online } from '../net/client.ts'
 import { readData } from '../assets.ts'
-import { clamp, dist2, TAU, type Vec } from '../math.ts'
+import { clamp, dist2, formatDistance, TAU, type Vec } from '../math.ts'
 import type { AddressInfo } from '../world/addresses.ts'
 import { HOUSE, PATH, type CityData, type Feature } from '../world/tiles.ts'
 import { roadClass, TUNNEL, type Roads } from '../world/roads.ts'
@@ -70,7 +74,9 @@ export class Atlas {
   private heights=false
   get relief(){return this.heights}
   set relief(v:boolean){this.heights=v;this.background=undefined}
-  constructor(g:Roads,world:CityData,j:Journey,net:Online) {
+  private transit?:MapLine[]
+  get lines(){return this.transit??=transitMap(this.roads,this.trip.metro,this.buses.lines)}
+  constructor(g:Roads,world:CityData,j:Journey,net:Online,readonly trip:Commute,private buses:BusService) {
     this.net=net
     this.world=world
     this.districts=world.forMap()
@@ -111,7 +117,7 @@ export class Atlas {
       const survey=mini?this.world:this.districts
       const visited=new Set<Feature>()
       const mark:Feature[]=[]
-      const yards=new Path2D(),walks=new Path2D()
+      const yards=new Map<number,Path2D>(),walks=new Path2D()
       function trace(f:Feature){
         for(let k=-1;k<(f.holes?.length??0);k++){
           const p=k<0?f.p:f.holes![k]
@@ -129,7 +135,15 @@ export class Atlas {
           visited.add(f)
           if(f.kind===PATH){
             if(f.style!==2&&(mini||scale<1.3))continue
-            const path=f.style===2?yards:walks
+            // Один штрих на каждую ширину. На узких участках обычный
+            // условный знак 3,8 м выходит за края проезда.
+            let path=walks
+            if(f.style===2){
+              const width=f.height||3.8
+              let stroke=yards.get(width)
+              if(!stroke){stroke=new Path2D();yards.set(width,stroke)}
+              path=stroke
+            }
             path.moveTo(f.p[0],f.p[1])
             for(let k=2;k<f.p.length;k+=2)path.lineTo(f.p[k],f.p[k+1])
             continue
@@ -141,9 +155,11 @@ export class Atlas {
       ctx.lineWidth=Math.max(.78/scale,1.18)
       ctx.strokeStyle=topo?'#4b565486':'#343e42'
       ctx.stroke(walks)
-      ctx.lineWidth=Math.max(1/scale,3.8)
       ctx.strokeStyle=mini?'#4d5458':topo?'#7580828c':'#4c575c'
-      ctx.stroke(yards)
+      for(const [width,path] of yards){
+        ctx.lineWidth=Math.max(1/scale,width)
+        ctx.stroke(path)
+      }
       ctx.fill('evenodd')
       if(mark.length){
         ctx.beginPath()
@@ -273,6 +289,59 @@ export class Mini {
     this.ctx=canvas.getContext('2d',{alpha:false})!
     this.bed.width=this.bed.height=640
   }
+  metro(trip:Commute,yaw:number){
+    const c=this.ctx,ride=trip.ride.metroRide,p=trip.hero.motion,s=trip.station
+    c.setTransform(2,0,0,2,190,190)
+    c.fillStyle='#131c22'
+    c.fillRect(-95,-95,190,190)
+    if(ride){
+      const length=ride.train.tunnel.length,d=ride.train.state(trip.ride.elapsed).distance
+      c.textAlign='center'
+      c.font='800 16px '+font
+      c.fillStyle='#ffae54';c.fillText('ЛИНИЯ  6',0,-43)
+      c.fillStyle='#fff3db';c.font='800 25px '+font
+      c.fillText(formatDistance(length-d),0,-5)
+      c.fillStyle='#705034';c.fillRect(-67,23,134,6)
+      c.fillStyle='#ff9f3b';c.fillRect(-67,23,134*d/length,6)
+      for(const x of [-67,67])dot(c,x,26,6,'#ff9f3b',2)
+      dot(c,-67+134*d/length,26,8,'#fff5cf',2)
+      c.fillStyle='#d3d9d9';c.font='700 14px '+font
+      c.fillText('до станции',0,57)
+      return
+    }
+    if(!s)return
+    const scale=3.55
+    c.save()
+    c.rotate(-yaw)
+    c.scale(scale,scale)
+    c.save()
+    c.translate(s.x-p.x,s.z-p.z)
+    c.rotate(-Math.atan2(s.tx,s.tz))
+    for(const r of s.rooms){
+      const {a,b,half:w}=r
+      c.fillStyle=r.zone==='stairs'?'#9b7955':'#6d7980'
+      c.beginPath()
+      c.moveTo(a.x-w,a.z);c.lineTo(a.x+w,a.z);c.lineTo(b.x+w,b.z);c.lineTo(b.x-w,b.z)
+      c.closePath();c.fill()
+    }
+    for(const b of s.blocks){
+      c.fillStyle=b.kind==='gate'?'#9de9ba':'#212a2f'
+      c.fillRect(b.x-b.w*.5,b.z-b.d*.5,b.w,b.d)
+    }
+    c.restore()
+    const toward=trip.toward
+    for(const r of trip.metro.platformDoors(s.id)){
+      if(dist2(p,r.departure)>=850)continue
+      const x=r.departure.x-p.x,z=r.departure.z-p.z
+      if(toward&&toward!==r.train.to)dot(c,x,z,.56,'#424e57')
+      else dot(c,x,z,toward?1.12:.88,'#ffb03f',.22)
+    }
+    for(const e of s.entrances)dot(c,e.inside.x-p.x,e.inside.z-p.z,1.52,'#67ffb1',.46)
+    for(const f of this.atlas.net.friends.values())if(f.pose.f&bitMetro)
+      dot(c,f.x-p.x,f.z-p.z,1.4,f.color,.5)
+    c.restore()
+    arrow(c,0,8.4)
+  }
   draw(hero:Player,j:Journey,traffic:Traffic,yaw:number,clock:number,force=false) {
     if(!force && clock-this.stamp<.031)return
     this.stamp=clock
@@ -292,7 +361,7 @@ export class Mini {
     ctx.drawImage(this.bed,(this.center.x-p.x)*scale-160,(this.center.z-p.z)*scale-160,320,320)
     paintRoute(ctx,p,scale,j.route,true)
     for(const f of this.atlas.net.friends.values()){
-      if(f.id===this.atlas.net.driver)continue
+      if(f.id===this.atlas.net.driver||f.pose.f&bitMetro)continue
       const x=(f.x-p.x)*scale,z=(f.z-p.z)*scale
       const length=Math.hypot(x,z)||1
       const k=clamp(length,10,87)/length

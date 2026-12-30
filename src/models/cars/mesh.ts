@@ -36,6 +36,9 @@ export class Builder {
   readonly b: number
   readonly low: number
   readonly tall: boolean
+  readonly offroad: boolean
+  readonly square: boolean
+  readonly light: boolean
 
   private xyz: number[] = []
   private normals: number[] = []
@@ -46,7 +49,7 @@ export class Builder {
   onAxle(center:P,build:()=>void){
     const from=this.colors.length
     build()
-    if(this.d)this.rotating.push({from,to:this.colors.length,center})
+    this.rotating.push({from,to:this.colors.length,center})
   }
 
   constructor(kind: CarKind, detailed: boolean) {
@@ -54,11 +57,14 @@ export class Builder {
     this.d = detailed
     this.s = shapes[kind]
     this.tall = kind === 'bus' || kind === 'van'
+    this.offroad = kind === 'suv' || kind === 'trail'
+    this.square = kind === 'classic' || kind === 'wagon'
+    this.light = !detailed && !!this.s.interior
     this.w = this.s.body / 2
     const end = this.s.length / 2 - (this.tall ? 0.06 : 0.085)
     this.f = -end
-    this.b = kind === 'suv' ? end - 0.223 : end
-    this.low = kind === 'bus' ? 0.305 : kind === 'van' ? 0.324 : kind === 'suv' ? 0.302 : 0.191
+    this.b = this.offroad ? end - 0.223 : end
+    this.low = kind === 'bus' ? 0.305 : kind === 'van' ? 0.324 : this.offroad ? 0.302 : kind === 'delivery' ? 0.265 : 0.191
   }
 
   /** Выпуклые грани, с автоматическим обходом для симметричных половин. */
@@ -118,6 +124,22 @@ export class Builder {
     if(axle)for(const {from,to,center} of this.rotating){
       for(let i=from;i<to;i++)axle.setXYZ(i,center[0],center[1],center[2])
     }
+    // Два байта на вершину лёгкого кузова. На колёсах обе
+    // компоненты нулевые, у стекла поправка затухает к крыше.
+    let panel:THREE.BufferAttribute|undefined
+    if(!detailed){
+      const xy=new Int8Array(position.count*2)
+      const end=this.rotating[0]?.from??0
+      for(let i=0;i<end;i++){
+        const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+        const height=Math.min(1,Math.max(0,(this.s.roof-y)/.44))
+        const front=Math.min(1,Math.max(0,(Math.abs(z)-this.b+.58)/.58))
+        const side=Math.min(1,Math.max(0,(Math.abs(x)/this.w-.63)*3))*Math.max(0,1-Math.abs(z)/this.b)
+        xy[2*i]=Math.round(127*Math.sign(x)*height*side)
+        xy[2*i+1]=Math.round(127*Math.sign(z)*height*front)
+      }
+      panel=new THREE.BufferAttribute(xy,2,true)
+    }
     const colors = new Uint16Array(this.colors.length * 3)
     const painted: number[][] = [[], [], [], [], [], []]
     const rgb = new THREE.Color()
@@ -139,6 +161,7 @@ export class Builder {
       geometry.setAttribute('position', position)
       geometry.setAttribute('normal', normal)
       geometry.setAttribute('color', new THREE.BufferAttribute(pixels, 3, true))
+      if(panel)geometry.setAttribute('panel',panel)
       geometry.setIndex(index)
       if (detailed && axle) {
         geometry.setAttribute('axle',axle)

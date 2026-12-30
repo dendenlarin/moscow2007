@@ -1,3 +1,4 @@
+import {academyWalks} from './academy-walk.ts'
 import {gridKey,TAU} from '../math.ts'
 import {apron,portals} from '../world/academic.ts'
 import {kioskPoint} from './kiosks.ts'
@@ -57,6 +58,7 @@ function stairs(b:Batch,p:typeof exits[number],detail?:Detail){
   }
   const [mx,,mz]=a.pt(0,0,-5.55)
   detail.decor.props.push({x:mx,z:mz,y:.965,kind:'metro',heading:-p.rotation})
+  if(p.seed===18820)detail.decor.walks.push(...academyWalks)
   // Двухсторонняя табличка под буквой М. Вечером виден свет лестничного марша.
   const level=ground(mx,mz)
   b.level=level

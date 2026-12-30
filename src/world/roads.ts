@@ -249,6 +249,12 @@ export class Roads {
       y:level===undefined?this.level(id,t,px,pz):height}
   }
 
+  /** К входу в метро ведут и тихие проезды. Например, на Ленинском
+   * ближайшая магистраль проходит на восемь метров ниже в тоннеле. */
+  byStop(p:Vec,metro=false){
+    return this.nearest(p,170,(i,f)=>(drivable(i,f)||metro&&localAccess(i,f))&&!(f&TUNNEL)&&!this.raised(i),0)
+  }
+
   /** На дворовой дороге можно припарковаться и назначить встречу.
    * Учитываем её только при точном попадании, сохраняя выбор соседних улиц. */
   stop(p:Vec,radius:number,level?:number) {

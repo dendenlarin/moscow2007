@@ -6,9 +6,10 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {WebSocket} from 'ws'
 import {attachRooms,type RoomOptions} from '../server/rooms.ts'
 import {snapshot,Friend} from '../src/net/client.ts'
-import {bitAway,bitFoot,parkingKey,parkingSpot,seatDistance,seatRange,version,type Update,type Message} from '../src/net/protocol.ts'
+import {bitAway,bitFoot,bitMetro,bitTransit,parkingKey,parkingSpot,seatDistance,seatRange,moving,version,type Update,type Message} from '../src/net/protocol.ts'
 import {distance} from '../src/math.ts'
 import {fixture,places,roads} from './fixture.ts'
+import {BusService} from '../src/game/buses.ts'
 
 const start=snapshot(fixture().hero,false)
 const weather={rain:true,automatic:false,minutes:1200}
@@ -287,6 +288,16 @@ test('Одна машина на двоих. Сервер отдаёт мест�
   a.send({type:'move',pose:{...start,x:start.x+2,vx:8}})
   const frame=await b.read('frame',f=>f.poses.some(([id,p])=>id===a.id&&p.vx===8))
   assert.equal(frame.poses.length,2,'пассажир не создаёт вторую машину')
+  // При долгом кадре окно водителя ещё не отправило новую позицию.
+  // Сервер запрещает выход даже после того, как перестал передвигать модель.
+  const stale=await b.read('frame',f=>f.poses.some(([id,p])=>id===a.id&&p.x===start.x+2&&!!(p.f&bitAway)))
+  const paused=stale.poses.find(([id])=>id===a.id)![1]
+  assert.equal(paused.vx,8,'задержка кадра не означает торможение')
+  const driver=new Friend({id:a.id,name:'Миша',slot:0,online:true},paused)
+  driver.add(paused,stale.time)
+  driver.sample(stale.time+550)
+  assert.equal(driver.x,paused.x,'на задержанном кадре не едем вперёд без водителя')
+  assert.ok(moving(driver.pose))
   b.send({type:'move',pose:{...start,x:1000},warp:true})
   b.send({type:'seat',driver:0})
   assert.match((await b.read('error')).text,/остановки/)
@@ -354,4 +365,102 @@ test('Стоящая машина остаётся доступна, когда 
   guest.send({type:'move',pose:{...start,x:start.x-4*Math.sin(start.h),z:start.z+4*Math.cos(start.h),f:bitFoot}})
   guest.send({type:'seat',driver:host.id})
   await guest.read('roster',r=>r.members.some(m=>m.id===guest.id&&m.driver===host.id))
+})
+
+test('Два водителя получают один общий боковой удар после выхода из зоны переноса',async t=>{
+  const {join}=await harness(t)
+  const a=await join(),b=await join(a.code)
+  const car={...start,k:'sedan' as const,vx:0,vz:0,h:0}
+  const side={...car,x:car.x-3.1,h:Math.PI/2,vx:11}
+  a.send({type:'move',pose:side,warp:true})
+  b.send({type:'move',pose:car,warp:true})
+  await delay(910)
+  assert.equal(a.received.some(r=>r.type==='impact'),false)
+  a.send({type:'move',pose:side})
+  b.send({type:'move',pose:car})
+  const [front,door]=await Promise.all([a.read('impact'),b.read('impact')])
+  assert.ok(Math.abs(front.dvx+door.dvx)<.001&&door.dvx>5)
+  assert.ok(door.contact.x< -.7)
+  a.send({type:'move',pose:{...side,vx:side.vx+front.dvx}})
+  b.send({type:'move',pose:{...car,x:car.x+2,vx:door.dvx}})
+  await a.read('frame',f=>f.poses.some(([id,p])=>id===b.id&&p.x>car.x+1))
+  assert.equal(b.received.filter(m=>m.type==='impact').length,0)
+})
+
+test('Пассажир и наблюдатель видят повреждённую машину, ремонт и неповреждённую свою',async t=>{
+  const {join}=await harness(t)
+  const a=await join(),b=await join(a.code)
+  a.send({type:'move',pose:{...start,dents:0xf1108124}})
+  const damaged=await b.read('frame',f=>f.poses.some(([id,p])=>id===a.id&&p.dents===0xf1108124))
+  const p=damaged.poses.find(([id])=>id===a.id)![1]
+  const {hero}=fixture()
+  const friend=new Friend({id:a.id,name:'Миша',slot:0,online:true},p)
+  friend.add(p,damaged.time)
+  hero.ride(p,.02)
+  assert.equal(hero.vehicle.dents,p.dents)
+  a.send({type:'move',pose:{...start,dents:-1}})
+  const clean=await b.read('frame',f=>f.time>damaged.time&&f.poses.some(([id,p])=>id===a.id&&!p.dents))
+  friend.add(clean.poses.find(([id])=>id===a.id)![1],clean.time)
+  friend.sample(clean.time)
+  assert.ok(!friend.pose.dents)
+  hero.ride(friend.pose,.02)
+  assert.equal(hero.vehicle.dents,0)
+  hero.leaveSeat()
+  assert.ok(!hero.car.dents)
+})
+
+test('Мотоцикл в комнате сохраняет наклон и допускает второго седока',async t=>{
+  const {join}=await harness(t),a=await join(),b=await join(a.code)
+  a.send({type:'move',pose:{...start,k:'bike',lean:-.43}})
+  const frame=await b.read('frame',f=>f.poses.some(([id,p])=>id===a.id&&p.k==='bike'))
+  const p=frame.poses.find(([id])=>id===a.id)![1]
+  assert.equal(p.lean,-.43)
+  b.send({type:'move',pose:{...start,f:bitFoot}})
+  b.send({type:'seat',driver:a.id})
+  await a.read('roster',r=>r.members.some(m=>m.id===b.id&&m.driver===a.id))
+  const {hero}=fixture()
+  hero.ride(p,.02)
+  assert.equal(hero.vehicle.kind,'bike')
+  assert.equal(hero.motion.roll,-.43)
+  hero.leaveSeat()
+  assert.equal(hero.vehicle.kind,'sedan')
+})
+
+test('Игрок из метро виден комнате без уличных машин и не может сесть сквозь перекрытие',async t=>{
+  const {join}=await harness(t)
+  const a=await join(),b=await join(a.code)
+  for(const f of [bitFoot|bitMetro,bitFoot|bitMetro|bitTransit]){
+    const depth=(f&bitTransit)?-53.81:-50.25
+    b.send({type:'move',pose:{...start,f,y:depth},warp:true})
+    const frame=await b.read('frame',m=>m.poses.some(([id,p])=>id===b.id&&p.f===f&&p.y===depth))
+    assert.equal(frame.cars,undefined)
+    assert.equal(frame.trams,undefined)
+    assert.equal(frame.buses,undefined)
+    b.send({type:'seat',driver:a.id})
+    assert.match((await b.read('error')).text,/выйди на улицу/)
+  }
+  b.send({type:'move',pose:{...start,f:bitFoot},warp:true})
+  const frame=await b.read('frame',m=>!!m.cars?.length&&m.poses.some(([id,p])=>id===b.id&&p.f===bitFoot))
+  assert.ok(frame.cars?.length)
+})
+
+test('Два игрока у Академической получают одни и те же рейсы с открытыми дверями',async t=>{
+  const {join}=await harness(t)
+  const a=await join(),b=await join(a.code)
+  const routes=new BusService(roads)
+  for(const kind of ['bus','van'] as const){
+    const v=routes.first(kind)!
+    const pose={...start,x:v.x,z:v.z,y:.61,h:v.heading,f:bitFoot|bitTransit}
+    for(const peer of [a,b])peer.send({type:'move',pose,warp:true})
+    const frames=await Promise.all([a,b].map(peer=>peer.read('frame',f=>
+      f.poses.length===2&&f.poses.every(([,p])=>p.f===pose.f&&p.x===pose.x)&&
+      !!f.buses?.some(row=>row[0]===v.id))))
+    const rows=frames.map(f=>f.buses!.find(row=>row[0]===v.id)!)
+    assert.deepEqual(rows[0],rows[1])
+    assert.equal(rows[0][3],100)
+    routes.receive([rows[0]])
+    routes.interpolate(.05,0)
+    assert.equal(routes.cars[0].kind,kind)
+    assert.ok(distance(pose,routes.cars[0])<.01)
+  }
 })

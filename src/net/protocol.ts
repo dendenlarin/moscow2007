@@ -11,16 +11,17 @@ export function parkingSpot(key:string):Vec|undefined{
   if(parkingKey(x,z)===key)return {x,z}
 }
 
-export const version=6
+export const version=9
 export const roomSize=4
 export const peopleColors=['#60dcef','#f285b0','#99de7b','#bbadff']
-export const bitFoot=1,bitBrake=2,bitBoost=4,bitAway=8,bitSiren=16
+export const bitFoot=1,bitBrake=2,bitBoost=4,bitAway=8,bitSiren=16,bitMetro=32,bitTransit=64
 export const nameLimit=18
 export const cleanName=(s:string)=>s.replace(/[^\p{L}\p{M}\p{N}_ .-]/gu,'').trim().replace(/ +/g,' ').slice(0,nameLimit)
 export const cleanCode=(s:string)=>s.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6)
 export const defaultPath='/play'
-export const netKinds:CarKind[]=['sedan','classic','hatch','taxi','police','van','suv','bus']
-export type Pose=Vec & {y:number;h:number;vx:number;vz:number;k:CarKind;c:number;f:number}
+export const netKinds:CarKind[]=['sedan','classic','hatch','taxi','police','van','suv','bus',
+  'wagon','compact','delivery','executive','trail','bike']
+export type Pose=Vec & {y:number;h:number;vx:number;vz:number;k:CarKind;c:number;f:number;dents?:number;lean?:number}
 export type Member={id:number;name:string;slot:number;online:boolean;driver?:number}
 // Пешком можно подойти к любой стороне кузова. На разных ярусах
 // моста машины рядом только на плане. Сервер оставляет запас на задержку.
@@ -50,8 +51,14 @@ export type Race={
   gates:(Vec & {y:number})[]
   participants:number[]
 }
+export type BusFrame=[id:number,centimetres:number,speed:number,doors:number]
 export type TramFrame=[id:number,centimetres:number,speed:number,doors:number]
-export type TrafficFrame=[number,number,number,number,number,number,number,number,number]
+// В девятом числе младший бит — тормоз, остальные 32 бита — повреждения.
+export const carSignals=(brake:boolean,dents=0)=>dents*2+Number(brake)
+// Только у машин в заносе в конце пакета есть обе компоненты скорости и вращение.
+export type TrafficFrame=[number,number,number,number,number,number,number,number,number,number?,number?,number?]
+export type Bump={type:'bump';id:number;dx:number;dz:number;h:number;vx:number;vz:number;yaw:number}
+export type Impact={type:'impact';k:CarKind;x:number;z:number;dx:number;dz:number;dvx:number;dvz:number;yaw:number;speed:number;contact:{x:number;z:number;nx:number;nz:number}}
 export type Message=
   | {type:'hello';version:number;code:string;name:string;token?:string;pose:Pose;weather:Weather}
   | {type:'move';pose:Pose;warp?:boolean}
@@ -60,13 +67,15 @@ export type Message=
   | {type:'race';course?:Course}
   | {type:'ready'|'cancel'|'leave'}
   | {type:'seat';driver:number} // Ноль — выйти из машины.
+  | Bump
   | {type:'take';id:number}
   | {type:'parked';key:string}
   | {type:'ping';t:number}
 export type Update=
+  | Impact
   | {type:'welcome';invite?:string;code:string;id:number;token:string;resumed:boolean;pin:Destination|null;parked:string[];weather:Weather;time:number;race:Race|null}
   | {type:'roster';members:Member[];host:number}
-  | {type:'frame';poses:[number,Pose][];cars?:TrafficFrame[];trams?:TramFrame[];time:number;tick:number}
+  | {type:'frame';poses:[number,Pose][];cars?:TrafficFrame[];trams?:TramFrame[];buses?:BusFrame[];time:number;tick:number}
   | {type:'weather';weather:Weather}
   | {type:'pin';pin:Destination|null}
   | {type:'parked';key:string}

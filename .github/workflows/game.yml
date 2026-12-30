@@ -29,10 +29,63 @@ jobs:
           package-manager-cache: false
       - run: npm ci --no-fund --no-audit
       - run: npm test
+      - name: Проверить кузова и освещение в Chrome
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'play/')
+        run: node scripts/car-check.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'play/')
+        with:
+          name: cars
+          path: .cache/screen-cars.jpg
+          retention-days: 1
+          include-hidden-files: true
+          if-no-files-found: ignore
       - run: npm run house -- "Большая Черёмушкинская 2 к4"
       - run: npm run build
         env:
           MSK_RADIO_PATH: /music/radio2007-6e27292fd7e7.mp3
+      - name: Проверить посадку на улице в Chrome
+        if: github.event_name == 'pull_request' && (endsWith(github.head_ref, '-tram') || endsWith(github.head_ref, '-bus'))
+        run: node scripts/ride-check.mjs
+        env:
+          MSK_BROWSER: chrome
+          MSK_TIMEOUT: 150000
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.event_name == 'pull_request' && (endsWith(github.head_ref, '-tram') || endsWith(github.head_ref, '-bus'))
+        with:
+          name: ride
+          path: .cache/screen-ride-*.jpg
+          retention-days: 1
+          include-hidden-files: true
+          if-no-files-found: ignore
+      - name: Проехать перегон и выйти в город в Chrome
+        if: github.event_name == 'pull_request' && contains(github.head_ref, '-metro')
+        run: node scripts/metro-check.mjs
+        env:
+          MSK_BROWSER: chrome
+          MSK_TIMEOUT: 150000
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.event_name == 'pull_request' && contains(github.head_ref, '-metro')
+        with:
+          name: metro
+          path: .cache/screen-metro-*.jpg
+          retention-days: 1
+          include-hidden-files: true
+          if-no-files-found: ignore
+      - name: Проверить дворы и карту в Chrome
+        if: github.event_name == 'pull_request' && (endsWith(github.head_ref, '-academic') || endsWith(github.head_ref, '-petro'))
+        run: node scripts/district-check.mjs "$GITHUB_HEAD_REF"
+        env:
+          MSK_BROWSER: chrome
+          MSK_TIMEOUT: 150000
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.event_name == 'pull_request' && (endsWith(github.head_ref, '-academic') || endsWith(github.head_ref, '-petro'))
+        with:
+          name: tour
+          path: .cache/screen-tour-*.jpg
+          retention-days: 1
+          include-hidden-files: true
+          if-no-files-found: ignore
       - name: Проверить чистую установку с 12 локальными комнатами
         run: |
           printf '{"version":"%s"}' "$GITHUB_SHA" > dist/version.json
@@ -57,10 +110,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     concurrency: moscow-production
-    environment:
+    environment: &production
       name: production
       url: https://moscow2007.dendenlarin.online
-    steps:
+    outputs:
+      retry: ${{ steps.transfer.outputs.retry }}
+    steps: &upload
       # У этого задания нет рабочей копии. Код из архива здесь не запускается.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -73,6 +128,7 @@ jobs:
           head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           if [[ "$head" == "$GITHUB_SHA" ]]; then echo "ok=yes" >> "$GITHUB_OUTPUT"; fi
       - name: Передать архив и проверить версию
+        id: transfer
         if: steps.fresh.outputs.ok == 'yes'
         env:
           DEPLOY_KEY: ${{ secrets.MSK_DEPLOY_KEY }}
@@ -82,7 +138,8 @@ jobs:
           umask 077
           key="$RUNNER_TEMP/deploy"
           known="$RUNNER_TEMP/hosts"
-          trap 'rm -f "$key" "$known"' EXIT
+          log="$RUNNER_TEMP/ssh-error"
+          trap 'rm -f "$key" "$known" "$log"' EXIT
           printf '%s\n' "$DEPLOY_KEY" > "$key"
           printf '%s\n' "$KNOWN_HOSTS" > "$known"
           unset DEPLOY_KEY
@@ -91,6 +148,28 @@ jobs:
           hash=$(sha256sum release.tar.gz | cut -d' ' -f1)
           ssh -T -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$known" -o ConnectTimeout=20 -o ConnectionAttempts=3 -o ServerAliveInterval=20 \
-            "moscow2007-deploy@$host" "deploy $GITHUB_SHA $hash" < release.tar.gz
+            "moscow2007-deploy@$host" "deploy $GITHUB_SHA $hash" < release.tar.gz 2>"$log" || {
+            status=$?
+            cat "$log" >&2
+            # Только до установления TCP. При любом другом отказе завершаемся с ошибкой.
+            if [[ "$GITHUB_JOB" == publish && "$status" == 255 &&
+                  "$(tr -d '\r' < "$log")" == "ssh: connect to host $host port 22: Connection timed out" ]]; then
+              echo "::warning::С этого раннера нет связи с сервером. Повторяем на другом."
+              echo "retry=yes" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            exit "$status"
+          }
+          cat "$log" >&2
           curl -fsS --retry 4 --retry-all-errors --max-time 15 https://moscow2007.dendenlarin.online/healthz \
             | jq -e --arg sha "$GITHUB_SHA" '.ok and .version == $sha'
+
+  retry_publish:
+    name: Повторить публикацию с другого раннера
+    needs: publish
+    if: needs.publish.outputs.retry == 'yes' && vars.DEPLOY_PAUSED != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    concurrency: moscow-production
+    environment: *production
+    steps: *upload
