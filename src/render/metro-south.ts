@@ -1,6 +1,9 @@
 // Дополнения к существующим Batch и Signs. Новых сцен и текстур нет.
 import {distance,mix} from '../math.ts'
 import {trackOffset,type Metro,type MetroBlock,type MetroRoom,type MetroStation} from '../world/metro.ts'
+import {lightbox,stairLintel,stairSides,streetSteps} from './metro-entrance.ts'
+import type {Address} from './plates.ts'
+import {ground} from '../world/relief.ts'
 import {bitzaPavilion} from './metro-bitza.ts'
 import {southEscalator,type southPortals} from '../world/metro-south.ts'
 import {Elevation} from './architecture.ts'
@@ -129,10 +132,10 @@ export function southDecor(b:Batch,signs:Signs,s:MetroStation,metro:Metro){
 
 /** Наружный марш на месте зарегистрированного выреза. Вызывать только в
  * ячейке соответствующего архивного узла, по одному разу на каждый вход. */
-export function southMouth(b:Batch,p:Portal,decor:Pick<Decor,'props'>&Partial<Pick<Decor,'obstacles'>>,marker=true){
+export function southMouth(b:Batch,p:Portal,decor:Pick<Decor,'props'>&Partial<Pick<Decor,'obstacles'>>&{plates?:Address[]},marker=true){
   const {e,top,bottom,half:w}=p,run=distance(top,bottom),drop=top.y-bottom.y
   const a=new Elevation(b,top.x,top.z,-e.inside.heading),level=b.level
-  const count=Math.max(1,Math.round(drop/.155)),step=drop/count,tread=run/count
+  const covered=e.station==='novoyasenevskaya',plates=decor.plates
   // С улицы вырез закрыт для машин и бокового прохода. Радиус
   // пешехода 31 см, поэтому при прямом шаге первым срабатывает порог.
   if(decor.obstacles){
@@ -141,23 +144,28 @@ export function southMouth(b:Batch,p:Portal,decor:Pick<Decor,'props'>&Partial<Pi
   }
   b.level=null
   for(const side of sides){
-    a.box(side*(w+.13),-drop-.2,-run/2,.27,drop+1.02,run+.25,0xbab1a1)
+    // Даже с высокой стороны склона цоколь уходит под нижнюю площадку.
+    const edge=a.at(side*(w+.13),-run),base=Math.min(-drop-.2,bottom.y-ground(edge.x,edge.z)-.2)
+    a.box(side*(w+.13),base,-run/2,.27,.82-base,run+.25,0xbab1a1)
     a.box(side*(w+.13),.82,-run/2,.34,.11,run+.31,0x746963,0xb4a999)
   }
   a.box(0,-.52,-run-.09,2*w,1.43,.22,0x756961)
+  stairLintel(a,-run-.1,w,bottom.y+(e.station==='tretyakovskaya'?3.05:3.28))
+  const post=a.at(0,-run-.09),back=ground(post.x,post.z)
   b.level=top.y
-  for(let i=0;i<count;i++){
-    const y=-(i+.5)*step
-    a.box(0,y-step,-(i+.5)*tread,2*w,step,tread+.001,0x736d65,tint(0xd0c7b9,1-.75*i/count))
-  }
-  a.panel(0,-.46,-run+.045,2*w-.28,.082,0xffe6ac,LIT)
+  streetSteps(a,w,run,drop)
+  stairSides(a,w+.265,run,marker&&!covered?plates:undefined)
+  a.panel(0,back-top.y-.39,-run+.029,2*w-.28,.082,0xffe6ac,LIT)
+  const n=Math.ceil(run/1.53)
   for(const x of [-w+.15,w-.15]){
-    a.beam(x,.93,0,x,.93-drop,-run,.077,0xa6a7a5)
-    for(let i=0;i<count;i+=5)a.box(x,-i*step-.1,-i*tread,.062,1.03,.062,0x777878)
+    for(const h of [.93,.53])a.beam(x,h,0,x,h-drop,-run,.071,0xa6a7a5)
+    for(let i=0;i<=n;i++)a.box(x,-drop*i/n-.1,-run*i/n,.062,1.03,.062,0x777878)
   }
-  bitzaPavilion(b,p)
+  bitzaPavilion(b,p,plates)
+  if(marker){
+    const y=covered?top.y+2.96-back:.925
+    if(!covered)lightbox(a,-run-.09,back-top.y+y,e.name,plates)
+    decor.props.push({x:post.x,z:post.z,heading:e.inside.heading,kind:'metro',y})
+  }
   b.level=level
-  if(!marker)return
-  const [x,,z]=a.pt(0,0,-run-.09)
-  decor.props.push({x,z,heading:e.inside.heading,kind:'metro',y:.94})
 }

@@ -51,14 +51,26 @@ function lobby(b:Batch,f:Feature,plates?:Address[]){
       if(plates)for(let i=0;i<2;i++)
         a.box(x,base-.38-i*.21,2.1+i*.36,right-left,.58,.38,stone,0xcac0b4)
     }
-    if(!plates){
-      for(const k of [-1,1])a.panel(k*c,base,.034,2*gap,3.5,0x192832)
-      return
+    // Сквозные крайние створы остаются открыты и издали. Передний
+    // край фриза виден снизу, за ним — обрамление высоких фрамуг.
+    b.quad(a.pt(-w/2,4.96,0),a.pt(w/2,4.96,0),a.pt(w/2,4.96,1.48),a.pt(-w/2,4.96,1.48),0xb9b5a9)
+    for(const k of [-1,1]){
+      const x=k*c
+      a.ledge(x,y+2.35,.04,2*gap,.53,.27,0x575e59)
+      a.panel(x,y+2.88,.078,5.04,.59,0x184d47)
+      if(!plates)continue
+      for(const side of [-1,1]){
+        const u=x+side*(gap-.052)
+        a.box(u,base-.29,.045,.104,3.03,.31,0xb0b1aa)
+        a.box(u,y+.66,.218,.048,.52,.082,0xd5dad0)
+      }
+      a.panel(x,y+2.39,.19,4.21,.074,0xffebbd,LIT)
     }
+    if(!plates)return
     for(let k=0;k<4;k++){
       const side=k%2?-1:1,centre=side*width*(k<2?.13:.355)
       if(k<2)a.panel(centre,y,.07,6.53,2.83,0x959b99)
-      else a.panel(centre,y+2.35,.07,6.53,.48,0x959b99)
+      else for(const s of [-1,1])a.panel(centre+s*2.75,y+2.35,.07,1.02,.48,0x959b99)
       for(let j=0;j<6;j++){
         if(k>=2&&j>0&&j<5)continue
         const x=centre+(j-2.5)*1.07
@@ -67,7 +79,8 @@ function lobby(b:Batch,f:Feature,plates?:Address[]){
         a.box(x+.36,y+.68,.126,.041,.5,.088,0xd5dad0)
         a.panel(x,y+2.31,.1,.97,.415,0x2d3f40)
       }
-      a.sign(plates,centre,y+2.89,.12,4.81,.513,k<2?'НЕТ  ПРОХОДА':'ВХОД  В  МЕТРО',
+      if(k<2)a.panel(centre,y+2.88,.078,5.04,.59,0x164677)
+      a.sign(plates,centre,y+2.91,.12,4.81,.513,k<2?'НЕТ  ПРОХОДА':'ВХОД  В  МЕТРО',
         k<2?'#164677':'#146057','#f0ead8')
     }
     // Свой рисунок цветного стекла над дверями, без заимствования панно.
@@ -170,7 +183,10 @@ export function petroBuilding(b:Batch,f:Feature,plates?:Address[]){
     case 2877:case 19442:case 19443:case 61045:return railStation(b,f,plates)
     case 26282:case 26283:stopHall(b,f,plates);break
     case 56771:komsomolets(b,f,plates);break
-    case 18256:lobby(b,f,plates);break
+    case 18256:
+      if(f.p.length!==8||Math.hypot(f.x+2781.25,f.z+9629.3)>.1)return false
+      lobby(b,f,plates)
+      break
     case 28381:case 28382:complex(b,f,plates);break
     default:return petroCourts(b,f,plates)
   }
