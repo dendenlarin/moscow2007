@@ -36,4 +36,6 @@
 
 Жилые дома станции, пакгауз и памятник железнодорожным войскам не сделаны. [Будка централизации с автосервисом](kanatchikovo-box.md) описана отдельно. Соседние дома остались обычными.
 
+Из жилых домов станции отдельно собран [дом 7](kanatchikovo-homes.md).
+
 [До, с путей](kanatchikovo-station/before.jpg), [после, с путей](kanatchikovo-station/after.jpg), [до, с проезда](kanatchikovo-station/street-before.jpg), [после, с проезда](kanatchikovo-station/street-after.jpg), [портал](kanatchikovo-station/portal.jpg), [выемка и сад](kanatchikovo-station/yard.jpg), [сарай](kanatchikovo-station/barn.jpg), [с юга до](kanatchikovo-station/south-before.jpg), [с юга после](kanatchikovo-station/south.jpg), [площадка до](kanatchikovo-station/portal-before.jpg), [перрон](kanatchikovo-station/platform.jpg).

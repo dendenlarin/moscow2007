@@ -10,6 +10,7 @@ import {schoolLaneHall} from './school-lane.ts'
 import {hospital} from './kanatchikova.ts'
 import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
 import {southBuilding} from './cheryomushki-south.ts'
+import {kanatchikovoHome} from './kanatchikovo-homes.ts'
 import {kotlovkaEastBuilding} from './kotlovka-east.ts'
 import {courtyardPassages} from './courtyard-passages.ts'
 import {frontage,storefronts} from './storefronts.ts'
@@ -247,7 +248,7 @@ export function farBuilding(b:Batch,f:Feature,world?:CityData) {
   if(kotlovkaEastBuilding(b,f))return
   if(cheryomushkiBuilding(b,f)||rioMall(b,f)||kanatchikovoStation(b,f)||kanatchikovoBox(b,f))return
   if(profQuarterBuilding(b,f))return
-  if(southBuilding(b,f))return
+  if(southBuilding(b,f)||kanatchikovoHome(b,f))return
   const first=b.index.length
   foundation(b,f)
   if(!purpose(b,f,world))skyline(b,f)
@@ -274,7 +275,7 @@ export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?
   if(kotlovkaEastBuilding(b,f,plates))return
   if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates)||kanatchikovoStation(b,f,plates)||kanatchikovoBox(b,f,plates))return
   if(profQuarterBuilding(b,f,plates))return
-  if(southBuilding(b,f,plates))return
+  if(southBuilding(b,f,plates)||kanatchikovoHome(b,f,plates))return
   const offset=plates.length,first=b.index.length
   const y=foundation(b,f)
   if(!purpose(b,f,world,plates)){
