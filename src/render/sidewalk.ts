@@ -61,7 +61,7 @@ export function sidewalk(line:WalkerLine,things:Things,blocked:(x:number,z:numbe
       if(start<0&&n-i<=best)break
       const x=a.x+dx*i/n-v*side,z=a.z+dz*i/n+u*side
       const open=i<=n&&free(x,z,shapes)&&!blocked(x,z)&&(!side||!offLimits(x,z))&&
-        (!stairs||!cuts.nearStairs(x,z,x,z,.66))
+        (!stairs||!cuts?.nearStairs(x,z,x,z,.66))
       if(open){if(start<0)start=i;continue}
       if(start>=0&&i-1-start>best){best=i-1-start;from=start;shift=side}
       start=-1
