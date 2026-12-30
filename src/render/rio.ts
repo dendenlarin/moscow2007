@@ -1,12 +1,14 @@
+import {ShapeUtils,Vector2} from 'three'
 import {area,inside,randomSequence,type Ring,type Vec} from '../math.ts'
 import {atFront,cellOf,front,isRio,rioLot} from '../world/rio.ts'
 import {ground} from '../world/relief.ts'
 import {CityData,type Feature} from '../world/tiles.ts'
 import {Elevation} from './architecture.ts'
-import {Batch,FELT,GLASS,GRAIN,OFFICE,SLABS,tint,type P3} from './batch.ts'
+import {BARE,Batch,FELT,GLASS,GRAIN,MASONRY,OFFICE,SLABS,tint,type P3,type Paint} from './batch.ts'
 import type {Address} from './plates.ts'
+import {drape} from './surface.ts'
 import {clearOfRoads,groundY,paints,type Decor} from './streets.ts'
-import type {Roads} from '../world/roads.ts'
+import {CELL,type Roads} from '../world/roads.ts'
 
 const gold=0xc9a24c,silver=0xb9bdbb,brown=0x5d3528,stone=0xd5c7ab,dark=0x46514f,green=0x2f4d40,red=0xc22f2b
 const storey=4.2,roof=24.6,wingRoof=19.2
@@ -65,6 +67,69 @@ function on(s:Station,y:number,gap=0):P3{
 const between=(a:Station,b:Station,t:number):Station=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,
   nx:a.nx+(b.nx-a.nx)*t,nz:a.nz+(b.nz-a.nz)*t,lean:a.lean+(b.lean-a.lean)*t,at:a.at+(b.at-a.at)*t})
 
+/** Свет на стене: внизу тень от свеса, к крыше металл светлеет. */
+const glow=(k:number)=>.76+.24*Math.min(1,k/.3)+.09*k
+/** Полоса золотистых кассет шириной 2,2 м и высотой около полутора. */
+function cassettes(b:Batch,l:Station,r:Station,i:number,from:number,to:number){
+  const rows=13,a=low(l)+storey,c=low(r)+storey
+  const y=(base:number,k:number)=>base+(roof-base)*k,share=(h:number,base:number)=>(h-base)/(roof-base)
+  const start=from?share(from,a):0,end=share(to,a),cuts=[start,...[.12,.3,.65].filter(k=>k>start+.01&&k<end-.01),end]
+  for(let j=1;j<cuts.length;j++){
+    const p=cuts[j-1],q=cuts[j]
+    const h=(base:number,k:number)=>k===start&&from?from:k===end?to:y(base,k)
+    b.quad(on(l,h(a,p)),on(r,h(c,p)),on(r,h(c,q)),on(l,h(a,q)),tint(gold,glow(p)),BARE,1,(q-p)*rows,i,p*rows,tint(gold,glow(q)))
+  }
+}
+/** Лента окон лежит в глубине стены, стойки коричневые. */
+function band(b:Batch,l:Station,r:Station,wall:number,i:number,y0:number,y1:number){
+  const d=-.42
+  b.quad(on(l,y0),on(r,y0),on(r,y0,d),on(l,y0,d),tint(gold,1.05))
+  b.quad(on(l,y1,d),on(r,y1,d),on(r,y1),on(l,y1),tint(gold,.4))
+  b.quad(on(l,y0,d),on(r,y0,d),on(r,y1,d),on(l,y1,d),dark,OFFICE,1,1,i*3,2)
+  const w=.05/Math.max(.2,wall),h=(y0+y1)/2
+  for(const t of [0,.5]){
+    const u=between(l,r,t),v=between(l,r,t+w*2)
+    b.quad(on(u,y0,d+.12),on(v,y0,d+.12),on(v,y1,d+.12),on(u,y1,d+.12),brown)
+  }
+  b.quad(on(l,h-.03,d+.08),on(r,h-.03,d+.08),on(r,h+.03,d+.08),on(l,h+.03,d+.08),brown)
+}
+/** Боковая стенка там, где лента окон начинается или кончается. */
+function cheek(b:Batch,s:Station,bands:[number,number][],end:boolean){
+  for(const [y0,y1] of bands){
+    const q=[on(s,y0),on(s,y0,-.42),on(s,y1,-.42),on(s,y1)] as const,c=tint(gold,.66)
+    if(end)b.quad(q[1],q[0],q[3],q[2],c)
+    else b.quad(q[0],q[1],q[2],q[3],c)
+  }
+}
+/** Низ: золотистый цоколь, витрины в глубине и коричневые стойки. */
+function base(b:Batch,l:Station,r:Station,wall:number,i:number,shop:boolean){
+  const p=(s:Station,h:number,d=0):P3=>[s.x+s.nx*d,low(s)+h,s.z+s.nz*d]
+  const strip=(u:Station,v:Station,y0:number,y1:number,d:number,c:Paint,tile?:number)=>
+    b.quad(p(u,y0,d),p(v,y0,d),p(v,y1,d),p(u,y1,d),c,tile,wall/2.4,(y1-y0)/2.4)
+  if(!shop){
+    // Глухие части облицованы светлой плиткой.
+    strip(l,r,-1.2,.5,0,tint(stone,.72),GRAIN)
+    b.quad(p(l,.5),p(r,.5),p(r,storey),p(l,storey),stone,BARE,Math.max(1,Math.round(wall/.8)),5,i,0,tint(stone,.72))
+    return
+  }
+  const d=-.34,top=storey-.06
+  strip(l,r,-1.2,.46,0,tint(gold,.8),GRAIN)
+  b.quad(p(l,.46),p(r,.46),p(r,.46,d),p(l,.46,d),gold)
+  b.quad(p(l,storey,d),p(r,storey,d),p(r,storey),p(l,storey),tint(gold,.34))
+  strip(l,r,.46,storey,d,brown)
+  const n=Math.max(1,Math.round(wall/1.15))
+  for(let k=0;k<n;k++){
+    const u=between(l,r,(k+.07)/n),v=between(l,r,(k+.93)/n)
+    b.quad(p(u,.56,d+.03),p(v,.56,d+.03),p(v,3.12,d+.03),p(u,3.12,d+.03),0x59605d,OFFICE,.5,1,(i*2+k)*.5,0)
+    b.quad(p(u,3.24,d+.03),p(v,3.24,d+.03),p(v,top-.06,d+.03),p(u,top-.06,d+.03),0x4d5553,OFFICE,.5,.35,(i*2+k)*.5,.6)
+    // Стойка выступает из витрины почти до плоскости стены.
+    const s=between(l,r,(k-.06)/n),e=between(l,r,(k+.06)/n)
+    b.quad(p(s,.46,-.06),p(e,.46,-.06),p(e,storey,-.06),p(s,storey,-.06),brown)
+    b.quad(p(s,.46,d),p(s,.46,-.06),p(s,storey,-.06),p(s,storey,d),tint(brown,.7))
+    b.quad(p(e,.46,-.06),p(e,.46,d),p(e,storey,d),p(e,storey,-.06),tint(brown,.7))
+  }
+}
+
 /** Объёмные буквы на раме. Они читаются и со стороны улицы, и в дальнем плане. */
 function letters(a:Elevation,y:number,h:number){
   const w=h*.62,t=h*.17,gap=h*.24
@@ -91,6 +156,10 @@ function skylight(b:Batch,x:number,z:number,ux:number,uz:number,length:number,r:
   }
   for(let i=0;i<count;i++)for(let j=0;j<sides;j++)
     b.quad(p(i,j+1),p(i,j),p(i+1,j),p(i+1,j+1),j%2?0x8fa3ad:0x9db1b9,GLASS,.25,.25)
+  if(near)for(let i=0;i<=count;i++)for(let j=0;j<sides;j++){
+    b.beam(p(i,j),p(i,j+1),.12,0x5e666a)
+    if(i<count)b.beam(p(i,j),p(i+1,j),.08,0x5e666a)
+  }
   for(let j=0;j<sides;j++){
     b.triangle([x,y,z],p(0,j),p(0,j+1),0x9db1b9)
     b.triangle([x+ux*length,y,z+uz*length],p(count,j+1),p(count,j),0x9db1b9)
@@ -107,7 +176,7 @@ function dome(b:Batch,x:number,z:number,r:number,y:number,near:boolean){
 }
 
 /** Основной вход в скруглённом торце. Козырёк держат тяги. */
-function entrance(a:Elevation,width:number,title:string,plates?:Address[]){
+function entrance(a:Elevation,width:number,title:string,plates?:Address[],canopy=true){
   const y=ground(a.x,a.z)
   a.panel(0,y-.3,.16,width+1.1,storey,brown)
   const n=Math.round(width/1.9)
@@ -116,6 +185,11 @@ function entrance(a:Elevation,width:number,title:string,plates?:Address[]){
     a.glass(x,y+.1,.2,width/n-.16,2.42,1,1,0x4c4742,OFFICE)
     a.glass(x,y+2.64,.2,width/n-.16,.96,1,1,0x4c4742,OFFICE)
     if(plates)a.box(x+(i%2?-.62:.62),y+1.02,.3,.05,.6,.08,0xc9c6bd)
+  }
+  if(!canopy){
+    for(const s of [-1,1])a.box(s*(width/2+.35),y-.3,.3,.7,storey+.3,.6,stone)
+    if(plates)a.sign(plates,0,y+4.5,.5,Math.min(7.2,width*.72),.8,title,'','#2b2622','bold 34px Arial')
+    return
   }
   a.ledge(0,y+3.72,1.7,width+2.2,.2,3.3,0xa9adac)
   if(!plates)return
@@ -147,56 +221,65 @@ export function rioMall(b:Batch,f:Feature,plates?:Address[]){
     return {p:[...p].reverse().flat(),values:[...values].reverse(),bow:bow.map(i=>p.length-1-i)}
   }
   const s=turn(ship,[3,3.2,3.2,3.2,3,.35,0,0,.2,.4],[0,1,2,3,4])
-  const outer=hull(s.p,s.values,s.bow,near?4:16)
+  const outer=hull(s.p,s.values,s.bow,near?2.2:16)
   b.level=0
+  let open:[number,number][]|undefined
   const nose={x:(F[0]+J[0])/2-12,z:(F[1]+J[1])/2-8}
   const side=(p:Station)=>{
     const x=(p.x-front.x)*front.c+(p.z-front.z)*front.s,z=-(p.x-front.x)*front.s+(p.z-front.z)*front.c
     return Math.abs(z)<1.4&&x>9&&x<112?x:-1
   }
-  const rows=near?9:1
   for(let i=1;i<outer.length;i++){
     const l=outer[i-1],r=outer[i]
     if(Math.abs(l.at-r.at)<.01)continue
     const a=low(l),c=low(r),wall=Math.hypot(r.x-l.x,r.z-l.z)
     const facade=side(between(l,r,.5))
     const shop=facade>0||Math.hypot(l.x-nose.x,l.z-nose.z)<19
-    b.quad([l.x,a-1.2,l.z],[r.x,c-1.2,r.z],[r.x,c+storey+.1,r.z],[l.x,a+storey+.1,l.z],shop?brown:stone,GRAIN,wall/5,1)
-    if(shop){
-      const n=near?Math.max(1,Math.round(wall/1.9)):1
-      for(let k=0;k<n;k++){
-        const u=between(l,r,(k+.055)/n),v=between(l,r,(k+.945)/n)
-        const pane=(p:Station,h:number):P3=>[p.x+p.nx*.06,low(p)+h,p.z+p.nz*.06]
-        b.quad(pane(u,.36),pane(v,.36),pane(v,storey-.24),pane(u,storey-.24),0x59605d,OFFICE,1,2,i+k,0)
-      }
-    }
-    // Свес над витринами закрываем снизу, иначе стена видна как лист.
-    for(let k=0;k<rows;k++){
-      const y=(p:Station,n:number)=>low(p)+storey+(roof-low(p)-storey)*n/rows
-      const shade=tint(gold,near?.95+.026*((i*7+k*5)%5):1)
-      b.quad(on(l,y(l,k)),on(r,y(r,k)),on(r,y(r,k+1)),on(l,y(l,k+1)),shade)
-      if(near&&k)b.quad(on(l,y(l,k)-.025,.012),on(r,y(r,k)-.025,.012),on(r,y(r,k)+.025,.012),on(l,y(l,k)+.025,.012),0x9d7c36)
-    }
-    if(near)b.quad(on(r,low(r)+storey,.012),on(between(l,r,.985),low(r)+storey,.012),
-      on(between(l,r,.985),roof,.012),on(r,roof,.012),0x9d7c36)
     // Лента окон обходит нос и заходит на обе стороны, дальше отдельные группы.
     const distance=Math.hypot((l.x+r.x)/2-nose.x,(l.z+r.z)/2-nose.z)
     const ribbon=distance<56,group=facade>66&&facade<79
-    if(ribbon||group){
-      const y=ribbon?18.9:17.4,n=near?Math.max(1,Math.round(wall/2)):1
-      b.quad(on(l,y-.1,.03),on(r,y-.1,.03),on(r,y+2.35,.03),on(l,y+2.35,.03),brown)
-      for(let k=0;k<n;k++){
-        const u=between(l,r,(k+.045)/n),v=between(l,r,(k+.955)/n)
-        b.quad(on(u,y,.06),on(v,y,.06),on(v,y+2.25,.06),on(u,y+2.25,.06),dark,OFFICE,1,2,i*3+k,2)
+    // Ниже ленты у носа есть ещё короткие окна.
+    const slot=distance<24&&distance>13&&facade>0
+    if(!near){
+      b.quad([l.x,a-1.2,l.z],[r.x,c-1.2,r.z],[r.x,c+storey+.1,r.z],[l.x,a+storey+.1,l.z],shop?brown:stone,GRAIN,wall/5,1)
+      b.quad(on(l,a+storey),on(r,c+storey),on(r,roof),on(l,roof),tint(gold,.86),undefined,1,1,0,0,tint(gold,1.06))
+      if(shop)b.quad([l.x+l.nx*.06,a+.45,l.z+l.nz*.06],[r.x+r.nx*.06,c+.45,r.z+r.nz*.06],
+        [r.x+r.nx*.06,c+storey-.2,r.z+r.nz*.06],[l.x+l.nx*.06,a+storey-.2,l.z+l.nz*.06],0x59605d,OFFICE,2,1,i,0)
+      if(ribbon||group){
+        const y=ribbon?18.9:17.4
+        b.quad(on(l,y,.05),on(r,y,.05),on(r,y+2.3,.05),on(l,y+2.3,.05),dark,OFFICE,4,1,i*3,2)
       }
+      continue
     }
+    base(b,l,r,wall,i,shop)
+    const bands:[number,number][]=slot?[[12.6,14]]:[]
+    if(ribbon)bands.push([18.9,21.2])
+    else if(group)bands.push([17.4,19.7])
+    let from=0
+    if(!bands.length&&open)cheek(b,l,open,true)
+    if(bands.length&&!open)cheek(b,l,bands,false)
+    open=bands.length?bands:undefined
+    for(const [y0,y1] of bands){
+      cassettes(b,l,r,i,from,y0)
+      band(b,l,r,wall,i,y0,y1)
+      from=y1
+    }
+    cassettes(b,l,r,i,from,roof)
   }
   const top=(level:number):Ring=>outer.filter((p,i)=>!i||Math.hypot(p.x-outer[i-1].x,p.z-outer[i-1].z)>.05)
     .flatMap(p=>{const [x,,z]=on(p,level);return [x,z]})
-  b.plane(top(roof),roof-.05,0x85857e,FELT)
+  b.plane(top(roof),roof-.05,0xc4c3ba,FELT)
   const lx=front.c,lz=front.s
   dome(b,nose.x+8*lx,nose.z+8*lz,9.5,roof-.05,near)
   skylight(b,nose.x+23*lx,nose.z+23*lz,lx,lz,96,5.6,roof-.05,near)
+
+  // Между куполом и фонарём стоит золотистая надстройка, дальше вентиляция.
+  const plant=new Elevation(b,nose.x+20*lx,nose.z+20*lz,Math.atan2(-lz,lx))
+  plant.box(0,roof-.1,0,4.4,2.7,12,gold,0x85857e)
+  if(near)for(const [x,d,w,h,l,c] of [[104,-9,5,2.4,4,0x8b9092],[110,-7,3,1.7,3,0x6d7375],[96,-10,2.4,1.3,2.4,0xa4a8a6],[58,-13,3.2,1.6,2.6,0x8b9092]]){
+    plant.box(x,roof-.1,d,w,h,l,c)
+    for(let k=1;k<6;k++)plant.box(x,roof+h*k/6-.1,d,w+.05,.05,l+.05,tint(c,.6))
+  }
 
   // Низкое крыло гипермаркета. Панели длинные, над ними тёмный карниз.
   const w=turn(wing,[0,0,0,0],[]).p
@@ -205,19 +288,20 @@ export function rioMall(b:Batch,f:Feature,plates?:Address[]){
     const inner=Math.hypot(x-K[0],z-K[1])<.1&&Math.hypot(w[n]-M[0],w[n+1]-M[1])<.1||
       Math.hypot(x-M[0],z-M[1])<.1&&Math.hypot(w[n]-K[0],w[n+1]-K[1])<.1
     if(inner)continue
-    const count=Math.max(1,Math.round(l/(near?6:30))),bands=near?6:1
-    for(let i=0;i<count;i++)for(let k=0;k<bands;k++){
+    const count=Math.max(1,Math.round(l/(near?12:30)))
+    for(let i=0;i<count;i++){
       const p=(m:number):[number,number]=>[x+dx*m/count,z+dz*m/count]
-      const [u,v]=p(i),[c,d]=p(i+1),g=ground(u,v),h=ground(c,d)
-      const y=(base:number,m:number)=>m?base+.8+(wingRoof-base-.8)*m/bands:base-1.2
-      const shade=k?tint(silver,near?.95+.03*((i*3+k*2)%4):1):tint(silver,.88)
-      b.quad([u,y(g,k),v],[c,y(h,k),d],[c,y(h,k+1),d],[u,y(g,k+1),v],shade)
+      const [u,v]=p(i),[c,d]=p(i+1),g=ground(u,v),h=ground(c,d),cells=Math.max(1,Math.round(l/count/3))
+      b.quad([u,g-1.2,v],[c,h-1.2,d],[c,h+.8,d],[u,g+.8,v],tint(silver,.68),GRAIN,l/count/3,.7)
+      b.quad([u,g+.8,v],[c,h+.8,d],[c,wingRoof,d],[u,wingRoof,v],tint(silver,.94),near?BARE:undefined,cells,11,i*cells,0,tint(silver,1.04))
     }
     const a=new Elevation(b,x+dx/2,z+dz/2,Math.atan2(-dz,dx))
     a.box(0,wingRoof-.5,.12,l+.2,.95,.5,green)
-    if(near)for(let k=1;k<6;k++){
-      const h=ground(a.x,a.z)+.8+(wingRoof-ground(a.x,a.z)-.8)*k/6
-      if(k>1)a.panel(0,h-.025,.015,l,.05,0x8f9592)
+    if(near){
+      // По зелёному карнизу идёт низкое трубчатое ограждение.
+      a.beam(-l/2,wingRoof+1.1,.1,l/2,wingRoof+1.1,.1,.07,0x8f9694)
+      const n=Math.max(1,Math.round(l/3))
+      for(let k=0;k<=n;k++)a.box(-l/2+l*k/n,wingRoof+.4,.1,.06,.7,.06,0x8f9694)
     }
     const parking=Math.hypot(x-A[0],z-A[1])<.1&&Math.hypot(w[n]-K[0],w[n+1]-K[1])<.1||
       Math.hypot(x-K[0],z-K[1])<.1&&Math.hypot(w[n]-A[0],w[n+1]-A[1])<.1
@@ -232,7 +316,7 @@ export function rioMall(b:Batch,f:Feature,plates?:Address[]){
       }
     }
   }
-  b.plane(w,wingRoof-.1,0x7c7f7a,FELT)
+  b.plane(w,wingRoof-.1,0xbfc1ba,FELT)
 
   // Торец смотрит на перекрёсток с Загородным шоссе.
   const bow=outer.reduce((best,p)=>{
@@ -240,7 +324,7 @@ export function rioMall(b:Batch,f:Feature,plates?:Address[]){
     return score(p)>score(best)?p:best
   },outer[0])
   const door=new Elevation(b,bow.x,bow.z,Math.atan2(bow.nx,bow.nz))
-  entrance(door,8.6,'ВХОД',plates)
+  entrance(door,8.6,'ВХОД',plates,false)
   letters(door.at(0,-1.4),roof+1.9,4.6)
   const facade=new Elevation(b,front.x+lx*60,front.z+lz*60,Math.atan2(-lz,lx))
   letters(facade.at(22,-2.2),roof+1.9,4.6)
@@ -248,6 +332,8 @@ export function rioMall(b:Batch,f:Feature,plates?:Address[]){
   if(plates){
     const names:[number,number,number,string,string][]=[[8,15.1,11,'М.ВИДЕО','#b2221f'],[8,12.9,13,'ДЕТСКИЙ МИР','#214f86'],
       [33,15.1,13,'СИНЕМА СТАР','#473068'],[33,12.9,11,'НАШ ДОМ','#386346']]
+    for(const [x,y,w] of names)for(const h of [.42,1.05])
+      facade.beam(x-w/2-.4,y+h,1.32,x+w/2+.4,y+h,1.32,.05,0x7d6330)
     for(const [x,y,w,title,ink] of names)facade.sign(plates,x,y,1.45,w,1.45,title,'',ink,'bold 34px Arial')
   }
   b.level=null
@@ -261,6 +347,33 @@ const contains=(p:Vec,margin:number)=>[[0,0],[1,1],[1,-1],[-1,1],[-1,-1]]
   .every(([x,z])=>inside(p.x+x*margin,p.z+z*margin,rioLot))
 // Ряд прямо у фасада, дальше пары рядов с проездами между ними.
 const rowsAt=[7.4,21.2,26.2,39.8,44.8,58.4,63.4,77,82,95.6]
+// Стоянка вымощена брусчаткой. Делим её на треугольники один раз.
+const tiles=ShapeUtils.triangulateShape(corners.map(p=>new Vector2(p.x,p.z)),[]).map(t=>t.map(i=>corners[i]))
+function paving(b:Batch,key:number){
+  const i0=Math.floor(-1310/CELL),i1=Math.floor(-1110/CELL),j0=Math.floor(6590/CELL),j1=Math.floor(6775/CELL)
+  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
+    if(cellOf({x:(i+.5)*CELL,z:(j+.5)*CELL})!==key)continue
+    for(const t of tiles){
+      let p:Vec[]=t
+      // Каждый треугольник обрезаем по границам ячейки.
+      for(const f of [(v:Vec)=>v.x-i*CELL,(v:Vec)=>(i+1)*CELL-v.x,(v:Vec)=>v.z-j*CELL,(v:Vec)=>(j+1)*CELL-v.z]){
+        const out:Vec[]=[]
+        for(let k=0;k<p.length;k++){
+          const a=p[k],c=p[(k+1)%p.length],u=f(a),v=f(c)
+          if(u>=0)out.push(a)
+          if(u*v<0){const m=u/(u-v);out.push({x:a.x+(c.x-a.x)*m,z:a.z+(c.z-a.z)*m})}
+        }
+        p=out
+      }
+      if(p.length<3)continue
+      if(area(p.flatMap(v=>[v.x,v.z]))>0)p.reverse()
+      drape(b,p.map(v=>{
+        const x=v.x-front.x,z=v.z-front.z
+        return [v.x,-.032,v.z,(x*front.c+z*front.s)/3,(z*front.c-x*front.s)/3]
+      }),0xeeebe0,SLABS)
+    }
+  }
+}
 const keys=new Set<number>()
 for(let x=-1310;x<=-1110;x+=8)for(let z=6590;z<=6775;z+=8)keys.add(cellOf({x,z}))
 
@@ -272,6 +385,21 @@ export function rioParking(b:Batch,key:number,detail?:Detail){
   const own=(p:Vec)=>cellOf(p)===key
   const heading=Math.atan2(front.c,-front.s)
   b.level=null
+  paving(b,key)
+  // Жёлтые и красные полосы плитки отделяют ряды от проездов.
+  const free=(p:Vec)=>own(p)&&contains(p,1.6)&&!world.blocked(p.x,p.z,1)&&clearOfRoads(g,p.x,p.z,1.6)
+  const bar=(x:number,z:number,u:number,v:number,w:number,c:number,y=-.027)=>{
+    const p=atFront(x,z),q=atFront(u,v),l=Math.hypot(u-x,v-z)
+    b.strip(p.x,p.z,q.x,q.z,y,y,w,c,SLABS,w/3,l/3)
+  }
+  for(let r=0;r<rowsAt.length;r++)for(let i=-18;i<44;i++){
+    const x=i*2.7,z=rowsAt[r]
+    if(Math.abs(x-38)<3.6||!free(atFront(x,z)))continue
+    // У фасада весь ряд жёлтый.
+    if(!r)bar(x-1.35,z,x+1.35,z,4.8,0xd9b266)
+    const s=r===0?1:r%2?-1:1
+    for(let k=0;k<3;k++)bar(x-1.35+k*.9,z+s*2.75,x-.45+k*.9,z+s*2.75,.7,(i*3+k)%2?0xd9b266:0xa4685a)
+  }
   for(let r=0;r<rowsAt.length;r++){
     const rnd=randomSequence(43043+r*97)
     for(let i=-18;i<44;i++){
@@ -283,7 +411,7 @@ export function rioParking(b:Batch,key:number,detail?:Detail){
       if(own(p)){
         for(const s of [-1,1]){
           const a=atFront(x+s*1.35,z-2.4),c=atFront(x+s*1.35,z+2.4)
-          if(s===-1||!own(atFront(x+2.7,z)))b.strip(a.x,a.z,c.x,c.z,-.03,-.03,.11,0xe5e0d0,GRAIN,.1,1)
+          if(s===-1||!own(atFront(x+2.7,z)))b.strip(a.x,a.z,c.x,c.z,-.022,-.022,.2,r?0xd3ad66:0x8d4a40,SLABS,.07,1.6)
         }
       }
       // У фасада занято почти всё, у дальнего края остаются места.
@@ -298,7 +426,7 @@ export function rioParking(b:Batch,key:number,detail?:Detail){
     const p=atFront(x,3)
     if(!own(p))continue
     const u=atFront(x-1.5,3),v=atFront(x+1.5,3)
-    b.strip(u.x,u.z,v.x,v.z,-.026,-.026,6.4,0xd6b98e,SLABS,1.6,.75)
+    b.strip(u.x,u.z,v.x,v.z,-.024,-.024,6.4,0xd6b98e,SLABS,1.6,.75)
   }
   for(const z of [23.7,42.3,60.9,79.5])for(const x of [-14,14,50,74]){
     const p=atFront(x+1.35,z)
@@ -315,8 +443,14 @@ export function rioParking(b:Batch,key:number,detail?:Detail){
       const e=new Elevation(b,p.x,p.z,turn),w=l/n
       b.level=ground(p.x,p.z)
       if(solid){
-        e.box(0,-.5,0,w+.05,1.35,.34,0xa9a69e)
-        e.box(0,.83,0,w+.05,.09,.44,0xc0bcb1)
+        e.panel(0,-.5,.17,w+.05,1.68,0xaeaca4,MASONRY,w/2.4,.7);e.at(0,0,Math.PI).panel(0,-.5,.17,w+.05,1.68,0xaeaca4,MASONRY,w/2.4,.7)
+        for(const s of [-1,1])e.at(s*w/2,0,s*Math.PI/2).panel(0,-.5,0,.34,1.68,0x9c9a93)
+        e.box(0,1.17,0,w+.05,.1,.46,0xc6c4bc)
+        // Барбарис и светлые кусты вдоль борта посажены через один.
+        for(const k of [-1,1]){
+          const [u,,v]=e.pt(k,0,1.1),[m,,o]=e.pt(k,0,-1.1),q=contains({x:u,z:v},0)?{x:m,z:o}:{x:u,z:v}
+          if(clearOfRoads(g,q.x,q.z,.9)&&!world.onPath(q.x,q.z,.8))d.plants.push({...q,r:.46+((i*2+k)%3)*.05,seed:43100+i*2+k,type:8})
+        }
       }else{
         e.box(0,-.4,0,w+.05,.62,.3,0xa9a69e)
         for(const h of [.62,.98])e.box(0,h,0,w,.05,.05,0xb9bebf)
@@ -345,6 +479,13 @@ export function rioParking(b:Batch,key:number,detail?:Detail){
     const at=(t:number)=>({x:porch.x+(corner.x-porch.x)*t,z:porch.z+(corner.z-porch.z)*t})
     const u=at(i/count),v=at((i+1)/count)
     if(own(at((i+.5)/count)))b.strip(u.x,u.z,v.x,v.z,-.03,-.03,9.6,0xd6b98e,SLABS,2.4,.75)
+  }
+  // Двери торца стоят на носу корпуса, от них плитка идёт до кромки проезда.
+  const door={x:-1200.2,z:6605.1,nx:-.733,nz:-.681}
+  for(let i=0;i<8;i++){
+    const at=(t:number)=>({x:door.x+door.nx*t,z:door.z+door.nz*t}),u=at(i),v=at(i+1)
+    if(!clearOfRoads(g,v.x,v.z,.9))break
+    if(own(at(i+.5)))b.strip(u.x,u.z,v.x,v.z,-.027,-.027,10.4,0xd6b98e,SLABS,2.6,.25)
   }
   const walk=(x:number,z:number,u:number,v:number,style:number)=>{
     const a=atFront(x,z),c=atFront(u,v)
