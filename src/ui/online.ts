@@ -24,7 +24,7 @@ function codeInput(net:Online){
   const invited=!!net.entry&&!net.connected
   const city=`<button data-do="common" class="${invited?'plain':'primary'}" ${net.status==='connecting'?'disabled':''}>${icon('friends',18)} ${net.status==='reconnecting'?'Повторить сейчас':'В общую Москву'}</button>`
   return `
-    <p class="eyebrow">${net.connected?'В сети':net.busy?'Подключение':'Одиночная поездка'}</p>
+    <p class="eyebrow">${net.connected?'В городе · <span id="city-online">'+net.online+'</span> <span id="latency"></span>':net.busy?'Подключение':'Одиночная поездка'}</p>
     <h1>${invited?'По приглашению':'Общая Москва'}</h1>
     ${net.connected?`<button data-do="resume" class="primary">${icon('play',18)} В город</button>`:invited?'':city}
     ${net.active||net.busy?'<button data-do="leave" class="plain">Играть одному</button>':''}
@@ -83,17 +83,16 @@ export function drawLobby(net:Online,hero:Player){
     return
   }
   const scroll=$('lobby')?.scrollTop??0
-  $('panel').innerHTML=`<div class="paper scroll" id="lobby"><div class="room-layout">
+  $('panel').innerHTML=`<div class="paper scroll" id="lobby"><div class="room-layout${net.common&&net.connected?' city-layout':''}">
     <section class="room-main">
       ${net.code?room(net):codeInput(net)}
       <p class="room-error" role="status" id="room-status">${escapeText(net.error||(!net.active&&net.busy?'Подключаемся…':''))}</p>
     </section>
     <section class="room-info">
       ${net.common&&net.connected?`
-        <p class="eyebrow">В городе · <span id="city-online">${net.online}</span> <span id="latency"></span></p>
         <h2>Игроки рядом</h2>
-        <p class="room-help">Чтобы ехать вместе, выйди из машины, подойди к остановившемуся водителю и нажми E или коснись подсказки. Выйти можно после остановки.</p>
-        <div id="city-roster" class="scroll">${driverList(net,hero)}</div>`:net.code?`
+        <div id="city-roster" class="scroll">${driverList(net,hero)}</div>
+        <p class="room-help">Для встречи выберите одно место на карте. Подойди пешком к машине друга и нажми E, пока он стоит.</p>`:net.code?`
         <p class="eyebrow">${net.race?.phase==='result'?'Итоги спринта':'В комнате'} &nbsp; / &nbsp; ${net.members.length} из ${roomSize} <span id="latency"></span></p>
         ${driverList(net,hero)}
         ${net.racing?'':'<p class="room-help">Чтобы ехать вместе, выйди из своей машины, подойди к машине друга и нажми E или коснись подсказки. Выйти можно на остановке.</p>'}

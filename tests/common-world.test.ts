@@ -370,10 +370,13 @@ function clients(t:TestContext,options:RoomOptions={}){
 test('Два новых клиента видят друг друга на старте, без кода и наложения машин',t=>{
   const {player,accept,tick,rooms}=clients(t)
   const a=player(),b=player()
+  a.net.nickname='Имя для друзей'
   a.net.start(true);accept()
   b.net.start(true);accept()
   tick(150)
   assert.equal(rooms.count(),1)
+  assert.equal(a.net.nickname,'Имя для друзей')
+  assert.equal(b.net.friends.get(a.net.id)?.name,'Водитель 1')
   for(const [self,other] of [[a,b],[b,a]]){
     assert.ok(self.net.active&&self.net.connected&&self.net.common&&!self.net.owner)
     assert.equal(self.net.code,'')

@@ -140,6 +140,7 @@ export class Online {
     }
   }
   nickname=''
+  private playName=''
   entry=''
   private inviteUrl=''
   private resumed=false
@@ -212,7 +213,8 @@ export class Online {
     this.quiet=true // Ошибка фонового входа не вытесняет подсказку станции или адреса.
     const {x,z}=this.hero.motion
     if(atCenter)this.initial={x,z}
-    this.connect(this.nickname,'',true)
+    // Имя из предыдущей частной комнаты при автозапуске не публикуем.
+    this.connect('','',true)
   }
   private separateStart(){
     const start=this.initial
@@ -248,8 +250,11 @@ export class Online {
     this.common=common
     this.error=''
     this.entry=common?'':cleanCode(code)
-    this.nickname=cleanName(name)
-    try{localStorage.setItem('msk09.name',this.nickname)}catch{}
+    this.playName=cleanName(name)
+    if(!common){
+      this.nickname=this.playName
+      try{localStorage.setItem('msk09.name',this.nickname)}catch{}
+    }
     this.status='connecting'
     this.open()
   }
@@ -269,7 +274,7 @@ export class Online {
     s.onopen=()=>{
       if(!ev())return
       const pose=snapshot(this.hero,false)
-      const sent=this.send({type:'hello',version,name:this.nickname,common:this.common||undefined,code:this.common?'':this.code||this.entry,
+      const sent=this.send({type:'hello',version,name:this.playName,common:this.common||undefined,code:this.common?'':this.code||this.entry,
         token:this.token||undefined,pose,weather:this.weather})
       if(sent&&this.common)this.prevPos=pose
     }
