@@ -11,6 +11,9 @@ import {northFinish,northPlatform} from './metro-north.ts'
 import {southFinish,kaluzhskayaColumn,southDecor} from './metro-south.ts'
 import {Elevation} from './architecture.ts'
 import {crossRoom,greyFinish,greyPlatform} from './metro-grey.ts'
+import {Model} from '../metro/model.ts'
+import {lobby} from '../metro/lobby.ts'
+import {platform as deepPlatform} from '../metro/hall.ts'
 
 const sides=[-1,1] as const
 const steel=0x9ca5a6,iron=0x364043,ivory=0xe7e2ce,light=0xfffce4,orange=0xe58126
@@ -46,7 +49,7 @@ function flat(b:Batch,l:number,r:number,y:number,a:number,d:number,c:Paint,tile=
 // Белая плитка, диагональная раскладка и стыки гладких панелей.
 // Одна повторяемая текстура вместо тысяч мелких квадратов на путевых стенах.
 function cladding(s:MetroStation){
-  const palette=finish[s.id],style='tile' in palette?palette:undefined
+  const palette=finish[s.id as keyof typeof finish],style='tile' in palette?palette:undefined
   const shade=s.id==='teplystan'||s.id==='yasenevo'?yasenevoFinish[s.id].shade:undefined
   const n=128,bytes=new Uint8Array(n*n*4)
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
@@ -182,8 +185,8 @@ function platform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,metro:Metro){
   if(bitzaPlatform(b,tiles,signs,s,tracks))return
   if(konkovoPlatform(b,tiles,signs,s,metro,tracks))return
   if(northPlatform(b,tiles,signs,s,metro,tracks))return
-  const palette=finish[s.id],style='tile' in palette?palette:undefined
-  const {y,halfLength:l,halfWidth:w}=s,f=finish[s.id],offset=trackOffset(s)
+  const palette=finish[s.id as keyof typeof finish],style='tile' in palette?palette:undefined
+  const {y,halfLength:l,halfWidth:w}=s,f=finish[s.id as keyof typeof finish],offset=trackOffset(s)
   const wall=offset+2.55,top=y+s.rooms[0].height
   const section=(z:number):MetroSection=>({x:0,y,z,offset,tx:0,tz:1,distance:z})
   tracks(b,section(-l),section(l),false)
@@ -330,7 +333,7 @@ function room(b:Batch,signs:Signs,r:MetroRoom){
 }
 
 function furniture(b:Batch,signs:Signs,s:MetroStation){
-  const f=finish[s.id]
+  const f=finish[s.id as keyof typeof finish]
   for(const block of s.blocks){
     const {x,y,z,w,d,kind}=block
     if(kind==='column'){
@@ -372,8 +375,21 @@ function stationModel(s:MetroStation,metro:Metro,material:T.MeshBasicMaterial,lo
   group.name=s.name
   group.position.set(s.x,0,s.z)
   group.rotation.y=Math.atan2(s.tx,s.tz)
+  if(s.plan){
+    const model=new Model(signs,low)
+    deepPlatform(model,s.plan)
+    lobby(model,s.plan)
+    const hall=model.group()
+    hall.position.y=s.y
+    signs.addTo(hall)
+    const at=(z:number)=>({x:0,z,y:s.y,offset:trackOffset(s),tx:0,tz:1,distance:z})
+    tracks(b,at(-s.halfLength),at(s.halfLength),false)
+    if(!metro.trains.some(t=>t.from===s&&t.side===-1))tracks(b,at(s.halfLength),at(s.halfLength+52),true)
+    group.add(hall,new T.Mesh(geometry(b),material))
+    return group
+  }
   platform(b,tiles,signs,s,metro)
-  for(const w of s.walls)wall(b,signs,w,finish[s.id].band)
+  for(const w of s.walls)wall(b,signs,w,finish[s.id as keyof typeof finish].band)
   for(const r of s.rooms){
     if(r.zone==='platform'||s.id==='tretyakovskaya'&&tretyakovRoom(b,r)||s.line===9&&crossRoom(b,r))continue
     room(b,signs,r)
@@ -390,7 +406,14 @@ function stationModel(s:MetroStation,metro:Metro,material:T.MeshBasicMaterial,lo
 // Дополнительные детали не участвуют в коллизиях. На слабом устройстве
 // остаются объёмные ступени, все колонны, таблички, пути и турникеты.
 function ornaments(s:MetroStation){
-  const b=new Batch(),{halfLength:l,halfWidth:w,y}=s,f=finish[s.id]
+  const b=new Batch(),{halfLength:l,halfWidth:w,y}=s,f=finish[s.id as keyof typeof finish]
+  if(s.plan){
+    for(let z=-l;z<l;z+=2)for(const k of sides){
+      const x=k*trackOffset(s)
+      flat(b,x-1.17,x+1.17,y-1.327,z+.13,z-.13,0x5b5047)
+    }
+    return geometry(b)
+  }
   for(const o of s.blocks){
     const {x,z}=o
     if(o.kind==='column'){
@@ -601,7 +624,7 @@ export class MetroView{
   private material=paint()
   private train=new RollingStock(this.content,this.material)
   private pieces:Chunk[]
-  private place?:{s:MetroStation; root:T.Group; trim?:T.Mesh}
+  private place?:{s:MetroStation; root:T.Group; trim?:T.Mesh; low:boolean}
 
   constructor(readonly metro:Metro){
     this.pieces=chunks(metro)
@@ -633,13 +656,13 @@ export class MetroView{
     const range=lowDetail?105:164
     this.fog.near=range*.42;this.fog.far=range
     const station=this.metro.stations.find(s=>(x-s.x)**2+(z-s.z)**2<(range+metroExtent(s))**2)
-    if(this.place?.s!==station){
+    if(this.place?.s!==station||station?.plan&&this.place?.low!==lowDetail){
       if(this.place)this.release(this.place.root)
       this.place=undefined
       if(station){
         const root=stationModel(station,this.metro,this.material,lowDetail)
         this.content.add(root)
-        this.place={s:station,root}
+        this.place={s:station,root,low:lowDetail}
       }
     }
     if(this.place){

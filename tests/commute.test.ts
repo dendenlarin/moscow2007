@@ -7,6 +7,7 @@ import {metroPoint} from '../src/world/metro.ts'
 import {distance,type Vec} from '../src/math.ts'
 import {snapshot} from '../src/net/client.ts'
 import {bitFoot,bitMetro,bitTransit} from '../src/net/protocol.ts'
+import {route} from './helpers/metro-deep.ts'
 
 function walk(trip:Commute,to:Vec){
   const m=trip.hero.motion
@@ -30,6 +31,17 @@ test('Вход с улицы. Обычным шагом через все пер
     assert.equal(trip.station,s)
     const x=(e.inside.x-s.x)*s.tz-(e.inside.z-s.z)*s.tx
     const z=(e.inside.x-s.x)*s.tx+(e.inside.z-s.z)*s.tz
+    if(s.plan){
+      const gate=s.plan.entrances[e.seed-1]
+      for(const out of [false,true]){
+        for(const q of route(gate,out))walk(trip,metroPoint(s,q.x,q.z))
+        if(!out)assert.equal(trip.floor?.zone,'platform')
+      }
+      assert.equal(trip.exit,e)
+      trip.leave(e)
+      assert.equal(distance(m,e.outside),0)
+      continue
+    }
     // Улица на Третьяковской выходит в поперечный коридор. Идём
     // через турникеты к южному залу, в центре между залами нет пола.
     if(s.id==='tretyakovskaya'){

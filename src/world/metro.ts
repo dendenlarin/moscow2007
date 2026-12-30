@@ -8,6 +8,7 @@ import {northRail,northStations,northTunnels} from './metro-north.ts'
 import {southStations,southTunnels} from './metro-south.ts'
 import {ground} from './relief.ts'
 import {greyLine,type GreyId} from './metro-grey.ts'
+import type {Layout} from '../metro/layout.ts'
 
 export type MetroId=GreyId|'tretyakovskaya'|'oktyabrskaya'|'shabolovskaya'|'leninsky'|'akademicheskaya'|'profsoyuznaya'|'cheryomushki'|'kaluzhskaya'|'belyaevo'|'konkovo'|'teplystan'|'yasenevo'|'novoyasenevskaya'
 export type MetroPoint=Vec & {y:number}
@@ -17,7 +18,7 @@ type Side=-1|1
 type Zone='platform'|'stairs'|'lobby'|'passage'
 export type MetroEntrance=Vec & {
   id:string; station:MetroId; name:string; seed:number
-  inside:MetroPose; outside:MetroPose
+  inside:MetroPose; outside:MetroPose; returnDoor?:Vec
 }
 export type MetroFloor={y:number; ceiling:number; station:MetroId; name:string; zone:Zone}
 
@@ -31,6 +32,7 @@ export type MetroBlock=Vec & {kind:'column'|'gate'|'bench'|'ticket'; w:number; d
 export type MetroStation=MetroPose & {
   id:MetroId; name:string; line:6|9; depth:number; tx:number; tz:number
   halfLength:number; halfWidth:number
+  plan?:Layout
   rooms:MetroRoom[]; walls:MetroWall[]; blocks:MetroBlock[]; entrances:MetroEntrance[]
 }
 
@@ -182,6 +184,14 @@ export function streetEntrance(x:number,z:number,seed:number){
 }
 
 function surface(s:MetroStation,x:number,z:number,nearY:number|undefined):MetroFloor|undefined {
+  const plan=s.plan
+  if(plan){
+    if(!plan.canWalk(x,z))return
+    const y=s.y+plan.height(x,z)
+    const zone=plan.onSlope(x,z)||plan.rise(x,z)>0?'stairs':!plan.upper(x,z)?'platform':
+      Math.abs(x)<7&&z>plan.turn-3?'lobby':'passage'
+    return {y,ceiling:y+(zone==='platform'?4.32:3.34),station:s.id,name:s.name,zone}
+  }
   let room:MetroRoom|undefined,level=0,best=Infinity
   for(const r of s.rooms){
     const {a,b}=r,t=(z-a.z)/(b.z-a.z)
@@ -311,7 +321,7 @@ function boardingPoints(t:MetroTrain):MetroRide[] {
 }
 
 /** Проходы за Обручева и Островитянова уходят за обычную границу вестибюля. */
-export const metroExtent=(s:MetroStation)=>s.id==='kaluzhskaya'||s.id==='konkovo'||s.id==='teplystan'?225:160
+export const metroExtent=(s:MetroStation)=>s.plan?285:s.id==='kaluzhskaya'||s.id==='konkovo'||s.id==='teplystan'?225:160
 
 /** Нужен уже загруженный рельеф. Высоты вычисляются один раз при создании плана. */
 function orangeLine(height:Height){
@@ -343,7 +353,8 @@ export function createMetro(height:Height=ground){
     let best:MetroEntrance|undefined,limit=radius*radius
     const p={x,z}
     for(const entry of entrances){
-      const d=inside?dist2(entry.inside,p):Math.min(dist2(entry,p),dist2(entry.outside,p))
+      const d=inside?Math.min(dist2(entry.inside,p),entry.returnDoor?dist2(entry.returnDoor,p):Infinity):
+        Math.min(dist2(entry,p),dist2(entry.outside,p))
       if(d<=limit){limit=d;best=entry}
     }
     return best

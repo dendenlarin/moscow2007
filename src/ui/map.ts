@@ -130,9 +130,10 @@ export class BigMap {
     this.resize()
     this.list()
     if(compact())show('map-list',false)
-    const route=atlas.trip.ride.route
+    const metroLine=atlas.trip.ride.metroRide?.train.from.line??atlas.trip.station?.line
+    const route=hero.inMetro?'М'+(metroLine??6):atlas.trip.ride.route
     if((hero.inMetro||route)&&!this.atlas.relief)
-      this.setLines(true,atlas.lines.findIndex(l=>hero.inMetro?l.stops[0]?.station:l.number===route))
+      this.setLines(true,atlas.lines.findIndex(l=>l.number===route))
     else if(j.target && j.job<0){
       const road=this.atlas.roads.stop(j.target,100,j.target.y)
       if(road)this.choose({target:road,title:j.label})

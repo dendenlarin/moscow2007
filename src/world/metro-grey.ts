@@ -1,8 +1,10 @@
 import {concourse,door,metroPoint,station,tunnel,walls,
   type MetroPoint,type MetroRoom,type MetroStation} from './metro.ts'
 import {transverse,transverseLevel} from './metro-tretyakov.ts'
+import {bends,stations as deepStations} from '../metro/line.ts'
+import {Layout,stairPoint} from '../metro/layout.ts'
 
-export type GreyId='altufyevo'|'bibirevo'|'otradnoe'|'vladykino'
+export type GreyId='altufyevo'|'bibirevo'|'otradnoe'|typeof deepStations[number]['id']
 type Height=(x:number,z:number)=>number
 
 // Середины путей СТЛ в метрах карты. Короткие прямые на концах платформ
@@ -121,5 +123,39 @@ export function greyLine(height:Height){
       [-589,-14055],[-526,-13655],[-517,-13550],[-527,-13424],[-563,-13301],[-590,-13242],[-707,-13043],[-895,-12716]]),
     tunnel(otr,vla,[[-1127,-12310],[-1230,-12112],[-1350,-11914],[-1700,-11328],[-1745,-11252],[-1783,-11163]])
   ]
+  // Владыкино — общая точка двух участков. Готовые планы глубоких
+  // станций используют метры относительно платформы, поезд и карта — общие.
+  for(let i=1;i<deepStations.length;i++){
+    const p=deepStations[i],l=new Layout(i)
+    const s=greyStation(p.id,p.name,p.x,p.z,p.yaw,p.depth,p.edge,height)
+    s.plan=l
+    s.blocks=l.piers.map(o=>({...o,y:s.y,kind:'column'}))
+    for(const o of l.obstacles)s.blocks.push({...o,y:s.y+l.concourse,kind:o.w>=4?'ticket':'gate'})
+    s.rooms.push({zone:'stairs',a:pt(0,s.y,p.bottom),b:pt(0,s.y+l.concourse,p.top),half:3.6,height:4})
+    for(const r of l.rooms){
+      s.rooms.push({zone:'passage',a:pt(r.x,s.y+l.concourse,r.z-r.d/2),b:pt(r.x,s.y+l.concourse,r.z+r.d/2),
+        half:r.w/2,height:3.34})
+    }
+    for(const g of l.entrances){
+      const a=stairPoint(g,i===1?1.5:1),q=g.outside
+      s.entrances.push({id:p.id+'-'+g.number,station:p.id,seed:g.number,name:p.name,x:g.x,z:g.z,
+        inside:{...metroPoint(s,a.x,a.z),y:s.y+l.height(a.x,a.z),heading:Math.PI-p.yaw-g.face},
+        returnDoor:metroPoint(s,g.back.x,g.back.z),
+        outside:{...q,y:height(q.x,q.z),heading:-g.yaw}})
+    }
+    const link=tunnel(stations.at(-1)!,s,bends[i-1])
+    // Уклон к глубокому залу распределён по всему перегону с двумя
+    // плавными сопряжениями длиной 120 м.
+    if(i===1){
+      const run=link.length-link.north.halfLength-s.halfLength
+      for(const q of link.sections){
+        const d=q.distance-link.north.halfLength,r=Math.min(d,run-d)
+        const h=(r<120?r*r/240:r-60)*(s.y-link.north.y)/(run-120)
+        q.y=d<run/2?link.north.y+h:s.y-h
+      }
+    }
+    tunnels.push(link)
+    stations.push(s)
+  }
   return {stations,tunnels}
 }
