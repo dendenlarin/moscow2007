@@ -14,6 +14,7 @@ import {stationYard} from './kanatchikovo-station.ts'
 import {rioParking} from './rio.ts'
 import {hallCell,rioBasement} from './rio-parking.ts'
 import {hospitalYard} from './kanatchikova.ts'
+import {officeYard} from './kanatchikovo-office.ts'
 import {zisMonument} from './zis.ts'
 import {atStation} from '../world/academic-fuel.ts'
 import {inSquare,nearExit} from '../world/academic.ts'
@@ -208,6 +209,7 @@ export class City {
     academicSquare(b,key,{decor:patch,plates:patch.plates})
     zisMonument(b,key,patch,patch.plates)
     hospitalYard(b,key,{decor:patch,roads:this.roads})
+    officeYard(b,key,{decor:patch,roads:this.roads})
     rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     stationYard(b,key,{decor:patch,roads:this.roads})
