@@ -1,13 +1,10 @@
-"""Западный тупик Черёмушкинского проезда. После district_access.py.
+"""Западный тупик Черёмушкинского проезда. Вызывается из academic_links.py.
 
 OSM 30659601 v8 от 20.09.2010, срез 31.12.2012. В декабре 2009 тот же
 тупик на смещённом плане. Совмещаем конец нынешней улицы с историческим
 ответвлением 36379199. Сохраняем номера ворот, рёбер и строк карты.
 """
-import gzip
-import orjson
 from shapely import LineString, Point, union_all
-from osm09 import OUT, pack
 
 
 def restore(rows, graph):
@@ -80,11 +77,3 @@ def restore(rows, graph):
     stops[i] = [-2909, 6444, -29374, 64243]
     stops.append([-2981, 6475, *nodes[1324][:2]])  # № 5
     return True
-
-
-if __name__ == '__main__':
-    files = [OUT / 'grounds/-2_3.bin', OUT / 'access.bin']
-    data = [orjson.loads(gzip.decompress(p.read_bytes())) for p in files]
-    if restore(*data):
-        for p, obj in zip(files, data):
-            pack(p, orjson.dumps(obj))
