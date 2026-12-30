@@ -183,6 +183,7 @@ const academicSites=new Map<number,[string,string,typeof novator]>([
   [54547,['улица Кедрова','5А',novator]],
   [4841,['улица Кедрова','8 к1',academicOffice]],
   [54101,['улица Кржижановского','14 к1',academicOffice]],
+  [54659,['улица Вавилова','48',vavilova48]],
   [40213,['Большая Черёмушкинская улица','24 к3',heroesMuseum]],
   [9368,['Большая Черёмушкинская улица','38',sevastopolets]],
   [54514,['улица Кедрова','7А',morozko]],
@@ -202,7 +203,6 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
   if(leninskyQuarter(b,f,plates))return true
-  if(vavilova48(b,f,plates))return true
   if(moskvaStore(b,f,plates))return true
   if(redOffice(b,f,plates))return true
   // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
