@@ -85,6 +85,7 @@ export function facadeView(world:CityData,car:Vec,to:Target,trees:Plant[]=[]):Fa
   if(to===academic.october)return shot(77,83,-2709,6141,6.8)
   if(to===academic.estate)return shot(19.8,64,-2165,7928,6.1)
   if(to===academic.darwin)return shot(31,94,-3651.29,6525.62,5.78,-3652,6589)
+  if(to===academic.kapitoly)return shot(18,150,-1100,6985,12,-1030,6970)
   if(to===academic.das)return shot(53,138,-1604,6751,24)
   if(to===academic.tec)return shot(126,362,-1689,5617,23,-2110,5560)
   if(to===sadovoe.park)return shot(22,79,-1023.7,2016.2,3.3)
