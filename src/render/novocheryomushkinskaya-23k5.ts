@@ -187,10 +187,10 @@ function flags(a:Elevation,x:number){
 
 /** Крыльцо, пандус слева и перила. */
 function approach(a:Elevation){
-  a.box(.1,-.2,.95,6.6,porch+.2,1.9,0x8d8980,0xa19c90)
+  a.box(.1,-.2,.95,6.6,porch+.2,1.9,0x827d74,0x8c877c)
   for(let i=0;i<3;i++){
     const y=porch-.14*(i+1)
-    a.box(.5+i*.15,-.2,2.05+.3*i,7.4+.3*i,y+.2,.3,0xb48a35,0x9b968a)
+    a.box(.5+i*.15,-.2,2.05+.3*i,7.4+.3*i,y+.2,.3,0xb48a35,0x89847a)
   }
   const l=-10.2,r=-3.2,z0=.75,z1=1.95
   const p=(x:number,y:number,z:number)=>a.pt(x,y,z)
@@ -292,10 +292,10 @@ export function serviceCentre(b:Batch,f:Feature,plates?:Address[]){
   flags(a,-4.85);flags(a,4.85)
   approach(a)
   for(const [x,y,w,h] of [[-2.77,2.35,.8,.62],[-2.7,1.82,.5,.46],[3,1.75,.52,.7]])a.panel(x,y,.04,w,h,blue)
-  const ink='#e3b13c',ground='#1f3f86'
-  a.sign(plates,.1,5.12,1.56,3.4,.3,'МНОГОФУНКЦИОНАЛЬНЫЙ ЦЕНТР',ground,ink)
-  a.sign(plates,.1,4.8,1.56,4.7,.3,'ОБСЛУЖИВАНИЯ НАСЕЛЕНИЯ И ОРГАНИЗАЦИЙ',ground,ink)
-  a.sign(plates,.1,4.48,1.56,3.1,.3,'ПО ПРИНЦИПУ “ОДНОГО ОКНА”',ground,ink)
+  const ink='#e3b13c'
+  a.sign(plates,.1,5.12,1.56,3.4,.3,'МНОГОФУНКЦИОНАЛЬНЫЙ ЦЕНТР','',ink)
+  a.sign(plates,.1,4.8,1.56,4.7,.3,'ОБСЛУЖИВАНИЯ НАСЕЛЕНИЯ И ОРГАНИЗАЦИЙ','',ink)
+  a.sign(plates,.1,4.48,1.56,3.1,.3,'ПО ПРИНЦИПУ “ОДНОГО ОКНА”','',ink)
   at(-1,.14).tag(plates,0,4.42,.08,'Новочерёмушкинская улица|23 к5',1.5,.27)
   mappedDoors(b,f,plates)
   return true
