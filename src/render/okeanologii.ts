@@ -1,7 +1,7 @@
 import {isOcean,isOceanSlab} from '../world/okeanologii.ts'
 import type {Feature} from '../world/tiles.ts'
 import {eachWall,Elevation} from './architecture.ts'
-import {Batch,FELT,GRAIN,METAL,PANE,WINDOWS,tint} from './batch.ts'
+import {Batch,FELT,GLASS,GRAIN,METAL,PANE,WINDOWS,tint} from './batch.ts'
 import type {Address} from './plates.ts'
 import {mappedDoors} from './residential.ts'
 
@@ -68,7 +68,7 @@ function upper(a:Elevation,w:number,h:number,near:boolean){
       q.panel(0,low,0,-back,h-low-.1,tint(rib,.75))
     }
     a.panel(x,low,0,.38,h-low-.1,rib)
-    a.box(x,h-.25,back/2,2*half,.22,-back,0x8b8d89)
+    a.ledge(x,h-.26,back/2,2*half,.23,-back,0x8b8d89)
   }
 }
 
@@ -80,10 +80,11 @@ function lower(a:Elevation,w:number,near:boolean){
       a.panel(0,y,-.9,w-1.8,t-y,0x565e63,WINDOWS,18,1)
       continue
     }
-    a.panel(0,y,-.92,w-1.8,t-y,frame)
+    a.panel(0,y,-.92,w-1.8,t-y,shade)
     for(let i=0;i<pairs+1;i++){
       const l=Math.max(-w/2+.95,(i-5)*step),r=Math.min(w/2-.95,(i-4)*step)
-      a.glass((l+r)/2,y+.06,-.9,r-l-.1,t-y-.12,4,2,shade,PANE)
+      a.glass((l+r)/2,y+.06,-.9,r-l-.1,t-y-.12,.5,.25,0x8a9599,GLASS)
+      for(let k=1;k<4;k++)a.panel(l+(r-l)*k/4,y,-.88,.07,t-y,0x9a9f9f)
     }
   }
   if(!near)return
@@ -114,7 +115,7 @@ function institute(b:Batch,f:Feature,plates?:Address[]){
     upper(a,w,h,near)
     // Кондиционеры сняты со стены, обращённой к стоянке: от угла и по высоте.
     if(near&&i===wallToParking(ring))for(const [s,y] of cooling)
-      a.box(w/2-s,y-.3,.2,.85,.6,.4,0xe3e5e2)
+      a.ledge(w/2-s,y-.3,.2,.85,.6,.4,0xe3e5e2)
   })
   // Двор на снимках не виден: ровные окна в тех же материалах.
   for(const p of holes??[])eachWall(b,p,(e,w)=>{
