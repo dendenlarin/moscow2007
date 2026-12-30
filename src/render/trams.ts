@@ -12,7 +12,8 @@ type Shadows={add(x:number,y:number,z:number,heading:number,sx:number,sz:number,
 function paint(stage:Stage){
   const m=new T.MeshLambertMaterial({vertexColors:true})
   const swing={value:new T.Vector2(1,0)}
-  guardView(m,stage.materials.lights)
+  const depth={value:0}
+  guardView(m,{...stage.materials.lights,depth})
   const base=m.onBeforeCompile
   m.onBeforeCompile=(shader,renderer)=>{
     base.call(m,shader,renderer)
@@ -46,7 +47,7 @@ function paint(stage:Stage){
       `)
   }
   m.customProgramCacheKey=()=> 'tram-26-doors'
-  return {body:m,swing}
+  return {body:m,swing,depth}
 }
 
 export class Trams{
@@ -74,13 +75,16 @@ export class Trams{
     return g
   }
 
-  update(stage:Stage,p:Vec,cars:Coach[],shadow:Shadows){
+  update(stage:Stage,p:Vec,cars:Coach[],shadow:Shadows,tramId?:number|string){
     let n=0,pairs=0
     for(let i=0;i<cars.length;i++){
       const c=cars[i],d=dist2(p,c)
       if(d>380**2)continue
       const g=this.geometry(c.tail,d<(stage.lowDetail?64:109)**2)
       const pair=this.paints[i>>1]??=paint(stage)
+      // Состав пассажира сам служит целью камеры. Другие составы по-прежнему
+      // могут заслонить игрока. Сверяем рейс заново при перестановке пар.
+      pair.depth.value=c.trainId===tramId?0:stage.materials.lights.depth.value
       const angle=c.doors*1.532
       pair.swing.value.set(Math.cos(angle),Math.sin(angle))
       if(!this.meshes[n]){
