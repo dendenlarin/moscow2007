@@ -209,13 +209,16 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   return true
 }
 
-// Две застеклённые галереи на Вавилова опираются на соседние корпуса.
+// Галереи на Вавилова опираются на соседние корпуса.
 // Высота просвета оценочная. Замыкаем низ треугольниками от центра.
 function skybridge(b:Batch,f:Feature){
-  const p=ordered(f.p),h=f.height
-  b.level=ground(f.x,f.z)+5.2
+  // Для 11 с1 высота дана до верха всего здания, два нижних уровня открыты.
+  const levels=f.house?.levels||1,skip=f.minLevel??0
+  const offset=f.height*skip/levels
+  const p=ordered(f.p),h=f.height-offset
+  b.level=ground(f.x,f.z)+(skip?offset:5.2)
   b.walls(p,0,.32,0x787777,GRAIN)
-  b.walls(p,.32,h-.56,0x96a6a6,GLASS,8,(f.house?.levels||1)*.25)
+  b.walls(p,.32,h-.56,0x96a6a6,GLASS,8,(levels-skip)*.25)
   b.walls(p,h-.24,.24,0x86877f,METAL)
   b.plane(p,h,roofPaint(f),FELT)
   for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
@@ -291,7 +294,7 @@ function details(b: Batch,f: Feature,roads:Roads,plates:Address[],retail:boolean
   const hasVavilovaHip=vavilovaHip(b,f)
   const topTrim=trim[style]
   const flags=f.house?.flags??0
-  const permitRetail=flags&CURRENT?!!(flags&RETAIL):!(flags&RESIDENTIAL)||Math.hypot(f.x,f.z)<2800
+  const permitRetail=!f.planOnly&&(flags&CURRENT?!!(flags&RETAIL):!(flags&RESIDENTIAL)||Math.hypot(f.x,f.z)<2800)
   const hasShop=!retail && permitRetail && !low && h>7 && style!==4 && f.house?.levels!==1 &&
     Math.hypot(f.x,f.z)<7400 && (id%4!==0 || classic)
   const base=hasShop?Math.min(h*.45,4.4):.46
@@ -348,7 +351,7 @@ function details(b: Batch,f: Feature,roads:Roads,plates:Address[],retail:boolean
           }
         }
       }
-    } else if(!retail && !f.entrances && !f.estimatedDoors && !shed && len>9 && len<89 && h>3.1 &&
+    } else if(!f.planOnly && !retail && !f.entrances && !f.estimatedDoors && !shed && len>9 && len<89 && h>3.1 &&
       atStreet(b,x+dx*.16+nx,z+dz*.16+nz,dx/len,dz/len)) {
       const offset=dx*.16, side=dz*.16
       const u=x+offset+nx*.055,v=z+side+nz*.055
@@ -364,7 +367,7 @@ function details(b: Batch,f: Feature,roads:Roads,plates:Address[],retail:boolean
       b.box(u+nx*.67,2.66,v+nz*.67,2.56,.18,1.62,0x57534f,dir,0x6e7877)
       b.box(u+nx*.29,.02,v+nz*.29,2.59,.13,.86,0x89857d,dir,0xb7af9c)
     }
-    if(!low&&len>13&&h>6.1&&!hasVavilovaHip){
+    if(!f.planOnly&&!low&&len>13&&h>6.1&&!hasVavilovaHip){
       const offset=3.1/len
       const mark={x:ax+dx*offset+nx*.38,z:az+dz*offset+nz*.38}
       const near=roads.nearest(mark,41,(id,flags)=>!!roads.title[id]&&drivable(id,flags))
