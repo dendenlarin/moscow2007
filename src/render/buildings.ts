@@ -206,7 +206,6 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(redOffice(b,f,plates))return true
   // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
   const brick=f.house?.material===1
-  if(zelinsky(b,f,plates))return true
   if(f.planOnly&&f.style!==7&&!f.volumes&&!f.holes&&
     ((!f.house?.levels&&f.height<5)||(brick&&f.house?.levels===2))){
     const {p,height:h}=f,c=paint(f)
@@ -217,6 +216,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
     b.plane(p,h,0x908e88,FELT)
     return true
   }
+  if(zelinsky(b,f,plates))return true
   const flags=f.house?.flags??0
   if(flags&CURRENT&&f.house){
     if(kiosk(b,f,plates))return true
