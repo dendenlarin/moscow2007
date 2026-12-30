@@ -6,6 +6,7 @@ import type {Address} from '../src/render/plates'
 import {rioMall,rioParking} from '../src/render/rio'
 import type {Decor} from '../src/render/streets'
 import {inside} from '../src/math'
+import {zis,zisMonument} from '../src/render/zis'
 import {atFront,cellOf,isRio,rioLot} from '../src/world/rio'
 import {HOUSE,LOT} from '../src/world/tiles'
 import {ground} from '../src/world/relief'
@@ -82,4 +83,27 @@ test('Со старта у РИО корпус впереди по ходу',()=
   const dx=view.x-target.x,dz=view.z-target.z
   const d=(dx*Math.sin(target.heading)-dz*Math.cos(target.heading))/Math.hypot(dx,dz)
   assert.ok(d>.4,String(d))
+})
+test('ЗиС-5 стоит на постаменте у въезда и собирается один раз',async()=>{
+  const w=city()
+  await w.load(zis,150)
+  assert.ok(!w.blocked(zis.x,zis.z,3.5)&&!w.onPath(zis.x,zis.z,3.5)&&!w.onTrack(zis.x,zis.z,3.5))
+  const r=roads.nearest(zis,60)!
+  assert.ok(r.distance>roads.width[r.id]/2+4)
+  let built=0
+  for(let x=-128;x<=128;x+=64)for(let z=-128;z<=128;z+=64){
+    const key=cellOf({x:zis.x+x,z:zis.z+z})
+    if(key===cellOf(zis)&&(x||z))continue
+    const b=new Batch(),decor:Decor={props:[],cars:[],walks:[],plants:[],obstacles:[]}
+    zisMonument(b,key,decor)
+    if(!b.size)continue
+    built++
+    assert.ok(b.pos.every(Number.isFinite))
+    assert.equal(decor.obstacles.length,1)
+    let top=-Infinity
+    for(let i=1;i<b.pos.length;i+=3)top=Math.max(top,b.pos[i])
+    const height=top-ground(zis.x,zis.z)
+    assert.ok(height>4&&height<5,String(height))
+  }
+  assert.equal(built,1)
 })
