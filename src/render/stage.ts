@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {ground} from '../world/relief.ts'
+import {alongRio,downRio,garageLevel} from '../world/rio-deck.ts'
+import {front,garage} from '../world/rio.ts'
 import { angleDiff, clamp, ease, mix, randomSequence, TAU, type Vec } from '../math.ts'
 import { type Roads } from '../world/roads.ts'
 import { type CityData } from '../world/tiles.ts'
@@ -18,6 +20,7 @@ export type CameraMode = 'chase'|'follow'|'north'|'wide'
 const sunAfternoon=new T.Color(0xffedcd),sunset=new T.Color(0xffaa66),evening=new T.Color(0xe4aa88)
 const nightLight=new T.Color(0x92beff), daySky=new T.Color(0xdfedff), nightSky=new T.Color(0x758acc)
 const duskFloor=new T.Color(0x8394ae), dayFloor=new T.Color(0xe4cdb9)
+const garageLight=new T.Color(0xe4eeff),garageBounce=new T.Color(0xa6a6a4)
 const envLight=new T.Color(0xf6daba),darkSky=new T.Color(0x293449),stormSky=new T.Color(0x8e9da6)
 const target=new T.Vector3(),position=new T.Vector3(),proj=new T.Vector3()
 const drawingBuffer=new T.Vector2()
@@ -97,7 +100,7 @@ export class Stage {
     this.scene.environment=makeEnvironment()
     this.scene.add(skyDome(mat.sky,mat.lights,this.scene.fog.color))
     this.city=new City(world,roads,mat,towers)
-    this.scene.add(this.city.root,this.sun,this.sun.target,this.sky)
+    this.scene.add(this.city.root,this.city.detail,this.sun,this.sun.target,this.sky)
     this.sun.layers.enable(RIVER_LAYER)
     this.sky.layers.enable(RIVER_LAYER)
     this.sun.castShadow=true
@@ -197,6 +200,7 @@ export class Stage {
   // не более одной, по мере подхода к выходу с другой станции.
   warmStreet(p:{x:number;z:number}){
     const low=this.lowDetail
+    this.city.root.visible=true
     if(this.city.update(p,low?163:212,low?465:this.quality==='high'?750:641))this.shadowDirty=true
   }
 
@@ -206,7 +210,8 @@ export class Stage {
     this.clock+=dt
     const speed=walking?0:Math.min(Math.abs(p.speed),53)
     // С высоты над тоннелем была бы видна лишь улица над ним.
-    const below=source.y< -1.26
+    const parking=garageLevel(x,z,source.y)!==undefined
+    const below=source.y< -1.26||parking
     if(below!==this.inTunnel&&this.mode!=='chase')snap=true
     this.inTunnel=below
     const chase=this.mode==='chase'||below,wide=this.mode==='wide'
@@ -259,6 +264,22 @@ export class Stage {
     fog.far=chase?far*(1-this.rain*.48):295-this.rain*88
     const frame=chase&&this.chase.framing
     this.updateLight(frame?this.focus:p,snap,frame?clamp(Math.round(frame.width*.84),77,285):77)
+    // Улица хранится в памяти для выезда, только вид из зала за глухой
+    // стеной пропускает отрисовку кварталов. Знаки остаются видимы.
+    this.city.root.visible=true
+    if(parking){
+      const eye=this.camera.position,m=this.camera.matrixWorld.elements
+      const d=downRio(eye.x,eye.z)-garage.end
+      const side=Math.abs(alongRio(eye.x,eye.z)-garage.axis)
+      const inward=m[8]*front.s-m[10]*front.c
+      this.city.root.visible=!(d>1&&(side>garage.half+.3*d||inward>.78))
+      // Свет в зале зависит от глубины въезда, даже при взгляде наружу.
+      const shade=clamp((downRio(x,z)-garage.end+5)/10,0,1)
+      this.sky.intensity=mix(this.sky.intensity,2.35,shade)
+      this.sky.color.lerp(garageLight,shade)
+      this.sky.groundColor.lerp(garageBounce,shade)
+      this.sun.intensity=mix(this.sun.intensity,.55,shade)
+    }
     this.renderer.getDrawingBufferSize(drawingBuffer)
     proj.set(p.x,p.y+.85,p.z).applyMatrix4(this.camera.matrixWorldInverse)
     const lights=this.materials.lights

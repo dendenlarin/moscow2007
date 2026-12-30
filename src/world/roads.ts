@@ -1,5 +1,6 @@
 import {Courtyards,type AccessData} from './access.ts'
 import {academicCuts} from './academic.ts'
+import {garageMouth} from './rio.ts'
 import type {Relief} from './relief.ts'
 import { along, gridKey, mix, type Vec } from '../math.ts'
 
@@ -121,6 +122,7 @@ export class Roads {
     }
     for(const node of model.meta.abutments??[])this.y[node]=.01
     model.cuts.byCell.clear()
+    model.cuts.add(garageMouth())
     for(const ring of academicCuts)model.cuts.add(ring,true)
     for(let i=0;i<this.a.length;i++){
       const a=this.a[i],b=this.b[i]

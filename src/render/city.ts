@@ -10,6 +10,7 @@ import {terminus} from './petro-square.ts'
 import {academicSquare} from './academic-square.ts'
 import {stationYard} from './kanatchikovo-station.ts'
 import {rioParking} from './rio.ts'
+import {hallCell,rioBasement} from './rio-parking.ts'
 import {hospitalYard} from './kanatchikova.ts'
 import {zisMonument} from './zis.ts'
 import {atStation} from '../world/academic-fuel.ts'
@@ -106,7 +107,8 @@ export class City {
   private patches=new Map<number,Patch>()
   private horizonRange=0
   private inst=new Instances()
-  private plates=new Plates(this.root)
+  readonly detail=new T.Group()
+  private plates=new Plates(this.detail)
   private plan: number[]=[]
   private focus={x:Infinity,z:Infinity}
   private range=0
@@ -228,16 +230,21 @@ export class City {
     patch.walks=patch.walks.flatMap(line=>line.kind?[line]:sidewalk(line,patch,
       (x,z)=>this.world.blocked(x,z,.3),
       (x,z)=>this.world.onPath(x,z,.3,true)||this.world.onTrack(x,z,.3)||!clearOfRoads(this.roads,x,z,.3))??[])
-    const add=(batch:Batch,mat:T.Material)=>{
+    const add=(batch:Batch,mat:T.Material,root=group)=>{
       if(!batch.size)return
       const mesh=new T.Mesh(batch.geometry(),mat)
       mesh.castShadow=mesh.receiveShadow=true
       mesh.matrixAutoUpdate=false
-      group.add(mesh)
+      root.add(mesh)
       patch.meshes.push(mesh)
     }
     add(b,this.mat.ground)
     add(leaves,this.mat.canopy)
+    if(key===hallCell){
+      const hall=new Batch()
+      rioBasement(hall,patch.plates,patch.cars)
+      add(hall,this.mat.ground,this.detail)
+    }
     this.horizon.remove(key)
     this.root.add(group)
     this.patches.set(key,patch)
@@ -247,7 +254,10 @@ export class City {
 
   private remove(key:number,p:Patch) {
     this.root.remove(p.group)
-    for(const mesh of p.meshes) mesh.geometry.dispose()
+    for(const mesh of p.meshes){
+      mesh.removeFromParent()
+      mesh.geometry.dispose()
+    }
     this.patches.delete(key)
     if(dist2(p,this.lastProps)<=270**2)this.propsDirty=true
   }
@@ -298,7 +308,7 @@ export class City {
     this.inst.begin()
     const plates:Address[]=[]
     const props:Prop[]=[]
-    const candidates:Parked[]=[]
+    const candidates:Parked[]=[],basement:Parked[]=[]
     const trunks:Plant[]=[]
     this.parked.length=this.walkers.length=this.obstacles.length=this.lights.length=this.signals.length=0
     for(const patch of this.patches.values()) {
@@ -315,7 +325,7 @@ export class City {
         trunks.push(tree)
         if(tree.type!==8&&dist2(tree,p)<74**2)this.obstacles.push({x:tree.x,z:tree.z,w:.29,d:.29,heading:0})
       }
-      for(const car of patch.cars)if(dist2(car,p)<152**2)candidates.push(car)
+      for(const car of patch.cars)if(dist2(car,p)<152**2)(car.y< -2?basement:candidates).push(car)
       this.walkers.push(...patch.walks)
       this.obstacles.push(...patch.obstacles)
     }
@@ -332,6 +342,8 @@ export class City {
       this.parked.push(c)
     }
     localWalks(this.walkers,p,this.parked,props,trunks)
+    // У машин на нижнем ярусе свой ряд. На тротуаре над ними можно ходить.
+    this.parked.push(...basement)
     this.mat.shade.update(p,trunks,props,this.world,this.patches.keys(),force)
     this.plates.update(p,plates)
     this.inst.end()

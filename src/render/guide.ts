@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {ground} from '../world/relief.ts'
 import {grade} from '../world/grade.ts'
+import {inGarageHall} from '../world/rio-deck.ts'
 import { bearing, clamp, distance, mix, randomSequence, type Vec } from '../math.ts'
 import type { Journey } from '../game/journey.ts'
 import type { Stage } from './stage.ts'
@@ -111,7 +112,7 @@ export class Rain {
     stage.scene.add(this.drops)
   }
   update(p:Motion,stage:Stage){
-    this.drops.visible=stage.rain>.01&&p.y> -5.3
+    this.drops.visible=stage.rain>.01&&p.y> -5.3&&!inGarageHall(p.x,p.z,p.y)
     if(!this.drops.visible)return
     const a=this.seeds,pos=this.positions
     const t=stage.clock

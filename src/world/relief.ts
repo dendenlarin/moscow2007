@@ -1,6 +1,7 @@
 import {bridgeHead,bridgeMid,byTower,spanHeight} from './fortress.ts'
 import {Entrances} from './portals.ts'
 import {CELL} from './roads.ts'
+import {refineAcademic} from './academic-relief.ts'
 import {clamp,gridKey,inside} from '../math.ts'
 
 /** Метры над геоидом EGM2008. У рендера локальный ноль около средней
@@ -40,6 +41,7 @@ export class Relief {
         h[j]=sum+(i?h[j-cols]:0)
       }
     }
+    refineAcademic(h,this.meta)
     for(const rail of [true,false]){
       for(const [x,z,...values] of (rail?this.meta.rail:this.meta.land)??[]){
         const key=x*16384+z

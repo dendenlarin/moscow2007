@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {ground} from '../world/relief.ts'
+import {byGarage} from '../world/rio-deck.ts'
 import {grade,crossingPose} from '../world/grade.ts'
 import { CAR_SIZE, CAR_LIGHTS, makeCar, type CarKind } from '../models/cars.ts'
 import { makePerson, posePerson } from '../models/street.ts'
@@ -307,11 +308,13 @@ export class Actors {
       (lampPower(dents,-1)+lampPower(dents,1))*.5
     const range=stage.lowDetail&&visible===98?118:TRAFFIC_VIEW
     for(const c of traffic.cars){
-      if(!c.active)continue
+      if(!c.active||!city.root.visible)continue
       const fade=carVisibility(dist2(c,m),range)
       if(fade)this.car(c,false,c.brake,c.patrol,0,0,-1,false,fade)
     }
     for(const list of [city.parked,hero.emptyCars])for(const c of list){
+      if(!city.root.visible&&c.y>=-.6)continue
+      if(c.y< -2&&m.y>-.6&&byGarage(c.x,c.z))continue
       const fade=carVisibility(dist2(c,m),visible)
       if(fade&&!hero.taken.has(c.key))this.car(c,false,false,false,0,0,-1,true,fade)
     }

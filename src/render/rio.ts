@@ -1,6 +1,9 @@
 import {ShapeUtils,Vector2} from 'three'
 import {area,inside,randomSequence,type Ring,type Vec} from '../math.ts'
 import {atFront,cellOf,front,isRio,rioLot} from '../world/rio.ts'
+import {rioRamp} from './rio-parking.ts'
+import {garageBlocked} from '../world/rio-deck.ts'
+import {parkingKey} from '../net/protocol.ts'
 import {ground} from '../world/relief.ts'
 import {CityData,type Feature} from '../world/tiles.ts'
 import {Elevation} from './architecture.ts'
@@ -382,6 +385,7 @@ for(let x=-1310;x<=-1110;x+=8)for(let z=6590;z<=6775;z+=8)keys.add(cellOf({x,z})
 export function rioParking(b:Batch,key:number,detail?:Detail){
   if(!detail||!keys.has(key))return
   const {decor:d,plates,roads:g,world}=detail
+  rioRamp(b,key,plates)
   const own=(p:Vec)=>cellOf(p)===key
   const heading=Math.atan2(front.c,-front.s)
   b.level=null
@@ -407,7 +411,7 @@ export function rioParking(b:Batch,key:number,detail?:Detail){
       const x=i*2.7,z=rowsAt[r],p=atFront(x,z)
       if(Math.abs(x-38)<5.7&&r===0)continue
       // Поперечный проезд ведёт от въезда к середине фасада.
-      if(Math.abs(x-38)<3.6||!contains(p,3.6)||world.blocked(p.x,p.z,3)||!clearOfRoads(g,p.x,p.z,2.6))continue
+      if(Math.abs(x-38)<3.6||!contains(p,3.6)||world.blocked(p.x,p.z,3)||garageBlocked(p.x,p.z,0,3)||!clearOfRoads(g,p.x,p.z,2.6))continue
       if(own(p)){
         for(const s of [-1,1]){
           const a=atFront(x+s*1.35,z-2.4),c=atFront(x+s*1.35,z+2.4)
@@ -417,7 +421,7 @@ export function rioParking(b:Batch,key:number,detail?:Detail){
       // У фасада занято почти всё, у дальнего края остаются места.
       if(chance>.62-r*.05||!own(p))continue
       const spot=atFront(x+shift*.22,z+shift*.5)
-      d.cars.push({...spot,key:'rio:'+r+':'+i,kind:(['sedan','hatch','classic','wagon','suv','compact','sedan','trail'] as const)[Math.floor(model*8)],
+      d.cars.push({...spot,key:parkingKey(spot.x,spot.z),kind:(['sedan','hatch','classic','wagon','suv','compact','sedan','trail'] as const)[Math.floor(model*8)],
         color:paints[Math.floor(paint*paints.length)],heading:heading+(paint>.5?Math.PI:0),y:groundY-.08})
     }
   }
@@ -439,7 +443,7 @@ export function rioParking(b:Batch,key:number,detail?:Detail){
     const dx=c.x-a.x,dz=c.z-a.z,l=Math.hypot(dx,dz),n=Math.round(l/4),turn=Math.atan2(-dz,dx)
     for(let i=0;i<n;i++){
       const t=(i+.5)/n,p={x:a.x+dx*t,z:a.z+dz*t}
-      if(!own(p)||!clearOfRoads(g,p.x,p.z,3.4)||world.onPath(p.x,p.z,2.9))continue
+      if(!own(p)||!clearOfRoads(g,p.x,p.z,3.4)||world.onPath(p.x,p.z,2.9)||garageBlocked(p.x,p.z,0,2.2))continue
       const e=new Elevation(b,p.x,p.z,turn),w=l/n
       b.level=ground(p.x,p.z)
       if(solid){
