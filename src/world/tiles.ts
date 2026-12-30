@@ -3,6 +3,7 @@ import {kanatchikovoStore} from './kanatchikovo.ts'
 import {kotlovkaEast} from './kotlovka-east.ts'
 import {profQuarterWalks} from './prof-quarter.ts'
 import {novoQuarter} from './cheryomushki-south-03.ts'
+import {raiseRedOffice} from './red-office.ts'
 import {cheryomushkiSouth} from './cheryomushki-south.ts'
 import {dubrovkaPlan} from './dubrovka-plan.ts'
 import {academicEast} from './academic-east.ts'
@@ -278,6 +279,7 @@ export class CityData {
         if(roof&&Math.abs(o.x-roof[0])<.2&&Math.abs(o.z-roof[1])<.2)continue
       }
       if(o.kind===HOUSE&&leninskySite(o))o.height=6.9
+      if(o.kind===HOUSE)raiseRedOffice(o)
       register(o)
     }
     // Свод и малые формы рисуются вместе с моделью. Основания нужны
