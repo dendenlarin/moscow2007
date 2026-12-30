@@ -1,12 +1,14 @@
-import {TAU} from '../math.ts'
+import {gridKey,TAU} from '../math.ts'
+import {CELL} from '../world/roads.ts'
 import {east,isTemple,plan,south} from '../world/hram-troitsy.ts'
 import type {Feature} from '../world/tiles.ts'
 import {Elevation} from './architecture.ts'
-import {Batch,METAL,PANE,PLAIN,tint,type P3,type Paint} from './batch.ts'
+import {Batch,METAL,PLAIN,SLABS,tint,type P3,type Paint} from './batch.ts'
 import type {Address} from './plates.ts'
+import type {Decor} from './streets.ts'
 
 const white=0xf1efe9,red=0xb93530,green=0x245c40,roof=0x55524f,dark=0x37302d,gold=0xd9ab3c
-const wood=0x8a5a2c,glass=0x37352f
+const wood=0x8a5a2c,glass=0x34373b
 
 // Высоты в метрах от земли. Найдены совместной привязкой пяти снимков
 // к ширине контура, точность около полуметра, у глав около метра.
@@ -97,7 +99,7 @@ const bow=(x:number,y:number,half:number,rise:number,n=8,point=0):Curve=>Array.f
 function light(b:Batch,m:Map3,x:number,y:number,top:number,w:number,d=.03,frame:Paint=0x5c4a3b){
   const r=w/2,spring=top-r
   for(const [k,c,e] of [[.07,frame,0],[0,glass,.02]] as const){
-    plate(b,m,x,y-k,d+e,w+2*k,spring-y+k,c,c===glass?PANE:PLAIN,w>1?2:1,2)
+    plate(b,m,x,y-k,d+e,w+2*k,spring-y+k,c,PLAIN)
     const a=bow(x,spring,r+k,r+k,6)
     fill(b,m,flat(a,spring),a,d+e,c)
   }
@@ -112,8 +114,11 @@ function gable(b:Batch,s:number,w:number,side:Side,half:number,base:number,sprin
   const wall=scale(c,half,spring,top-spring-.2),edge=scale(c,half+.35,spring-.05,top-spring+.05)
   a.panel(0,base,0,half*2,spring-base,white)
   fill(b,m,flat(wall,spring),wall,0,white)
-  const o=near?.45:.12
-  vault(b,m,edge,o,-depth,roof)
+  const o=near?.45:.12,cap=scale(c,half,spring-.05,top-spring+.05)
+  // Свес шире стены, а сам свод не шире, иначе он выйдет сквозь соседний щипец.
+  vault(b,m,edge,o,0,roof)
+  vault(b,m,cap,0,-depth,roof)
+  for(let i=1;i<cap.length;i++)b.quad(m(...cap[i],0),m(...cap[i-1],0),m(...edge[i-1],0),m(...edge[i],0),dark)
   if(!near)return ribbon(b,m,edge,0,.6,o,red)
   ribbon(b,m,edge,0,.12,o,dark)
   ribbon(b,m,edge,.12,.38,o-.04,red)
@@ -189,11 +194,11 @@ const curved=(c:{s:number;w:number;r:number}):Map3=>(x,y,d)=>{
 function chapel(b:Batch,k:-1|1,near:boolean){
   const s=(plan.trapeza+plan.chapel)/2,half=(plan.chapel-plan.trapeza)/2,deep=2.9,w=k*7.8
   const outer:Side=k<0?0:2
-  gable(b,plan.trapeza,w,1,deep,near?6.5:0,chapelSpring,chapelTop,half+.2,keel,near)
-  gable(b,plan.chapel,w,3,deep,0,chapelSpring,chapelTop,half+.2,keel,near)
-  gable(b,s,k*plan.side,outer,half,-.3,chapelSpring,chapelTop,deep+.2,keel,near)
+  gable(b,plan.trapeza,w,1,deep,near?6.5:0,chapelSpring,chapelTop,half,keel,near)
+  gable(b,plan.chapel,w,3,deep,0,chapelSpring,chapelTop,half,keel,near)
+  gable(b,s,k*plan.side,outer,half,-.3,chapelSpring,chapelTop,deep,keel,near)
   // К главному кубу обращён такой же щипец, снизу он закрыт кровлей.
-  gable(b,s,k*4.9,k<0?2:0,half,chapelSpring-1,chapelSpring,chapelTop,deep+.2,keel,false)
+  gable(b,s,k*4.9,k<0?2:0,half,chapelSpring-1,chapelSpring,chapelTop,deep,keel,false)
   drum(b,s,w,1.45,13,18.1,23.6,1.95,near)
   cross(b,s,w,23.6,2.3)
   apse(b,{...plan.small,w},plan.chapel,8.4,10.4,near)
@@ -218,10 +223,10 @@ function chapel(b:Batch,k:-1|1,near:boolean){
 
 function nave(b:Batch,near:boolean){
   const [s0,s1]=plan.nave,s=(s0+s1)/2,half=(s1-s0)/2,deep=plan.half
-  gable(b,s0,0,1,deep,8,naveSpring,naveTop,half+.2,lobes,near)
-  gable(b,s1,0,3,deep,-.3,naveSpring,naveTop,half+.2,lobes,near)
-  gable(b,s,-deep,0,half,-.3,naveSpring,naveTop,deep+.2,lobes,near)
-  gable(b,s,deep,2,half,-.3,naveSpring,naveTop,deep+.2,lobes,near)
+  gable(b,s0,0,1,deep,8,naveSpring,naveTop,half,lobes,near)
+  gable(b,s1,0,3,deep,-.3,naveSpring,naveTop,half,lobes,near)
+  gable(b,s,-deep,0,half,-.3,naveSpring,naveTop,deep,lobes,near)
+  gable(b,s,deep,2,half,-.3,naveSpring,naveTop,deep,lobes,near)
   drum(b,s,0,2.35,18.2,25.5,32.2,2.8,near)
   cross(b,s,0,32.2,2.4)
   for(const k of [-1,1])apse(b,{...plan.wing,w:k*plan.wing.w},s1,8.4,9.9,near)
@@ -451,7 +456,9 @@ function porch(b:Batch,near:boolean,plates?:Address[]){
   for(let i=1;i<lip.length;i++){
     const p=lip[i-1],q=lip[i]
     b.quad(m(p[0],p[1]+.12,.3),m(q[0],q[1]+.12,.3),m(q[0],7.1,-l),m(p[0],7.1,-l),roof,METAL,.4,1)
-    if(near)b.quad(m(p[0],p[1],.3),m(q[0],q[1],.3),m(q[0],q[1]+.12,.3),m(p[0],p[1]+.12,.3),dark)
+    if(!near)continue
+    b.quad(m(p[0],p[1],.3),m(q[0],q[1],.3),m(q[0],q[1]+.12,.3),m(p[0],p[1]+.12,.3),dark)
+    b.quad(m(p[0],p[1]-.02,0),m(q[0],q[1]-.02,0),m(q[0],q[1],.3),m(p[0],p[1],.3),tint(white,.55))
   }
   const o=1.75,spring=4.1,hole=bow(0,spring,o,1.65,8)
   const head=(x:number)=>Math.abs(x)>2.2?5.45:5.45+.95*Math.sqrt(1-(x/2.2)**2)
@@ -479,6 +486,9 @@ function porch(b:Batch,near:boolean,plates?:Address[]){
   ribbon(b,m,crown,0,.2,.1,red)
   ribbon(b,m,crown,.2,.36,.08,green)
   ribbon(b,m,crown,.36,.52,.06,red)
+  // Под сводом крыльца тень: стена за аркой, толщина арки и потолок.
+  d.panel(0,-.3,.015,2*half,7,0xa9a59b)
+  for(let i=1;i<hole.length;i++)b.quad(m(...hole[i-1],-.75),m(...hole[i],-.75),m(...hole[i],0),m(...hole[i-1],0),0xb9b5ab)
   const bands=(e:Elevation,w:number)=>{
     for(const [y,h] of [[.08,.3],[1.72,.2],[2.98,.2]])e.panel(0,y,.03,w,h,green)
   }
@@ -520,4 +530,22 @@ export function temple(b:Batch,f:Feature,plates?:Address[]){
   tower(b,near)
   porch(b,near,plates)
   return true
+}
+
+/** Мощёная площадка перед входом: [s0, s1, w0, w1]. Западный край по ступеням на снимке 2010 года. */
+export const court=[-19.5,0,-11,14] as const
+// Здесь на снимках открытые газоны и площадка, деревьев между камерой и храмом нет.
+const open=[[-35,0,-11,14],[-22,30,-31,-10.7],[29,42,-8,11]] as const
+export const inOpen=(x:number,z:number)=>{
+  const s=x-east(0),w=z-south(0)
+  return open.some(([a,b,c,d])=>s>a&&s<b&&w>c&&w<d)
+}
+
+export function templeYard(b:Batch,key:number,decor:Decor){
+  decor.plants=decor.plants.filter(p=>!inOpen(p.x,p.z))
+  const [s0,s1,w0,w1]=court,x=east((s0+s1)/2),z=south((w0+w1)/2)
+  if(gridKey(Math.floor(x/CELL),Math.floor(z/CELL))!==key)return
+  b.level=null
+  // Плитка доходит до стен, крыльцо стоит поверх неё.
+  b.strip(east(s0),z,east(s1),z,-.03,-.03,w1-w0,tint(0xf4e6cc,1.45),SLABS,(s1-s0)/8,(w1-w0)/8)
 }
