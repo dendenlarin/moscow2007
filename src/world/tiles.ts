@@ -6,6 +6,7 @@ import {cheryomushkiSouth} from './cheryomushki-south.ts'
 import {dubrovkaPlan} from './dubrovka-plan.ts'
 import {academicEast} from './academic-east.ts'
 import {southeastHouses} from './academic-southeast.ts'
+import {shvernikaWalk} from './shvernika-15.ts'
 import {academicNorth} from './academic-north.ts'
 import {simonovskyHouses} from './simonovsky-val.ts'
 import {gagarinWalks} from './gagarin-block.ts'
@@ -231,6 +232,7 @@ export class CityData {
     if(file==='-2_2'||file==='-1_2'||file==='-2_3')academicNorth(file,layers)
     if(file==='-2_3'||file==='-1_3')academicEast(layers,i*CHUNK)
     if(file==='-2_3')southeastHouses(layers)
+    if(file==='-2_3')shvernikaWalk(layers)
     if(file==='-1_3')kotlovkaEast(layers)
     if(file==='1_1'){
       simonovskyHouses(layers[0])
