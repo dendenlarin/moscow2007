@@ -29,6 +29,7 @@ import {academicOffice} from './academic-offices.ts'
 import {heroesMuseum} from './heroes-museum.ts'
 import {redOffice} from './red-office.ts'
 import {sevastopolets} from './sevastopolets.ts'
+import {zelinsky} from './leninsky-47.ts'
 import {morozko} from './morozko.ts'
 import {slab} from './shvernika-15.ts'
 import {novator} from './novator.ts'
@@ -201,6 +202,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
   if(leninskyQuarter(b,f,plates))return true
+  if(zelinsky(b,f,plates))return true
   if(moskvaStore(b,f,plates))return true
   if(redOffice(b,f,plates))return true
   // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
