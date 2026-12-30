@@ -57,7 +57,10 @@ test('Каждый вход соответствует точке карты, в
     // сверка с архивом есть в тестах соответствующих участков.
     if(e.station==='leninsky'&&e.seed>=65536){
       assert.ok(metro.entrances.some(v=>v.station===e.station&&v.seed===e.seed-65536))
-    }else if([ok,sh,len,ak,prof].some(s=>s.id===e.station))assert.ok(nodes.has([e.seed,e.x,e.z].join()),e.id)
+    }else if([ok,sh,len,ak,prof].some(s=>s.id===e.station)){
+      const {x,z}=e.marker??e
+      assert.ok(nodes.has([e.seed,x,z].join()),e.id)
+    }
     assert.equal(metro.entrance(e.x,e.z),e)
     assert.equal(metro.exit(e.inside.x,e.inside.z),e)
     const {x,y,z}=e.outside
