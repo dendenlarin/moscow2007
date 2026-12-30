@@ -14,6 +14,7 @@ import {academicNorth} from './academic-north.ts'
 import {simonovskyHouses} from './simonovsky-val.ts'
 import {gagarinWalks} from './gagarin-block.ts'
 import {moskvaStoreProfile} from './moskva-store.ts'
+import {vavilovaCorner} from './vavilova-48.ts'
 import {raiseDiet} from './cheryomushkinskaya-11.ts'
 import {singleTrack} from './tramways.ts'
 import {siteBases} from './site-bases.ts'
@@ -253,6 +254,7 @@ export class CityData {
       novoQuarter(layers)
       layers.push(profQuarterWalks(layers))
     }
+    if(file==='-2_3')for(const layer of layers)layer.forEach(vavilovaCorner)
     if(file==='-2_-5'){
       alignPetroNorth(layers)
       layers.push(petroPaths(PATH))

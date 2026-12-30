@@ -15,6 +15,7 @@ import {southBuilding} from './cheryomushki-south.ts'
 import {kanatchikovoHome} from './kanatchikovo-homes.ts'
 import {kotlovkaEastBuilding} from './kotlovka-east.ts'
 import {courtyardPassages} from './courtyard-passages.ts'
+import {vavilova48} from './vavilova-48.ts'
 import {frontage,storefronts} from './storefronts.ts'
 import {dubrovkaThree} from './dubrovka-three.ts'
 import {babushkinaHouse} from './babushkina.ts'
@@ -195,6 +196,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
     skyline(b,f)
     return true
   }
+  if(vavilova48(b,f,plates))return true
   if(dubrovkaThree(b,f,plates))return true
   if(babushkinaHouse(b,f,plates))return true
   if(dietBlock(b,f,plates))return true
