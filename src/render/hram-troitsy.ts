@@ -115,11 +115,14 @@ function gable(b:Batch,s:number,w:number,side:Side,half:number,base:number,sprin
   a.panel(0,base,0,half*2,spring-base,white)
   fill(b,m,flat(wall,spring),wall,0,white)
   const o=near?.45:.12,cap=scale(c,half,spring-.05,top-spring+.05)
+  if(!near){
+    vault(b,m,cap,o,-depth,roof)
+    return ribbon(b,m,cap,0,.6,o,red)
+  }
   // Свес шире стены, а сам свод не шире, иначе он выйдет сквозь соседний щипец.
   vault(b,m,edge,o,0,roof)
   vault(b,m,cap,0,-depth,roof)
   for(let i=1;i<cap.length;i++)b.quad(m(...cap[i],0),m(...cap[i-1],0),m(...edge[i-1],0),m(...edge[i],0),dark)
-  if(!near)return ribbon(b,m,edge,0,.6,o,red)
   ribbon(b,m,edge,0,.12,o,dark)
   ribbon(b,m,edge,.12,.38,o-.04,red)
   ribbon(b,m,edge,.38,.58,o-.1,green)

@@ -239,7 +239,7 @@ export class CityData {
     if(file==='-2_3'||file==='-1_3')academicEast(layers,i*CHUNK)
     if(file==='-2_3')southeastHouses(layers)
     if(file==='-2_3')shvernikaWalk(layers)
-    if(file==='-2_3')templeOutline(layers)
+    if(file==='-1_3')templeOutline(layers)
     if(file==='-1_3')kotlovkaEast(layers)
     if(file==='1_2')kozhukhovskyPlan(layers[0])
     if(file==='1_1'){
