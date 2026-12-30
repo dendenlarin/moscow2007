@@ -198,7 +198,10 @@ export class Commute {
     if(r){
       // Прямая ссылка открывает начало стоянки. Обычный спуск не меняет расписание.
       this.now=this.time.start(r.train)
-      this.look=r.departure.heading+.97
+      // Со старта видны своя дверь и следующая по ходу, где садятся пассажиры.
+      // В одном зале «Третьяковской» платформа с другой стороны поезда.
+      const direction=r.train.at(0).heading-r.departure.heading
+      this.look=r.departure.heading+Math.sign(Math.sin(direction))*.97
     }
     this.update(0)
     return true
