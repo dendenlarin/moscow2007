@@ -21,6 +21,6 @@ body:
     id: expected
     attributes:
       label: По чему сверять
-      description: "Опиши ожидаемый результат и что находится за границами правки. Проверяющий укажет в PR точный SHA, результат и ограничения."
+      description: "Для Москвы 2005–2012 годов важны [свойства места](https://github.com/dendenlarin/moscow2007/blob/main/docs/map-quality.md), которых касается правка. Какой результат ожидается? Проверяющий укажет в PR точный SHA, результат и ограничения."
     validations:
       required: true
