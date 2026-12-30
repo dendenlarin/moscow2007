@@ -1,6 +1,6 @@
 import type {Feature} from '../world/tiles.ts'
 import {Elevation} from './architecture.ts'
-import {BARE,Batch,FELT,GRAIN,LOGGIA,PANE,WINDOWS,tint,type Paint} from './batch.ts'
+import {BARE,Batch,FELT,LOGGIA,PANE,WINDOWS,tint,type Paint} from './batch.ts'
 import type {Address} from './plates.ts'
 import {mappedDoors} from './residential.ts'
 
@@ -16,7 +16,7 @@ export const isVector=(f:Feature)=>f.seed===40299&&f.house?.street==='улица
   f.house.no==='10'&&f.house.levels===29&&Math.abs(f.height-86.7)<.05&&f.p.length===20&&
   ring.every(([x,z],i)=>Math.abs(f.p[i*2]-x)<.06&&Math.abs(f.p[i*2+1]-z)<.06)
 
-const white=0xf1f2f0,cap=0xe3e7ea,slope=0xbfc7d1,beige=0xb99a79,orange=0xe39a62,concrete=0x7d7872
+const white=0xe6e7e4,cap=0xdde1e4,slope=0xd0d6de,beige=0xcfb296,orange=0xf6b382,concrete=0x7d7872
 const glass=0x46505f,spandrel=0x8a8c9e,bare=0xf3f4f3,film=0xc9dde6,roof=0x74716b
 const storey=2.98
 /** Высоты частей: ядро и западное крыло, южное, западный край, северное. */
@@ -94,7 +94,7 @@ function slab(b:Batch,p:Spot[],y:number,h:number){
 
 /** Условная стена: материал крыла и ровная сетка окон без балконов. */
 function plain(a:Elevation,w:number,h:number,c:Paint){
-  clad(a,0,-.6,0,w,h+.6,c)
+  clad(a,0,-.1,0,w,h+.1,c)
   const n=Math.max(1,Math.round(w/3.1)),u=w-.8
   const rows=(k:number,m:number)=>m>0&&a.panel(0,sill(k)-.88,.02,u,storey*m,c,WINDOWS,n,m)
   rows(3,12)
@@ -109,7 +109,7 @@ const gone=[4,2,55,1,1,1,55,1,3,3,54,1,2,1,53,1,4,3,50,1,1,1,50,1,3,3,49,1,4,4,4
 
 function south(b:Batch,near:boolean){
   const [a,w]=wall(b,v3,v4),x=(s:number)=>s-w/2,edge=10.2,top=53.4
-  clad(a,0,-.6,0,w,top+.6,beige)
+  clad(a,0,-.1,0,w,top+.1,beige)
   a.panel(x((edge+w)/2),top,0,w-edge,3.7,concrete)
   if(near){
     light(a,x(12.9),7.25,0,1.75,3)
@@ -142,10 +142,10 @@ function front(b:Batch,near:boolean){
   const wing=11.2,step=22.3,out=.9
   // Левая часть выступает, правая уходит за южный торец.
   const l=x((wing+step)/2),lw=step-wing
-  clad(a,l,-.6,out,lw,h+.6,white)
-  clad(a,x((step+w)/2),-.6,0,w-step,h+.6,white)
+  clad(a,l,-.1,out,lw,h+.1,white)
+  clad(a,x((step+w)/2),-.1,0,w-step,h+.1,white)
   const turn=(s:number,sign:number,y:number)=>a.at(x(s),out/2,sign*Math.PI/2).panel(0,y,0,out,h-y,tint(white,.93))
-  turn(step,1,-.6);turn(wing,-1,-.6)
+  turn(step,1,-.1);turn(wing,-1,-.1)
   a.b.quad(a.pt(x(wing),h,out),a.pt(x(step),h,out),a.pt(x(step),h,0),a.pt(x(wing),h,0),cap)
   const cols:[number,number,number,number][]=[[12.7,1.25,2,out],[15.45,1.25,2,out],[17.3,1.25,2,out],[20.1,1.25,2,out],[25.3,1.9,3,0]]
   if(near)for(const [s,u,n,d] of cols)for(let k=2;k<28;k++)if(k!==15)light(a,x(s),sill(k),d,u,n)
@@ -168,7 +168,7 @@ function front(b:Batch,near:boolean){
 
   // Западный край ниже ядра. Лоджии на всю его ширину, над ними плита.
   const ww=wing-1,wx=x(1+ww/2),deep=1.6
-  clad(a,x(wing/2),-.6,0,wing,levels.west+.6,white)
+  clad(a,x(wing/2),-.1,0,wing,levels.west+.1,white)
   a.panel(wx,sill(21)+2.15,.02,ww,levels.west-sill(21)-2.15,concrete)
   loggias(a.at(wx,deep),ww,3,21,8,near)
   const bottom=sill(3)-1.3,lid=sill(21)+2.15
@@ -180,7 +180,7 @@ function front(b:Batch,near:boolean){
 
 function north(b:Batch,near:boolean){
   const h=levels.north,[a,w]=wall(b,v6,v7),x=(s:number)=>s-w/2,top=h-4.1
-  clad(a,0,-.6,0,w,top+.6,orange)
+  clad(a,0,-.1,0,w,top+.1,orange)
   const cols=[3.55,7.45,13.3]
   if(near)for(const s of cols){
     for(let k=3;k<21;k++)if(k!==15)light(a,x(s),sill(k),0,1.75,3)
@@ -209,7 +209,7 @@ export function vectorHouse(b:Batch,f:Feature,plates?:Address[]){
   for(const [p,q,y] of [[v4,side,levels.south],[side,v5,h],[v5,v6,h],[v9,back,h],[back,v0,levels.west],[v0,v1,levels.west]] as [Spot,Spot,number][]){
     const [a,w]=wall(b,p,q)
     if(w>5)plain(a,w,y,white)
-    else clad(a,0,-.6,0,w,y+.6,white)
+    else clad(a,0,-.1,0,w,y+.1,white)
   }
   // Ядро над крыльями и четыре кровли.
   for(const [p,q,y] of [[v6,v9,levels.north-1],[back,west,levels.west-1]] as [Spot,Spot,number][]){
@@ -220,7 +220,6 @@ export function vectorHouse(b:Batch,f:Feature,plates?:Address[]){
   b.plane([v2,v3,v4,side,inner].flat(),levels.south-.2,roof,FELT)
   b.plane([v6,v7,v8,v9].flat(),levels.north-.2,roof,FELT)
   b.plane([v0,v1,west,back].flat(),levels.west,roof,FELT)
-  b.walls(ring.flat(),-.13,1,0x8b8a86,GRAIN)
   if(plates)mappedDoors(b,f,plates)
   return true
 }
