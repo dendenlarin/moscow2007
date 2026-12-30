@@ -16,6 +16,7 @@ import { Guide,Rain } from './render/guide.ts'
 import { StreetTransit } from './game/street-transit.ts'
 import { metroTrees } from './render/metro-trees.ts'
 import { registerDeepMouths } from './world/metro-deep-doors.ts'
+import {garageTurn} from './world/rio-deck.ts'
 import { registerMouths } from './world/metro-south.ts'
 import { Commute } from './game/commute.ts'
 import { MetroActors } from './render/metro-actors.ts'
@@ -96,6 +97,7 @@ async function start(){
   if(s.quality!=='auto')stage.setQuality(s.quality)
   const spawn=arrival??home
   if(spawn)hero.teleport(spawn.target)
+  if(arrival?.key==='rioParking')p.heading=garageTurn-Math.PI
   const trip=new Commute(hero)
   const mouths=registerMouths(model,trip.metro.stations)
   registerDeepMouths(model,trip.metro.stations)

@@ -1,5 +1,6 @@
 import {acrossGarden,spanAxis} from './fortress.ts'
 import {gardenDeck,ground} from './relief.ts'
+import {alongRio,downRio,garageFloor,garageLevel} from './rio-deck.ts'
 import {tramDeck,tramHeight} from './railway.ts'
 import type {Roads} from './roads.ts'
 import {rampLength,yardAsphalt} from './access.ts'
@@ -28,6 +29,11 @@ export function crossingPose(roads:Roads,x:number,z:number,heading:number,kind?:
  * проецируются вдоль движения, в том числе при езде обратно по полосе. */
 export function grade(x:number,z:number,ux:number,uz:number,span=3,roads?:Roads,level=.09){
   const u=ux*span*.5,v=uz*span*.5
+  if(garageLevel(x,z,level)!==undefined){
+    const a=garageFloor(alongRio(x+u,z+v),downRio(x+u,z+v))
+    const b=garageFloor(alongRio(x-u,z-v),downRio(x-u,z-v))
+    return (a-b)/span
+  }
   const front=ground(x+u,z+v),rear=ground(x-u,z-v)
   const incline=(front-rear)/span
   if(!roads)return incline

@@ -3,6 +3,7 @@ import { radialSights } from '../models/sights.ts'
 import { dist2, clamp, mix, type Vec } from '../math.ts'
 import {parapet} from '../world/quays.ts'
 import {gardenDeck,ground} from '../world/relief.ts'
+import {garageBlocked,garageLevel,garageWalls} from '../world/rio-deck.ts'
 import {crossingPose,grade} from '../world/grade.ts'
 import {tramDeck} from '../world/railway.ts'
 import {acrossGarden,spanAxis} from '../world/fortress.ts'
@@ -19,6 +20,7 @@ import { collideBox, collidePolygon, type Control, Motion, SurfaceContacts } fro
 import { clearContact, collideCar, contactMotion, stepParkedContact, writeContactPose } from './car-contact.ts'
 
 type Barrier=Pick<Coach,'x'|'y'|'z'|'d'|'w'|'ux'|'uz'|'heading'|'speed'>
+const rioName='РИО · Парковка −1'
 
 export interface Street {
   readyAt?:(p:Vec)=>boolean
@@ -146,6 +148,12 @@ export class Player {
       this.lastRoad=.35
     }
   }
+  private freeDoor(x:number,z:number){
+    const m=this.motion
+    if(garageBlocked(x,z,m.y,.37))return false
+    if(garageLevel(m.x,m.z,m.y)!==undefined)return garageLevel(x,z,m.y)!==undefined
+    return !this.city.blocked(x,z,.37)
+  }
   leaveSeat(){
     if(!this.passenger)return
     const m=this.motion,size=CAR_SIZE[this.passenger.kind]
@@ -155,7 +163,7 @@ export class Player {
     const side=size.width*.5+.73,back=size.length*.5+.74
     for(const [a,b] of [[side,0],[-side,0],[side,-1.2],[-side,-1.2],[0,-back]]){
       const x=m.x+a*c+b*s,z=m.z+a*s-b*c
-      if(this.city.blocked(x,z,.37)||Math.abs(m.y)<.45&&(this.city.has(x,z,WATER)||parapet(x,z,.37)))continue
+      if(!this.freeDoor(x,z)||Math.abs(m.y)<.45&&(this.city.has(x,z,WATER)||parapet(x,z,.37)))continue
       m.x=x;m.z=z
       break
     }
@@ -176,7 +184,7 @@ export class Player {
       let place:Vec|undefined
       for(const k of [-1,1]) {
         const x=m.x+k*Math.cos(m.heading)*d,z=m.z+k*Math.sin(m.heading)*d
-        if(!this.city.blocked(x,z,.37)&&(this.onBridge||!parapet(x,z,.37))){
+        if(this.freeDoor(x,z)&&(this.onBridge||!parapet(x,z,.37))){
           place={x,z}; break
         }
       }
@@ -218,10 +226,12 @@ export class Player {
     const half=walking?0:dims.length*.5-r
     const count=walking?1:Math.max(3,Math.ceil(half/r)+1)
     const u=Math.sin(m.heading),v=-Math.cos(m.heading)
+    const garage=garageWalls(m.x,m.z,m.y)
     for(let i=0;i<count;i++){
       const l=walking?0:mix(-half,half,i/(count-1))
       const x=m.x+u*l,z=m.z+v*l
-      if(Math.abs(m.y)<2){
+      if(garage)for(const wall of garage)collideBox(hit,x,z,r,wall)
+      if(Math.abs(m.y)<2&&(!garage||m.y>= -1.6)){
         if(hero ? !this.onBridge : Math.abs(m.y-.09)<.45){
           const touch=parapet(x,z,r)
           if(touch)hit.push(touch.nx,touch.nz,touch.overlap,0,0,x-r*touch.nx,z-r*touch.nz)
@@ -247,6 +257,7 @@ export class Player {
       }
     }
     hit.resolve(m)
+    if(garage)m.y=garageLevel(m.x,m.z,m.y)??m.y
   }
 
   private bump(m:Motion,other:FreeCar){
@@ -455,6 +466,13 @@ export class Player {
       if(onRamp)m.y=onRamp.y
       else if(y0>=0&&y0<=.09)m.y=clamp(m.y,y0-dt,y0+dt)
     }
+    const level=garageLevel(m.x,m.z,y0)
+    if(level!==undefined){
+      m.y=level
+      this.offRoad=false
+      this.screenRoad=rioName
+      this.lastRoad=0
+    }else if(this.screenRoad===rioName)this.screenRoad=driveway
     this.vehicles(street,traffic)
     this.collide(dt,street,traffic,trams)
     if(!this.walking){

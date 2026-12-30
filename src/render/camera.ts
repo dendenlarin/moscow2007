@@ -3,6 +3,8 @@ import type {Traffic,Driver} from '../game/traffic.ts'
 import type {StopVehicle} from '../game/buses.ts'
 import {clearance,type Coach} from '../game/trams.ts'
 import {grade} from '../world/grade.ts'
+import {downRio,garageLevel,garageView,lowerFloor} from '../world/rio-deck.ts'
+import {garage} from '../world/rio.ts'
 import type {Roads} from '../world/roads.ts'
 import {passageAt} from '../world/portico.ts'
 import * as T from 'three'
@@ -192,7 +194,8 @@ export class ChaseCamera {
     const base=d*Math.cos(pitch)
     const inspect=this.view
     const baseY=ground(p.x,p.z)
-    const underground=p.y-baseY< -.65
+    const parking=garageLevel(p.x,p.z,p.y-baseY)!==undefined
+    const underground=parking||p.y-baseY< -.65
     const front=inspect?this.front||wallDistance(this.world,p,p.y+above,-ux,-uz,60):0
     const sizeY=this.framedHeight
     const want=mix(base,clamp(sizeY*(mobile?2.45:1.75)-front,this.landmark?6.3:15,50),inspect)
@@ -202,7 +205,8 @@ export class ChaseCamera {
     // У низкого парапета луч на высоте груди цеплял стенку за спиной
     // при спуске. Для пешехода проверяем обзор на уровне глаз.
     let space=underground?want+margin:wallDistance(this.world,p,p.y+(walking?1.65:above),ux,uz,want+margin)
-    if(underground&&this.roads){
+    if(parking)space=garageView(p.x,p.z,ux,uz,space)
+    else if(underground&&this.roads){
       const road=this.roads.nearest(p,32,undefined,p.y-baseY-.09)
       if(road){
         const cs=Math.cos(road.heading),sn=Math.sin(road.heading)
@@ -224,6 +228,12 @@ export class ChaseCamera {
     // Свод въезда во двор ниже тоннеля. Опускаем камеру до въезда,
     // в том числе когда машина уже на улице, но объектив ещё в арке.
     let ceiling=Infinity
+    if(parking){
+      // Ограничиваем высоту ещё на подходе, в том числе при выезде задним ходом.
+      const carV=downRio(p.x,p.z),eyeV=downRio(p.x-ux*clear,p.z-uz*clear)
+      const outside=Math.max(0,garage.end-Math.max(carV,eyeV))
+      ceiling=lowerFloor(Math.max(garage.end,eyeV))+garage.roof-p.y-.67+outside*.3
+    }
     if(!inspect)for(const f of this.world.at(p.x,p.z)){
       if(!f.arcade)continue
       for(const a of f.arcade.openings){
@@ -270,7 +280,7 @@ export class ChaseCamera {
       camera.near=.31
       camera.updateProjectionMatrix()
     }
-    const shoulder=walking?.3:this.turn*-.62
+    const shoulder=parking?0:walking?.3:this.turn*-.62
     const cx=p.x-uz*shoulder,cz=p.z+ux*shoulder
     camera.position.set(cx-ux*this.length+Math.sin(clock*83)*shake*.4,
       this.lastY+this.height+Math.cos(clock*57)*shake*.35+walk*.02*Math.sin(clock*14),
