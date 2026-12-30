@@ -4,8 +4,8 @@ import {singleTrack,tramBridges} from './tramways.ts'
 
 export const trackOffset=1.67
 // nx,nz — поперечный вектор на метр смещения от оси.
-type Section={x:number,z:number,nx:number,nz:number,blade?:boolean,landing?:boolean}
-type Arm={u:number,v:number,length:number,seed:number}
+export type Section={x:number,z:number,nx:number,nz:number,blade?:boolean,landing?:boolean}
+export type Arm={u:number,v:number,length:number,seed:number}
 
 function points(f:Feature){
   const p=f.p
@@ -25,22 +25,22 @@ function points(f:Feature){
   return new Float32Array(out)
 }
 
-function arm(p:Float32Array,i:number,j:number,seed:number):Arm{
+export function arm(p:Float32Array,i:number,j:number,seed:number):Arm{
   const x=p[j]-p[i],z=p[j+1]-p[i+1],length=Math.hypot(x,z)
   return {u:x/(length||1),v:z/(length||1),length,seed}
 }
-const dot=(a:Arm,b:Arm)=>a.u*b.u+a.v*b.v
+export const dot=(a:Arm,b:Arm)=>a.u*b.u+a.v*b.v
 
 // Оба луча направлены от узла. Пересечение смещённых прямых даёт
 // один и тот же срез на обоих звеньях, в том числе у границы тайла.
-function joint(x:number,z:number,a:Arm,b:Arm,sign:number):Section{
+export function joint(x:number,z:number,a:Arm,b:Arm,sign:number):Section{
   const k=sign/Math.max(.5,1-dot(a,b))
   return {x,z,nx:(b.v-a.v)*k,nz:(a.u-b.u)*k}
 }
 
 // Съезд с одного из двух путей на квадратичной кривой
 // плавно теряет боковое смещение, сохраняя касательные с обоих концов.
-function curveAt(x:number,z:number,a:Arm,b:Arm,sign:number,d:number,shift:number,kind:'turnout'|'half'|'bend'){
+export function curveAt(x:number,z:number,a:Arm,b:Arm,sign:number,d:number,shift:number,kind:'turnout'|'half'|'bend'){
   const steps=kind==='half'?8:4
   const curve:Section[]=[]
   for(let j=kind==='half'?4:0;j<=steps;j++){
