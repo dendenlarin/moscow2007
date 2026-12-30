@@ -4,7 +4,6 @@ import {metroPavilion} from './metro-pavilions.ts'
 import {gagarinBuilding} from './gagarin-houses.ts'
 import {kanatchikovoStation} from './kanatchikovo-station.ts'
 import {leninskyQuarter} from './leninsky-quarter.ts'
-import {ulyanovaBuilding} from './ulyanova.ts'
 import {schoolLaneHall} from './school-lane.ts'
 import {hospital} from './kanatchikova.ts'
 import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
@@ -16,6 +15,7 @@ import {northBuilding} from './petro-north.ts'
 import {petroBuilding} from './petro.ts'
 import {kiosk} from './kiosks.ts'
 import {kapitoly} from './kapitoly.ts'
+import {moskvaStore} from './moskva-store.ts'
 import {academicOffice} from './academic-offices.ts'
 import {heroesMuseum} from './heroes-museum.ts'
 import {sevastopolets} from './sevastopolets.ts'
@@ -23,6 +23,7 @@ import {morozko} from './morozko.ts'
 import {novator} from './novator.ts'
 import {rioMall} from './rio.ts'
 import {workshop} from './academic-workshop.ts'
+import {vavilovaHip} from './vavilova-hips.ts'
 import {isFillingStation} from '../world/academic-fuel.ts'
 import {gasStation} from './academic-fuel.ts'
 import {academicBuilding} from './academic.ts'
@@ -180,7 +181,8 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(babushkinaHouse(b,f,plates))return true
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
-  if(leninskyQuarter(b,f,plates)||ulyanovaBuilding(b,f,plates))return true
+  if(leninskyQuarter(b,f,plates))return true
+  if(moskvaStore(b,f,plates))return true
   const flags=f.house?.flags??0
   if(flags&CURRENT&&f.house){
     if(kiosk(b,f,plates))return true
@@ -235,8 +237,9 @@ function skyline(b:Batch,f:Feature){
   const {style,p,height:h}=f
   const c=paint(f)
   const floors=f.house?.levels||Math.max(1,Math.round(h/(style<2?3.7:3.05)))
-  b.walls(p,-.16,h+.3,tint(c,.6),walls[style],style===6?14.8:12.48,floors*.25,c)
-  b.plane(p,h+.14,roofPaint(f),undefined,12,0,0,f.holes)
+  const hip=vavilovaHip(b,f)
+  b.walls(p,-.16,h+(hip ? .16 : .3),tint(c,.6),walls[style],style===6?14.8:12.48,floors*.25,c)
+  if(!hip)b.plane(p,h+.14,roofPaint(f),undefined,12,0,0,f.holes)
 }
 
 export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?:CityData) {
@@ -274,6 +277,7 @@ function details(b: Batch,f: Feature,roads:Roads,plates:Address[],retail:boolean
   const classic=style<=1, shed=style===7, low=style===5 || shed
   const hip=!f.holes && (f.house?.roof?f.house.roof!==1:classic || style===5 || (style===2 && h<18))
   const roof=roofPaint(f)
+  const hasVavilovaHip=vavilovaHip(b,f)
   const topTrim=trim[style]
   const flags=f.house?.flags??0
   const permitRetail=flags&CURRENT?!!(flags&RETAIL):!(flags&RESIDENTIAL)||Math.hypot(f.x,f.z)<2800
@@ -349,7 +353,7 @@ function details(b: Batch,f: Feature,roads:Roads,plates:Address[],retail:boolean
       b.box(u+nx*.67,2.66,v+nz*.67,2.56,.18,1.62,0x57534f,dir,0x6e7877)
       b.box(u+nx*.29,.02,v+nz*.29,2.59,.13,.86,0x89857d,dir,0xb7af9c)
     }
-    if(!low&&len>13&&h>6.1){
+    if(!low&&len>13&&h>6.1&&!hasVavilovaHip){
       const offset=3.1/len
       const mark={x:ax+dx*offset+nx*.38,z:az+dz*offset+nz*.38}
       const near=roads.nearest(mark,41,(id,flags)=>!!roads.title[id]&&drivable(id,flags))
@@ -380,6 +384,7 @@ function details(b: Batch,f: Feature,roads:Roads,plates:Address[],retail:boolean
     }
   }
 
+  if(hasVavilovaHip)return
   if(hip && pitched(b,p,h,roof)){
     // Печные трубы над коньком небольших домов.
     if(longest>14 && inside(f.x,f.z,p)) {

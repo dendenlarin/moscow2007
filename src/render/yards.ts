@@ -3,7 +3,6 @@ import {kedrovaCourt} from './kedrova-court.ts'
 import {schoolLaneHome,schoolLaneYard} from './school-lane-yards.ts'
 import {gagarinGarden,gagarinLanding,gagarinPlay} from './gagarin-yard.ts'
 import {leninskyGarden,leninskyPlay} from './leninsky-quarter.ts'
-import {ulyanovaGarden} from './ulyanova.ts'
 import {palaceDrive} from './sevastopolets.ts'
 import {rinkGarden,rinkPlay} from './rink-gardens.ts'
 import {profQuarterGarden} from './prof-quarter.ts'
@@ -256,8 +255,7 @@ export function garden(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
   if(!h||h.flags&STUDY||!(h.flags&RESIDENTIAL)||f.height<8.5||f.x*f.x+f.z*f.z<2450**2)return
   b.level=null
   const forward=area(f.p)>0,rnd=randomSequence(f.seed*71+371)
-  const entries=f.entrances??f.estimatedDoors
-  const plot=ulyanovaGarden(f)??rinkGarden(f)??schoolLaneHome(f)??profQuarterGarden(b,d,g,world,f)
+  const entries=f.entrances??f.estimatedDoors,plot=rinkGarden(f)??schoolLaneHome(f)??profQuarterGarden(b,d,g,world,f)
   const vavilova=gagarinGarden(f),court=plot??vavilova??leninskyGarden(f)??houseCourt(f)
   eachWall(b,f.p,(a,w,i)=>{
     const doors:number[]=[]

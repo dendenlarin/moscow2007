@@ -52,10 +52,9 @@ const tours={
     northern:'metro=akademicheskaya&entrance=18820',das:'place=das',vavilova10:'address=Вавилова 10'
   },
   'west-academic':{
-    ul18:'address=Дмитрия Ульянова 18 к1',ul16:'address=Дмитрия Ульянова 16 к1',
-    ul14:'address=Дмитрия Ульянова 14 к1',ul12b:'address=Дмитрия Ульянова 12 к2',
-    corner:'address=Дмитрия Ульянова 10/1 к1',ul8:'address=Дмитрия Ульянова 8 к2',
-    ul9:'address=Дмитрия Ульянова 9/11 к1',ul13:'address=Дмитрия Ульянова 13 к1'
+    ul:'address=Дмитрия Ульянова 16 к2',v37:'address=Вавилова 37',
+    v39:'address=Вавилова 39',v41:'address=Вавилова 41/5',
+    store:'address=Ленинский проспект 54',phone:'address=Ленинский проспект 54'
   },
   academic:{
     shvernika:'place=schoolLane',rink:'place=rinkCourt',home:'address=Новочерёмушкинская 23 к4',

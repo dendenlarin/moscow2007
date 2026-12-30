@@ -1,5 +1,7 @@
+import {ulyanovaP3,ulyanovaP3Wall} from './ulyanova-p3.ts'
 import {dubrovskayaFront} from './dubrovskaya.ts'
 import {schoolLaneHome} from './school-lane-yards.ts'
+import {vavilovaHip} from './vavilova-hips.ts'
 import {approach,frontage} from './storefronts.ts'
 import {oldBalcony,porch,services} from './housing-details.ts'
 import {avenueFloor,archedWindows} from './profsoyuznaya.ts'
@@ -81,7 +83,7 @@ function scheme(f:Feature){
 }
 
 export function mappedDoors(b:Batch,f:Feature,plates:Address[]){
-  const points=f.entrances??f.estimatedDoors
+  const points=f.entrances??(ulyanovaP3(f)?undefined:f.estimatedDoors)
   if(!points)return
   const forward=area(f.p)>0
   eachWall(b,f.p,(a,w,i)=>{
@@ -178,6 +180,7 @@ function bayWindow(a:Elevation,x:number,y:number,width:number,h:number,n:number,
 }
 
 export function slopeRoof(b:Batch,f:Feature,y:number,tone:number){
+  if(y===f.height&&vavilovaHip(b,f))return true
   if(f.holes||f.p.length!==8||f.house?.roof===1)return false
   let size=0,turn=0
   eachWall(b,f.p,(a,w)=>{if(w>size){turn=a.turn;size=w}})
@@ -205,8 +208,9 @@ export function apartments(b:Batch,f:Feature,plates?:Address[]) {
     style.brick&&style!==tile&&n<=9)
   const firstFersmana=district&&info.street==='улица Ферсмана'&&info.no==='1 к1'
   const height=f.height
-  const base=Math.min(height*.14,.83)
-  const cap=style.gable?.87:.57
+  const p3=ulyanovaP3(f)
+  const base=p3?1.7:Math.min(height*.14,.83)
+  const cap=p3?1.7:style.gable?.87:.57
   const h=height-base-cap
   const step=h/n
   const face=wallTone(f,firstFersmana?0xf2c488:style.surface)
@@ -216,7 +220,7 @@ export function apartments(b:Batch,f:Feature,plates?:Address[]) {
   const bare=style.brick?BARE_BRICK:BARE
   const plinth=firstFersmana?0xab3c35:period?([0x8c7965,0xa18b76,0x8c8275,0x90786b])[f.seed%4]:0xa29988
   b.walls(f.p,-.16,base+.16,tint(plinth,.62),GRAIN,5,.24,plinth)
-  b.walls(f.p,height-cap,cap,style.belts,BARE,3.2,1,style.trim)
+  if(!p3)b.walls(f.p,height-cap,cap,style.belts,BARE,3.2,1,style.trim)
   let longest=0,angle=0
   const hasDoors=!!(f.entrances??f.estimatedDoors)
   const shops=district&&detail?frontage(f):undefined
@@ -231,6 +235,7 @@ export function apartments(b:Batch,f:Feature,plates?:Address[]) {
     }
   }
   eachWall(b,f.p,(a,w,i)=>{
+    if(p3&&ulyanovaP3Wall(a,w,i,base,h,cap,detail))return
     if(f.seed===30382&&dubrovskayaFront(f,a,w,base,h,detail))return
     const small=w<1.51
     const end=w<15.2&&n>=5&&w>7.5&&Math.max(f.maxX-f.minX,f.maxZ-f.minZ)>w*1.72&&style!==wide&&
@@ -331,7 +336,7 @@ export function apartments(b:Batch,f:Feature,plates?:Address[]) {
   b.plane(f.p,height,info.cover||0x81827f,FELT,9,0,0,f.holes)
   if(f.holes)for(const ring of f.holes)b.walls(ring,-.16,height+.16,bottom,window,3.14,n,face,true)
   const sloped=style.gable&&slopeRoof(b,f,height,info.cover||0x994937)
-  if(detail&&longest>11&&!sloped){
+  if(detail&&longest>11&&!sloped&&!p3){
     const roof=new Elevation(b,f.x,f.z,angle)
     const small=style.gable?2.45:n>8?1.85:.93
     if(!f.holes&&Math.min(f.maxX-f.minX,f.maxZ-f.minZ)>8&&inFeature(f,f.x,f.z)&&
