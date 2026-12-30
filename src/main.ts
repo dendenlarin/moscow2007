@@ -167,7 +167,7 @@ async function start(){
         hero.inMetro?{x:p.x,z:p.z,y:0,heading:p.heading,speed:p.speed}:p
       stage.chase.traffic=hero.riding?undefined:traffic
       stage.frame(focus,dt,hero.walking&&!hero.riding,snap,rear)
-      actors.update(hero,traffic,dt,net)
+      actors.update(hero,traffic,dt,net,trip.ride.kind==='tram'?trip.ride.id:undefined)
       fleet.update(p,net.active?net.time*.001:stage.clock)
       guide.update(p,stage,j)
       rain.update(p,stage)
