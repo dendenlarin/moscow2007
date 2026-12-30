@@ -36,6 +36,7 @@ import {rioMall} from './rio.ts'
 import {workshop} from './academic-workshop.ts'
 import {vavilovaHip} from './vavilova-hips.ts'
 import {isFillingStation} from '../world/academic-fuel.ts'
+import {novo57} from './novocheryomushkinskaya-57.ts'
 import {gasStation} from './academic-fuel.ts'
 import {academicBuilding} from './academic.ts'
 import {garageRows} from './garage-rows.ts'
@@ -205,6 +206,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(redOffice(b,f,plates))return true
   // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
   const brick=f.house?.material===1
+  if(novo57(b,f,plates))return true
   if(f.planOnly&&f.style!==7&&!f.volumes&&!f.holes&&
     ((!f.house?.levels&&f.height<5)||(brick&&f.house?.levels===2))){
     const {p,height:h}=f,c=paint(f)
