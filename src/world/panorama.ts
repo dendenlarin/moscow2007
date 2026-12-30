@@ -1,3 +1,4 @@
+import {southeastHorizon} from './academic-southeast.ts'
 import {academicEastHorizon} from './academic-east.ts'
 import {unpack} from '../assets.ts'
 import {gridKey} from '../math.ts'
@@ -20,17 +21,15 @@ export class Panorama {
       i+=4
       if(!n||i+8*n>arr.length)throw Error('Обрыв данных дальней карты')
       const bins=this.houses.get(key)??[]
-      const records=arr.subarray(i,i+8*n)
-      bins.push(arr===sources[0]&&key===gridKey(5,5)?simonovskyHorizon(records):
-        arr===sources[1]&&key===gridKey(-5,12)?northHorizon(records):records)
+      let records:Uint8Array=arr.subarray(i,i+8*n)
+      if(arr===sources[0]&&key===gridKey(5,5))records=simonovskyHorizon(records)
+      if(arr===sources[1]&&key===gridKey(-5,12))records=northHorizon(records)
+      if(arr===sources[1]&&(key===gridKey(-6,15)||key===gridKey(-5,15)))records=southeastHorizon(records)
+      if(key===gridKey(-5,13))records=academicEastHorizon(records)
+      bins.push(records)
       this.houses.set(key,bins)
-      this.count+=n
+      this.count+=records.length/8
       i+=8*n
-    }
-    const east=this.houses.get(gridKey(-5,13))
-    if(east)for(const [i,rows] of east.entries()){
-      east[i]=academicEastHorizon(rows)
-      this.count-=(rows.length-east[i].length)/8
     }
   }
   static async load(){
