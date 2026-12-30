@@ -253,7 +253,7 @@ export class Actors {
     this.smoke.length=left
   }
 
-  update(hero:Player,traffic:Traffic,dt:number,net:Online){
+  update(hero:Player,traffic:Traffic,dt:number,net:Online,tramId?:number|string){
     this.clock+=dt
     const m=hero.motion,stage=this.stage,city=stage.city
     const visible=stage.mode==='wide'||stage.zoom>1.3?138:98
@@ -334,7 +334,7 @@ export class Actors {
         mesh.computeBoundingSphere()
       }
     }
-    this.trams.update(stage,m,traffic.trams.cars,this.shadows)
+    this.trams.update(stage,m,traffic.trams.cars,this.shadows,tramId)
     this.lineCars.update(stage,m,traffic.buses.cars,dt)
     this.residents.update(stage,m,net.active?net.time*.001:this.clock,this.shadows,dt,
       hero.walking?undefined:{x:m.x,y:m.y,z:m.z,heading:m.heading,kind:hero.vehicle.kind,vx:m.vx,vz:m.vz},
