@@ -11,6 +11,7 @@ import {tramAlmaz} from './tram-streets-almaz.ts'
 import {academicSquare} from './academic-square.ts'
 import {stationYard} from './kanatchikovo-station.ts'
 import {rioParking} from './rio.ts'
+import {redOfficeTrees} from './red-office.ts'
 import {hallCell,rioBasement} from './rio-parking.ts'
 import {hospitalYard} from './kanatchikova.ts'
 import {zisMonument} from './zis.ts'
@@ -205,6 +206,7 @@ export class City {
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
     zisMonument(b,key,patch,patch.plates)
+    redOfficeTrees(key,patch)
     hospitalYard(b,key,{decor:patch,roads:this.roads})
     rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})

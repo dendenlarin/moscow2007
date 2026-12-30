@@ -22,6 +22,7 @@ import {kapitoly} from './kapitoly.ts'
 import {moskvaStore} from './moskva-store.ts'
 import {academicOffice} from './academic-offices.ts'
 import {heroesMuseum} from './heroes-museum.ts'
+import {redOffice} from './red-office.ts'
 import {sevastopolets} from './sevastopolets.ts'
 import {morozko} from './morozko.ts'
 import {novator} from './novator.ts'
@@ -189,6 +190,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
   if(leninskyQuarter(b,f,plates))return true
   if(moskvaStore(b,f,plates))return true
+  if(redOffice(b,f,plates))return true
   const flags=f.house?.flags??0
   if(flags&CURRENT&&f.house){
     if(kiosk(b,f,plates))return true
