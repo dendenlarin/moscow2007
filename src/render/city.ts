@@ -7,6 +7,7 @@ import {sidewalk} from './sidewalk.ts'
 import {roadside} from './roadside.ts'
 import {kapitolyStreet} from './kapitoly.ts'
 import {terminus} from './petro-square.ts'
+import {tramAlmaz} from './tram-streets-almaz.ts'
 import {academicSquare} from './academic-square.ts'
 import {stationYard} from './kanatchikovo-station.ts'
 import {rioParking} from './rio.ts'
@@ -209,6 +210,7 @@ export class City {
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     stationYard(b,key,{decor:patch,roads:this.roads})
     this.park.decorate(patch,key)
+    tramAlmaz(b,key,patch,this.roads,this.world)
     // Прореживаем тесные группы деревьев при пересечении скверов и полос вдоль улиц.
     const spacing=new Set<number>(),detail=patch.plants.length<125
     let count=0

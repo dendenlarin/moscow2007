@@ -103,6 +103,22 @@ export function tree(stems:Batch,leaves:Batch,plant:Plant,detail=true){
     stems.strip(x-u*a,z-v*a,x+u*a,z+v*a,.051,.051,a*2,seed%2?0x594731:0x493d32,GRAIN,.23,.23)
     stems.level=level
   }
+  if(type===7){
+    // Старая сосна. Ствол голый до середины, крона из отдельных лап.
+    const h=r*3.2,u=Math.cos(start)*r,v=Math.sin(start)*r
+    const trunk:[number,number][]=[[0,0],[.34,.05],[.62,.02],[.93,.08]]
+    for(let i=1;i<trunk.length;i++){
+      const [y,s]=trunk[i-1],[t,q]=trunk[i]
+      stems.beam([x+u*s,y*h,z+v*s],[x+u*q,t*h,z+v*q],r*(.1-.022*i),i===1?0x5d4a3c:0x8a5f42)
+    }
+    for(let i=0;i<9;i++){
+      const y=h*(.42+i*.062),a=start+i*2.4,l=r*(.82-Math.abs(i-3)*.075)*(.8+rnd()*.3),c=Math.cos(a),e=Math.sin(a)
+      stems.beam([x+u*.04,y,z+v*.04],[x+c*l*.7,y+h*.035,z+e*l*.7],r*.026,0x7b573f)
+      for(let k=0;k<2;k++)bough(leaves,x+c*l*.6,y+h*.01,z+e*l*.6,r*(.4+rnd()*.12),h*.085,a+k*1.5,.14,evergreen)
+    }
+    bough(leaves,x+u*.08,h*.93,z+v*.08,r*.42,h*.09,start,.12,evergreen)
+    return
+  }
   const conifer=type===4,roll=rnd()
   const species=type?[0,1,2,0,2,3][type]??0:roll<.27?0:roll<.47?1:roll<.81?2:3
   const poplar=type===2||species===2&&seed%5===0
