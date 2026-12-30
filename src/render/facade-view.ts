@@ -90,6 +90,7 @@ export function facadeView(world:CityData,car:Vec,to:Target,trees:Plant[]=[]):Fa
   if(to===academic.kapitoly)return shot(18,150,-1100,6985,12,-1030,6970)
   if(to===academic.das)return shot(53,138,-1604,6751,24)
   if(to===academic.tec)return shot(126,362,-1689,5617,23,-2110,5560)
+  if(to===academic.kanatchikovo)return shot(11,30,-1802,5362,2.6)
   if(to===sadovoe.park)return shot(22,79,-1023.7,2016.2,3.3)
   if(to===sadovoe.gallery)return shot(33,221,-1028,1903,6.8,-945,1730)
   if(to===sadovoe.mayak)return shot(41,166,-1449,-2171,3.7,-1595,-2113)
