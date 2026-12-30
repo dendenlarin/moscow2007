@@ -7,7 +7,7 @@ const metro=createMetro(()=>0),time=metroTime(metro)
 const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-6,a+' ≠ '+b)
 
 test('Прямой старт, поздняя посадка и пропуск поезда на каждом пути М6 и М9',()=>{
-  assert.equal(metro.trains.length,38)
+  assert.equal(metro.trains.length,42)
   for(const train of metro.trains){
     const {from,side}=train,start=time.start(train),period=metroInterval(from.line)
     for(const n of [0,-1,1,100000]){
@@ -84,7 +84,7 @@ test('Один ход часов в обоих направлениях. На с
       }
     }
   }
-  assert.equal(joints,34)
+  assert.equal(joints,38)
   assert.equal(ends,4)
 })
 

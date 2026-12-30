@@ -92,7 +92,7 @@ function approach(i:number,face:Side,along:number,remaining:number,speed:number,
 export function metroFlow(metro:Metro,s:MetroStation,run:MetroRun,visit:Visit){
   const {train,arrivalOnly,delta,distance}=run,{side}=train
   const line=metro.lines[s.line].stations,first=(side<0?line[0]:line.at(-1))===s
-  const face:Side=s.id==='tretyakovskaya'&&side<0?-1:1
+  const face:Side=(s.id==='tretyakovskaya'||s.id==='kitaygorod')&&side<0?-1:1
   const period=metroInterval(s.line),stop=train.from===s?0:train.tunnel.length
   const open=run.doors===1&&Math.abs(distance-stop)<.001&&(run.boarding||arrivalOnly)
   const before=delta>metroDwell||delta>0&&!open

@@ -4,7 +4,7 @@ import {edgeZ} from '../src/metro/layout.ts'
 
 export type Portal={s:MetroStation,axis:number,side:number,dir:number}
 export function mouths(s:MetroStation):Portal[]{
-  const offset=trackOffset(s),tr=s.id==='tretyakovskaya'
+  const offset=trackOffset(s),tr=s.id==='tretyakovskaya'||s.id==='kitaygorod'
   // Независимая сверка с вызовами tracks в залах, включая вторую пару.
   const paths=tr?[[-2*offset,-1],[-offset,1],[0,-1],[offset,1]]:[[-offset,-1],[offset,1]]
   return paths.flatMap(([axis,side])=>[-1,1].map(dir=>({s,axis,side,dir})))

@@ -59,9 +59,9 @@ test('Один спуск у Климентовского переулка, ве
     assert.ok(!world.blocked(x,z-d,.31)&&!world.onTrack(x,z-d,.31)&&clearOfRoads(roads,x,z-d,.31))
 })
 
-test('Только один новый перегон, две колеи, 32 дверных проёма на направление',()=>{
-  assert.deepEqual(metro.stations.slice(0,2),[tr,ok])
-  const links=metro.tunnels.filter(t=>t.north===tr||t.south===tr)
+test('Перегон к Октябрьской, две колеи, 32 дверных проёма на направление',()=>{
+  assert.deepEqual(metro.stations.slice(1,3),[tr,ok])
+  const links=metro.tunnels.filter(t=>t.north===tr&&t.south===ok)
   assert.equal(links.length,1)
   const [link]=links
   assert.equal(link.north,tr)
@@ -92,7 +92,7 @@ test('Только один новый перегон, две колеи, 32 д�
       close(p.x,(outbound?hallNorth:hallSouth)+islandHalf-.87)
       const other=point((outbound?hallNorth:hallSouth)-islandHalf+.87,p.z)
       assert.equal(metro.board(other.x,other.z),undefined)
-      if(!outbound)assert.equal(metro.board(a.x,a.z),undefined)
+      if(!outbound)assert.equal(metro.board(a.x,a.z)?.to,'kitaygorod')
     }
   }
 })
@@ -191,7 +191,8 @@ test('Атлас не предлагает пересадок, нужный бо
   assert.ok(tiles.size>0&&b.pos.every(Number.isFinite)&&tiles.pos.every(Number.isFinite))
   assert.ok(atStreet)
   assert.ok(labels.size<=12&&[...labels].some(l=>l.startsWith('ОКТЯБРЬСКАЯ|')))
-  assert.ok(![...labels].some(l=>/ПЕРЕСАД|КАЛИНИНСК|МАРКСИСТ|НОВОКУЗНЕЦ|КИТАЙ-ГОРОД/.test(l)))
+  assert.ok([...labels].some(l=>l.startsWith('КИТАЙ-ГОРОД|')))
+  assert.ok(![...labels].some(l=>/ПЕРЕСАД|КАЛИНИНСК|МАРКСИСТ|НОВОКУЗНЕЦ|ТОЛЬКО ВЫСАДКА/.test(l)))
   const view=new MetroView(metro)
   try{
     for(const from of [tr,ok]){

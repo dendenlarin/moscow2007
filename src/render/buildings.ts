@@ -7,6 +7,7 @@ import {leninskyQuarter} from './leninsky-quarter.ts'
 import {schoolLaneHall} from './school-lane.ts'
 import {hospital} from './kanatchikova.ts'
 import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
+import {southBuilding} from './cheryomushki-south.ts'
 import {kotlovkaEastBuilding} from './kotlovka-east.ts'
 import {courtyardPassages} from './courtyard-passages.ts'
 import {frontage,storefronts} from './storefronts.ts'
@@ -31,6 +32,7 @@ import {gasStation} from './academic-fuel.ts'
 import {academicBuilding} from './academic.ts'
 import {garageRows} from './garage-rows.ts'
 import {school} from './schools.ts'
+import {novoBuilding} from './cheryomushki-south-03.ts'
 import {ground} from '../world/relief.ts'
 import {portico,gnezdnik,savvin,georgiev} from '../world/portico.ts'
 import {apartments,mappedDoors,wallTone} from './residential.ts'
@@ -196,6 +198,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
     }
   }
   if(schoolLaneHall(b,f,!!plates))return true
+  if(novoBuilding(b,f,plates))return true
   if(flags&GARAGE)garageRows(b,f,plates,world)
   else if(flags&EDUCATION){
     const label=flags&COLLEGE?(f.house?.street==='Профсоюзная улица'?'ИНСТИТУТ':'КОЛЛЕДЖ'):
@@ -227,6 +230,7 @@ export function farBuilding(b:Batch,f:Feature,world?:CityData) {
   if(kotlovkaEastBuilding(b,f))return
   if(cheryomushkiBuilding(b,f)||rioMall(b,f)||kanatchikovoStation(b,f))return
   if(profQuarterBuilding(b,f))return
+  if(southBuilding(b,f))return
   const first=b.index.length
   foundation(b,f)
   if(!purpose(b,f,world))skyline(b,f)
@@ -253,6 +257,7 @@ export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?
   if(kotlovkaEastBuilding(b,f,plates))return
   if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates)||kanatchikovoStation(b,f,plates))return
   if(profQuarterBuilding(b,f,plates))return
+  if(southBuilding(b,f,plates))return
   const offset=plates.length,first=b.index.length
   const y=foundation(b,f)
   if(!purpose(b,f,world,plates)){
