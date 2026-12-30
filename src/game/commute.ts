@@ -72,6 +72,7 @@ export class Commute {
     if(!from)return
     const a=stations.indexOf(from),b=stations.findIndex(s=>s.id===id)
     if(a<0||b<0)return
+    if(stations[b].line!==from.line)return {ok:false,facts:'Другая линия',note:'Выбери станцию на линии '+from.line+'.'}
     const via=stations[a+Math.sign(b-a)]
     if(!ride&&a===b)return {ok:false,facts:'Ты на этой станции',note:'Выбери другую станцию на линии.'}
     if(ride&&(a===b||via!==ride.train.to))return {
@@ -122,8 +123,8 @@ export class Commute {
     if(this.ride.leavePlatform()){this.follow();return}
     const next=this.onward
     if(!next)return
-    this.destination=this.through?undefined:
-      (next.side<0?this.metro.stations.at(-1)!:this.metro.stations[0]).id
+    const line=this.metro.lines[next.from.line].stations
+    this.destination=this.through?undefined:(next.side<0?line.at(-1)!:line[0]).id
   }
   get hint(){
     const {ride,hero}=this
@@ -172,15 +173,16 @@ export class Commute {
     const station=this.metro.stations.find(s=>s.id===from)
     if(!station)return false
     const e=station.entrances.find(e=>e.seed===door)??station.entrances[0]
-    const index=this.metro.stations.indexOf(station),end=this.metro.stations.findIndex(s=>s.id===to)
-    const next=end>=0&&end!==index?this.metro.stations[index+Math.sign(end-index)]:undefined
+    const line=this.metro.lines[station.line].stations
+    const index=line.indexOf(station),end=line.findIndex(s=>s.id===to)
+    const next=end>=0&&end!==index?line[index+Math.sign(end-index)]:undefined
     const r=next&&this.metro.platformDoors(station.id).filter(r=>r.to===next.id)[12]
     const hero=this.hero
     const road=hero.roads.byStop(e.outside,true)
     if(!road)return false
     this.reset()
     hero.teleport(road)
-    if(r&&next!==this.metro.stations[end])this.destination=this.metro.stations[end].id
+    if(r&&next!==line[end])this.destination=line[end].id
     hero.walking=true
     hero.inMetro=!!r
     this.place(r?.departure??this.paths.start(e))

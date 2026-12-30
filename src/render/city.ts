@@ -1,3 +1,4 @@
+import {entrances,byStairs} from '../metro/street.ts'
 import * as T from 'three'
 import {ground} from '../world/relief.ts'
 import {localWalks} from './residents.ts'
@@ -167,13 +168,14 @@ export class City {
       } else terrain(b,patch,this.roads,this.world,f)
     }
     terminus(b,key,{decor:patch,plates:patch.plates})
+    entrances(b,key,patch,patch.plates)
     const occupied=roadside(b,key,patch,this.roads,this.world,patch.plates)
     const props=patch.props.length,parked=patch.cars.length
     for (const index of this.roads.grid.get(key)??[]) roadSegment(b,patch,this.roads,this.world,index)
     // На привокзальных площадях своё освещение и стоянки. Реальные
     // остановки, киоски и выходы метро из исходного слоя оставляем.
     const steps=(x:number,z:number)=>x> -3320&&x< -2230&&z>7190&&z<7950&&this.world.has(x,z,PAVING,.72)
-    const entrance=(x:number,z:number)=>approach(x,z)||steps(x,z)
+    const entrance=(x:number,z:number)=>approach(x,z)||steps(x,z)||byStairs(x,z)
     let used=props
     for(let i=props;i<patch.props.length;i++){
       const p=patch.props[i]
@@ -196,6 +198,7 @@ export class City {
     const spacing=new Set<number>(),detail=patch.plants.length<125
     let count=0
     for(const p of patch.plants) {
+      if(byStairs(p.x,p.z))continue
       const k=p.type===8?gridKey(Math.floor(p.x),Math.floor(p.z)):gridKey(Math.floor(p.x/4),Math.floor(p.z/4))
       if(spacing.has(k)||atStation(p.x,p.z)||this.world.has(p.x,p.z,PITCH,.36)||inCourtyardClearing(p.x,p.z)||occupied(p.x,p.z,p.r*.86)||entrance(p.x,p.z)||nearExit(p.x,p.z)||this.world.onTrack(p.x,p.z,.68)||this.world.onPaving(p.x,p.z,.47)||protectedArea(p.x,p.z)||!p.bed&&onPlaza(p.x,p.z)||forecourt(p.x,p.z))continue
       spacing.add(k)

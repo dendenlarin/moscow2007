@@ -1,3 +1,4 @@
+import {entrances} from '../metro/street.ts'
 import * as T from 'three'
 import {dist2,gridKey,ungrid,type Vec} from '../math.ts'
 import {CELL,roadClass,type Roads} from '../world/roads.ts'
@@ -87,6 +88,7 @@ export class Horizon {
     plaza(b,key)
     academicSquare(b,key)
     terminus(b,key)
+    entrances(b,key)
     drawAprons(b,key)
     for(const id of g.grid.get(key)??[]){
       if(roadClass(g.attr[id])>7)continue

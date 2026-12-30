@@ -8,8 +8,10 @@ import {belyaevoStations,belyaevoTunnels} from './metro-belyaevo.ts'
 import {northRail,northStations,northTunnels} from './metro-north.ts'
 import {southStations,southTunnels} from './metro-south.ts'
 import {ground} from './relief.ts'
+import {greyLine,type GreyId} from './metro-grey.ts'
+import type {Layout} from '../metro/layout.ts'
 
-export type MetroId='tretyakovskaya'|'oktyabrskaya'|'shabolovskaya'|'leninsky'|'akademicheskaya'|'profsoyuznaya'|'cheryomushki'|'kaluzhskaya'|'belyaevo'|'konkovo'|'teplystan'|'yasenevo'|'novoyasenevskaya'
+export type MetroId=GreyId|'tretyakovskaya'|'oktyabrskaya'|'shabolovskaya'|'leninsky'|'akademicheskaya'|'profsoyuznaya'|'cheryomushki'|'kaluzhskaya'|'belyaevo'|'konkovo'|'teplystan'|'yasenevo'|'novoyasenevskaya'
 export type MetroPoint=Vec & {y:number}
 export type MetroPose=MetroPoint & {heading:number}
 type Height=(x:number,z:number)=>number
@@ -17,7 +19,7 @@ type Side=-1|1
 type Zone='platform'|'stairs'|'lobby'|'passage'
 export type MetroEntrance=Vec & {
   id:string; station:MetroId; name:string; seed:number
-  inside:MetroPose; outside:MetroPose
+  inside:MetroPose; outside:MetroPose; returnDoor?:Vec
 }
 export type MetroFloor={y:number; ceiling:number; station:MetroId; name:string; zone:Zone}
 
@@ -29,8 +31,9 @@ export type MetroRoom={
 export type MetroWall={a:MetroPoint; b:MetroPoint; height:number; glass:boolean}
 export type MetroBlock=Vec & {kind:'column'|'gate'|'bench'|'ticket'; w:number; d:number; y:number}
 export type MetroStation=MetroPose & {
-  id:MetroId; name:string; depth:number; tx:number; tz:number
+  id:MetroId; name:string; line:6|9; depth:number; tx:number; tz:number
   halfLength:number; halfWidth:number
+  plan?:Layout
   rooms:MetroRoom[]; walls:MetroWall[]; blocks:MetroBlock[]; entrances:MetroEntrance[]
 }
 
@@ -50,7 +53,7 @@ const margin=.31,stairHalf=2.84,passageHalf=2.55,lobbyHalf=3.68
 const hallHeight=3.28
 const pt=(x:number,y:number,z:number):MetroPoint=>({x,y,z})
 
-export function station(id:MetroId,name:string,depth:number,north:Vec,south:Vec,halfWidth:number,height:Height):MetroStation {
+export function station(id:MetroId,name:string,depth:number,north:Vec,south:Vec,halfWidth:number,height:Height,line:6|9=6):MetroStation {
   const x=(north.x+south.x)/2,z=(north.z+south.z)/2
   const length=Math.hypot(south.x-north.x,south.z-north.z)
   const tx=(south.x-north.x)/length,tz=(south.z-north.z)/length
@@ -62,7 +65,7 @@ export function station(id:MetroId,name:string,depth:number,north:Vec,south:Vec,
     for(const z of [-48,-16,16,48])blocks.push({kind:'bench',x,y,z,w:.6,d:2.26})
   }
   const platform:MetroRoom={zone:'platform',a:pt(0,y,-halfLength),b:pt(0,y,halfLength),half:halfWidth,height:4.32}
-  return {id,name,x,y,z,tx,tz,heading:Math.atan2(tx,-tz),depth,halfLength,halfWidth,
+  return {id,name,line,x,y,z,tx,tz,heading:Math.atan2(tx,-tz),depth,halfLength,halfWidth,
     rooms:[platform],walls:[],blocks,entrances:[]}
 }
 
@@ -93,8 +96,8 @@ export function concourse(s:MetroStation,line:number,doors:Door[],height:Height,
     const x=v?mix(u.x,v.x,(z-u.z)/(v.z-u.z)):u.x
     return {a:pt(u.x,height(street.x,street.z),u.z),b:pt(x,y,z)}
   })
-  const left=pavilionWidth?-6.5:Math.min(...flights.map(p=>p.b.x))-stairHalf-.35
-  const right=pavilionWidth||Math.max(...flights.map(p=>p.b.x))+stairHalf+.35
+  const left=pavilionWidth?-6.5:Math.min(-8,Math.min(...flights.map(p=>p.b.x))-stairHalf-.35)
+  const right=pavilionWidth||Math.max(8,Math.max(...flights.map(p=>p.b.x))+stairHalf+.35)
   const center=(left+right)/2
   s.rooms.push({zone:'passage',a:pt(center,y,line-passageHalf),b:pt(center,y,line+passageHalf),
     half:(right-left)/2,height:hallHeight})
@@ -208,6 +211,14 @@ export function streetEntrance(x:number,z:number,seed:number){
 }
 
 function surface(s:MetroStation,x:number,z:number,nearY:number|undefined):MetroFloor|undefined {
+  const plan=s.plan
+  if(plan){
+    if(!plan.canWalk(x,z))return
+    const y=s.y+plan.height(x,z)
+    const zone=plan.onSlope(x,z)||plan.rise(x,z)>0?'stairs':!plan.upper(x,z)?'platform':
+      Math.abs(x)<7&&z>plan.turn-3?'lobby':'passage'
+    return {y,ceiling:y+(zone==='platform'?4.32:3.34),station:s.id,name:s.name,zone}
+  }
   let room:MetroRoom|undefined,level=0,best=Infinity
   for(const r of s.rooms){
     const {a,b}=r,t=(z-a.z)/(b.z-a.z)
@@ -218,8 +229,9 @@ function surface(s:MetroStation,x:number,z:number,nearY:number|undefined):MetroF
   }
   if(!room||northRail(s,room,x,margin))return
   for(const w of s.walls){
-    if(w.a.z!==w.b.z||Math.abs(z-w.a.z)>=margin||Math.abs(level-w.a.y)>1)continue
-    if(x>w.a.x-margin&&x<w.b.x+margin)return
+    if(w.a.z!==w.b.z||Math.abs(z-w.a.z)>=margin||x<=w.a.x-margin||x>=w.b.x+margin)continue
+    const y=mix(w.a.y,w.b.y,clamp((x-w.a.x)/(w.b.x-w.a.x),0,1))
+    if(Math.abs(level-y)<=1)return
   }
   for(const b of s.blocks){
     if(Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin&&Math.abs(level-b.y)<1.9)return
@@ -336,12 +348,11 @@ function boardingPoints(t:MetroTrain):MetroRide[] {
 }
 
 /** Проходы за Обручева и Островитянова уходят за обычную границу вестибюля. */
-export const metroExtent=(s:MetroStation)=>s.id==='kaluzhskaya'||s.id==='konkovo'||s.id==='teplystan'?225:160
+export const metroExtent=(s:MetroStation)=>s.plan?285:s.id==='kaluzhskaya'||s.id==='konkovo'||s.id==='teplystan'?225:160
 
 /** Нужен уже загруженный рельеф. Высоты вычисляются один раз при создании плана. */
-export function createMetro(height:Height=ground){
+function orangeLine(height:Height){
   const stations=stationsFor(height),[tr,ok,sh,len,ak,prof,ch,ka,be,ko,ts,ya,bi]=stations
-  const entrances=stations.flatMap(s=>s.entrances)
   const tunnels=[
     tretyakovTunnel(tr,ok),
     ...northTunnels(ok,sh,len),
@@ -352,6 +363,14 @@ export function createMetro(height:Height=ground){
     ...belyaevoTunnels(ka,be,ko),
     ...yasenevoTunnels(ko,ts,ya),bitzaTunnel(ya,bi)
   ]
+  return {stations,tunnels}
+}
+
+export function createMetro(height:Height=ground){
+  const lines={6:orangeLine(height),9:greyLine(height)}
+  const stations=Object.values(lines).flatMap(l=>l.stations)
+  const tunnels=Object.values(lines).flatMap(l=>l.tunnels)
+  const entrances=stations.flatMap(s=>s.entrances)
   const trains=tunnels.flatMap(link=>sides.map(side=>train(link,side)))
   const rides=trains.flatMap(boardingPoints)
   const doors=new Map(stations.map(s=>[s.id,[] as MetroRide[]]))
@@ -361,7 +380,8 @@ export function createMetro(height:Height=ground){
     let best:MetroEntrance|undefined,limit=radius*radius
     const p={x,z}
     for(const entry of entrances){
-      const d=inside?dist2(entry.inside,p):Math.min(dist2(entry,p),dist2(entry.outside,p))
+      const d=inside?Math.min(dist2(entry.inside,p),entry.returnDoor?dist2(entry.returnDoor,p):Infinity):
+        Math.min(dist2(entry,p),dist2(entry.outside,p))
       if(d<=limit){limit=d;best=entry}
     }
     return best
@@ -386,7 +406,7 @@ export function createMetro(height:Height=ground){
     }
     return best
   }
-  return {stations,entrances,tunnels,trains,rides,floor,board,platformDoors,
+  return {lines,stations,entrances,tunnels,trains,rides,floor,board,platformDoors,
     entrance:(x:number,z:number,radius=4)=>nearest(x,z,radius,false),
     exit:(x:number,z:number,radius=2.4)=>nearest(x,z,radius,true)}
 }

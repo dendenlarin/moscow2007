@@ -10,12 +10,17 @@ import {Traffic} from '../src/game/traffic.ts'
 import {TransitRide,waitingPoint} from '../src/game/transit.ts'
 
 const metro=createMetro(),traffic=new Traffic(roads)
-const [tube,tram,bus,van]=transitMap(roads,metro,traffic.buses.lines)
+const [tube,grey,tram,bus,van]=transitMap(roads,metro,traffic.buses.lines)
 test('На схеме метро доступны все действующие входы и одна общая метка на каждую станцию',()=>{
-  assert.equal(tube.stops.length,metro.entrances.length)
-  assert.equal(tube.stops.filter(s=>!s.entrance).length,metro.stations.length)
-  for(const entry of metro.entrances)assert.ok(tube.stops.some(s=>distance(entry.outside,s)<.01&&s.label===entry.name&&s.station===entry.station))
-  for(const s of metro.stations)assert.ok(tube.path.some(p=>distance(p,s)<.01))
+  for(const [n,line] of [[6,tube],[9,grey]] as const){
+    const {stations}=metro.lines[n]
+    const entries=stations.flatMap(s=>s.entrances)
+    assert.equal(line.number,'М'+n)
+    assert.equal(line.stops.length,entries.length)
+    assert.equal(line.stops.filter(s=>!s.entrance).length,stations.length)
+    for(const entry of entries)assert.ok(line.stops.some(s=>distance(entry.outside,s)<.01&&s.label===entry.name&&s.station===entry.station))
+    for(const s of metro.stations)assert.equal(line.path.some(p=>distance(p,s)<.01),s.line===n)
+  }
 })
 
 test('Посадки наземных линий идут в порядке движения и не запускают трафик',()=>{
@@ -34,7 +39,7 @@ test('Посадки наземных линий идут в порядке дв
 test('Маршруты к остановкам ведут на доступный уличный уровень',async()=>{
   const g=new Router(roads),world=city()
   const failed:string[]=[]
-  for(const line of [tube,tram,bus,van])for(const p of line.stops){
+  for(const line of [tube,grey,tram,bus,van])for(const p of line.stops){
     const t=p.target
     await world.load(t,30)
     if(distance(t,p)>125||Math.abs(t.y)>1.5||world.blocked(t.x,t.z,1)||!g.navigate(places.academy.target,t))

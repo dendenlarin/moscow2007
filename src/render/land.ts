@@ -1,4 +1,5 @@
 import {pavilionAt} from '../world/metro-pavilions.ts'
+import {replacesMarker} from '../metro/gates.ts'
 import {gameCourt} from './game-courts.ts'
 import {miniField} from './minifield.ts'
 import {fitness} from './fitness.ts'
@@ -146,6 +147,7 @@ export function terrain(b: Batch, decor: Decor, g: Roads, city: CityData, f: Fea
     }else if(!f.style||!city.blocked(f.x,f.z,.91)&&clearOfRoads(g,f.x,f.z,1.1))
       decor.plants.push({x:f.x,z:f.z,r:3.18+rnd()*1.34,seed,type:Math.max(0,f.style-1)})
   } else if(kind===STOP || kind===METRO || kind===KIOSK) {
+    if(kind===METRO&&replacesMarker(f))return
     if(kind===STOP&&p.length===10)return // Платформы трамвая собираются с табличками в roadside.
     if(kind===METRO&&(metroExit(f.x,f.z,f.seed)||Math.hypot(f.x-2095.8,f.z-843.1)<35))return
     if(kind===METRO){
