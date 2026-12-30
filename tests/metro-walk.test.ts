@@ -10,6 +10,7 @@ import {distance} from '../src/math.ts'
 import {Batch} from '../src/render/batch.ts'
 import {southMouth} from '../src/render/metro-south.ts'
 import type {Decor} from '../src/render/streets.ts'
+import {registerDeepMouths} from '../src/world/metro-deep-doors.ts'
 import {registerMouths} from '../src/world/metro-south.ts'
 import {snapshot} from '../src/net/client.ts'
 import {bitFoot,bitMetro} from '../src/net/protocol.ts'
@@ -19,6 +20,7 @@ function setup(){
   const scene:Pick<Decor,'props'|'obstacles'> & {parked:[]}={parked:[],props:[],obstacles:[]}
   const street=trip.street=new StreetTransit(hero,world,scene,traffic)
   const mouths=registerMouths(model,trip.metro.stations)
+  registerDeepMouths(model,trip.metro.stations)
   for(const p of mouths.values())if(p.e.station!=='akademicheskaya')southMouth(new Batch(),p,scene)
   function step(heading:number,gas=1,boost=false){
     const input={...idle,gas,boost},dt=1/60

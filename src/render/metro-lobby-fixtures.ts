@@ -22,9 +22,9 @@ export function turnstile(b:Batch,o:MetroBlock,low:boolean){
     b.quad(pt(k,.84,-1),pt(k,.84,1),pt(k,.945,.78),pt(k,.945,-.78),shadow)
     const end=f.at(0,k*v,k<0?Math.PI:0)
     end.panel(0,y+.59,.004,u*1.65,.21,rubber)
-    if(k===1&&reader){
-      end.panel(0,y+.64,.009,u*.94,.032,0x49ff83,LIT)
-      b.triangle(end.pt(-u*.47,y+.656,.01),end.pt(-u*.08,y+.72,.01),end.pt(-u*.08,y+.6,.01),0x49ff83,LIT)
+    if(k===1?reader:x*side<3){
+      end.panel(u*.21,y+.642,.009,u*.72,.032,0x49ff83,LIT)
+      b.triangle(end.pt(-u*.58,y+.658,.01),end.pt(-u*.14,y+.725,.01),end.pt(-u*.14,y+.591,.01),0x49ff83,LIT)
     }else{
       end.panel(0,y+.66,.009,u*.91,.042,0xf34c33,LIT)
     }
@@ -63,7 +63,7 @@ function price(f:Elevation,x:number,y:number,z:number){
 // Стекло утоплено за полкой. Даже козырёк, лотки и лицевая надпись
 // укладываются в существующий прямоугольник коллизии.
 export function ticketOffice(b:Batch,signs:LobbySigns,o:MetroBlock,stone:number,frame:number,low:boolean){
-  const {x,y,z,w,d}=o,side=z<0?-1:1,turn=side>0?Math.PI:0
+  const {x,y,z,d}=o,w=o.w-.036,side=z<0?-1:1,turn=side>0?Math.PI:0
   const f=new Elevation(b,x,z,turn),front=d*.48,glass=front-.19
   const caseDepth=glass+front
   f.box(0,y,-.095,w,.115,caseDepth,shadow)
@@ -75,6 +75,18 @@ export function ticketOffice(b:Batch,signs:LobbySigns,o:MetroBlock,stone:number,
   signs.put(x,y+2.36,z-side*(front+.012),turn,w-.16,.383,'КАССА','#f3e5c4','#9d2c28')
   const pane=w*.5-.098
   for(const k of sides){
+    // С торца видны световой короб и боковое остекление. Обе вывески
+    // повторяют лицевую ячейку атласа, в том числе при низкой детализации.
+    const end=f.at(k*w/2,0,k*Math.PI/2)
+    const [ex,ey,ez]=end.pt(0,y+2.42,.012)
+    signs.put(ex,ey,ez,end.turn,d*.819,.226,'КАССА','#f3e5c4','#9d2c28')
+    end.panel(k*.084,y+1.075,.005,d*.69,1.136,0x283a41,PLAIN,1,1,0,0,0x8caaad)
+    end.panel(k*.084,y+2.112,.009,d*.69,.059,0xfff3cf,LIT)
+    if(!low){
+      end.panel(k*.084,y+1.075,.009,.054,1.036,steel)
+      end.panel(k*.084,y+.195,.005,d*.61,.565,tint(stone,.71))
+      for(let j=0;j<5;j++)end.panel(k*.084,y+.251+j*.101,.009,d*.56,.037,shadow)
+    }
     const u=k*w*.25
     f.panel(u,y+1,glass+.005,pane,1.254,0x26373a,PLAIN,1,1,0,0,0x95afb2)
     f.panel(u,y+1.01,glass+.012,pane*.42,.105,rubber)
@@ -138,8 +150,8 @@ export function information(f:Elevation,y:number,low:boolean){
   if(low)return
   f.panel(-.155,y+1.992,.025,.5,.036,0xecefe3)
   for(const k of sides){
-    f.disk(.098*k,y+1.463+.199*k,.041,.035,0x795133,.035,8)
-    f.disk(.098*k,y+1.463+.199*k,.045,.02,0xfffcf0,.02,6)
+    f.panel(.098*k,y+1.43+.199*k,.041,.066,.066,0x795133)
+    f.panel(.098*k,y+1.444+.199*k,.045,.038,.038,0xfffcf0)
   }
   const reader=f.at(.844,0)
   reader.ledge(0,y+1.025,.049,.368,.643,.088,0x515e60)
@@ -147,4 +159,27 @@ export function information(f:Elevation,y:number,low:boolean){
   reader.panel(0,y+1.445,.1,.25,.13,0x9cad85,LIT)
   reader.disk(0,y+1.247,.101,.112,0xf5c73c,.112,12)
   reader.disk(0,y+1.247,.105,.069,0x233541,.069,10)
+}
+
+// Бумажные афиши в тонкой подсвеченной раме. Собственные рисунки
+// кнопочного телефона и компакт-диска без брендов и новых строк атласа.
+export function poster(f:Elevation,y:number,phone:boolean){
+  f.panel(0,y+.61,.014,1.174,1.722,shadow)
+  f.panel(0,y+.653,.02,1.086,1.636,phone?0x194677:0x9e3b2e,LIT,1,1,0,0,phone?0x71bfcc:0xf2bc59)
+  f.panel(0,y+.714,.025,.88,.056,0xffefd7,LIT)
+  f.panel(-.173,y+.815,.025,.529,.022,0xffefd7,LIT)
+  if(phone){
+    f.panel(0,y+.984,.024,.493,1.161,0x293342)
+    f.panel(0,y+1.013,.028,.414,1.103,0xd4d8da)
+    f.panel(0,y+1.596,.034,.347,.421,0x194576,LIT,1,1,0,0,0x5dcad5)
+    f.panel(0,y+2.056,.034,.16,.026,rubber)
+    f.panel(0,y+1.455,.034,.17,.112,shadow)
+    for(let i=0;i<4;i++)f.panel(0,y+1.057+i*.096,.034,.327,.066,shadow)
+    for(const k of sides)f.panel(k*.058,y+1.047,.039,.023,.383,0xd4d8da)
+  }else{
+    f.panel(0,y+1.063,.024,.858,.858,0x322c34)
+    f.disk(0,y+1.492,.028,.381,0xb7c9ca,.381,12)
+    f.disk(0,y+1.492,.033,.125,0x493027,.125,8)
+    f.panel(-.084,y+2.02,.024,.705,.103,0xffefcc,LIT)
+  }
 }

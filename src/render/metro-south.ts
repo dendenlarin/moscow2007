@@ -129,7 +129,7 @@ export function southDecor(b:Batch,signs:Signs,s:MetroStation,metro:Metro){
 
 /** Наружный марш на месте зарегистрированного выреза. Вызывать только в
  * ячейке соответствующего архивного узла, по одному разу на каждый вход. */
-export function southMouth(b:Batch,p:Portal,decor:Pick<Decor,'props'>&Partial<Pick<Decor,'obstacles'>>){
+export function southMouth(b:Batch,p:Portal,decor:Pick<Decor,'props'>&Partial<Pick<Decor,'obstacles'>>,marker=true){
   const {e,top,bottom,half:w}=p,run=distance(top,bottom),drop=top.y-bottom.y
   const a=new Elevation(b,top.x,top.z,-e.inside.heading),level=b.level
   const count=Math.max(1,Math.round(drop/.155)),step=drop/count,tread=run/count
@@ -157,6 +157,7 @@ export function southMouth(b:Batch,p:Portal,decor:Pick<Decor,'props'>&Partial<Pi
   }
   bitzaPavilion(b,p)
   b.level=level
+  if(!marker)return
   const [x,,z]=a.pt(0,0,-run-.09)
   decor.props.push({x,z,heading:e.inside.heading,kind:'metro',y:.94})
 }

@@ -17,10 +17,14 @@ function dome(b:Batch,p:Point,l:number,w:number,h:number,lamp:number,low:boolean
   }
   for(let i=0;i<n;i++){
     const a=rim(i,.52,.06),c=rim(i+1,.52,.06),d=rim(i,.94,.226),e=rim(i+1,.94,.226)
-    b.triangle(p(0,0,h),a,c,0xfff8de)
-    b.quad(a,c,e,d,0xf6efda,PLAIN,1,1,0,0,0xccc6b6)
+    b.triangle(p(0,0,h),a,c,0xe9e5d6)
+    b.quad(a,c,e,d,0xe5e0d2,PLAIN,1,1,0,0,0xc0baab)
     b.quad(d,e,rim(i+1,0,.226),rim(i,0,.226),0xc0baab)
   }
+  // В проёмах края купола ниже соседнего перекрытия. Узкая фаска
+  // замыкает просвет, не совпадая с плоскостью боковых простенков.
+  for(const k of sides)b.quad(p(k*(l-.01),-w,h-.226),p(k*(l-.01),w,h-.226),
+    p(k*l,w,h),p(k*l,-w,h),0x9a968a)
   const count=low?13:25
   for(let i=0;i<count;i++){
     const a=2.4*i,r=.835*Math.sqrt((i+.45)/count)
@@ -58,13 +62,13 @@ export function lobbySurfaces(b:Batch,id:string,r:MetroRoom,f:Finish,gate:MetroB
     floor(k+stripe,w,f.floor,edge)
   }
   if(paid){
-    // Две ветви от общего контроля к разным ломаными подходам. Координаты
+    // Две ветви от общего контроля к разным подходам. Координаты
     // совпадают с выходами на верхние площадки и их штатными табличками.
     for(const [x,z,c] of [[-22.6,130.9,0x8e4a36],[10.3,129.2,0x655f59]]){
       const k=Math.sign(x)*.94,y=a.y+.004
-      b.strip(k,d.z,k,z,y,y,.164,c)
-      b.strip(k,z,x,z,y,y,.164,c)
-      b.strip(x,z,x,a.z,y,y,.164,c)
+      b.strip(k,d.z,k,z+.082,y,y,.164,c)
+      b.strip(k-Math.sign(k)*.082,z,x+Math.sign(k)*.082,z,y,y,.164,c)
+      b.strip(x,z-.082,x,a.z,y,y,.164,c)
     }
   }
   if(!low&&gate){
@@ -92,9 +96,10 @@ export function lobbySurfaces(b:Batch,id:string,r:MetroRoom,f:Finish,gate:MetroB
   }
   const bowl=(u:number,v:number,radius:number,metal:number)=>{
     const [x,y,z]=p(u,v,h-.037)
-    b.disk(x,y,z,radius,metal,PLAIN,1,low?8:14)
-    if(!low)b.disk(x,y-.012,z,radius*.861,0x968e78,PLAIN,1,14)
-    b.disk(x,y-.022,z,radius*.692,f.lamp,LIT,1,low?8:12)
+    const n=low?7:radius>.6?14:10
+    b.disk(x,y,z,radius,metal,PLAIN,1,n)
+    if(!low&&radius>.6)b.disk(x,y-.012,z,radius*.861,0x968e78,PLAIN,1,n)
+    b.disk(x,y-.022,z,radius*.692,f.lamp,LIT,1,n)
   }
   // Неглубокие рёбра перекрытия, без торцевых граней за стенами.
   const rib=(u:number,half:number,depth:number)=>{
@@ -131,7 +136,7 @@ export function lobbySurfaces(b:Batch,id:string,r:MetroRoom,f:Finish,gate:MetroB
       bowl(u,0,.772,0xe9e9dc)
     }else if(id==='leninsky'||id==='oktyabrskaya'){
       // Ряды круглых ниш. На севере Ленинского два ряда, на юге три.
-      const offsets=id==='oktyabrskaya'?[0]:a.z<0?[-.385,.385]:[-.515,0,.515]
+      const offsets=id==='oktyabrskaya'?[0]:a.z<0?[-.385,.385]:[-.42,0,.42]
       for(const v of offsets)bowl(u,v*w,id==='oktyabrskaya'?.355:.393,0x858378)
     }else if(id==='tretyakovskaya'){
       for(const k of sides){
@@ -143,16 +148,17 @@ export function lobbySurfaces(b:Batch,id:string,r:MetroRoom,f:Finish,gate:MetroB
       if(i&&!low&&Math.abs(u-step*.5-row)>.15)rib(u-step*.5,.087,.174)
       const north=a.z<0
       // На севере три ленты ЛТ-5, на юге один лестничный марш.
-      if(north)for(const v of [-1.89,0,1.89])tube(u,v,.124,.641)
+      if(Math.abs(u-row)<.224)tube(u,0,.153,1.83)
+      else if(north)for(const v of [-1.89,0,1.89])tube(u,v,.124,.641)
       else tube(u,0,.153,w-.71)
     }else if(id==='kaluzhskaya'&&gate){
       if(!low&&i&&Math.abs(u-step*.5-row)>.15)rib(u-step*.5,.125,.141)
       for(const k of sides)tube(u,k*1.43,run,.215)
     }else if(id==='novoyasenevskaya'&&gate){
       if(i&&Math.abs(u-step*.5-row)>.15)rib(u-step*.5,.104,.18)
-      tube(u,0,.163,w*.745)
+      tube(u,0,.163,Math.abs(u-row)<.22?1.83:w*.745)
     }else if(id==='yasenevo'&&gate){
-      // Два овальных световых пятна между поперечными кессонами.
+      // Два световых пятна между поперечными кессонами.
       if(i&&!low&&Math.abs(u-step*.5-row)>.15)rib(u-step*.5,.126,.133)
       for(const k of sides)bowl(u,k*1.49,.548,0xb4a971)
     }else if(id==='profsoyuznaya'||id==='konkovo'||id==='belyaevo'){

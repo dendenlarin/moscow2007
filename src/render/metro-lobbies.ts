@@ -1,11 +1,10 @@
 import type {MetroBlock,MetroRoom,MetroStation,MetroWall} from '../world/metro.ts'
 import {Elevation} from './architecture.ts'
 import {LIT,PLAIN,tint,type Batch,type Paint} from './batch.ts'
-import {gateBoard,information,ticketOffice,turnstile,type LobbySigns} from './metro-lobby-fixtures.ts'
+import {gateBoard,information,poster,ticketOffice,turnstile,type LobbySigns} from './metro-lobby-fixtures.ts'
 import {lobbySurfaces} from './metro-lobby-surfaces.ts'
 
 type Finish={stone:number; toe:number; floor:number; inlay:number; trim:number; lamp:number}
-const sides=[-1,1] as const
 const warm=0xfff1c7,cool=0xeafffb,milk=0xfffbe6
 // Облицовка кассового этажа. Привязка по id, без зависимости от порядка
 // станций и без обязательного элемента для каждой будущей линии.
@@ -30,17 +29,27 @@ export function lobbyFurniture(b:Batch,signs:LobbySigns,s:MetroStation,o:MetroBl
   if(o.kind!=='gate'&&o.kind!=='ticket')return
   const f=finish(s)
   if(!f){
-    // Другая линия может задать собственные габариты. Не навязываем
-    // ей раскладку М6, валидаторы и дату на ценнике.
+    // У другой линии могут быть иные габариты. Сохраняем вид из
+    // furniture версии ee9452f без привязки к залам и тарифу М6.
     const {x,y,z,w,d}=o
     if(o.kind==='gate'){
-      b.box(x,y,z,w,.93,d,0x9ca5a6,0,0x293d44)
-      b.box(x,y+.93,z,w*.53,.027,d*.19,0xf0b14b)
+      b.box(x,y,z,w*.8,.18,d*.94,0x364043)
+      b.box(x,y+.18,z,w,.71,d,0x9ca5a6)
+      b.box(x,y+.89,z,w,.078,d,0x293d44)
+      for(const k of [-1,1]){
+        b.box(x,y+.72,z+k*d*.5,.23,.118,.043,0x174139)
+        b.box(x,y+.76,z+k*(d*.5+.025),.13,.052,.022,0x59ff94)
+        b.box(x,y+.969,z+k*.37,.176,.027,.175,0xf0b14b)
+      }
     }else{
-      b.box(x,y,z,w,.98,d,0x754d38)
-      b.box(x,y+.98,z,w,1.41,d,0x4c6066)
-      b.box(x,y+2.39,z,w,.48,d,0xe7e2ce)
-      signs.put(x,y+2.43,z-(z<0?-1:1)*(d/2+.011),z<0?0:Math.PI,w*.9,.39,'КАССА','#f3e5c4','#9d2c28')
+      const side=Math.sign(z),face=new Elevation(b,x,z,side>0?Math.PI:0)
+      face.box(0,y,0,w,.97,d,0x754d38)
+      face.box(0,y+.97,0,w,1.42,d,0x4c6066)
+      face.box(0,y+2.39,0,w,.49,d,0xe7e2ce)
+      face.box(0,y+.91,d*.5,w,.09,.22,0x9ca5a6)
+      for(const dx of [-.96,0,.96])face.box(dx,y+1,d*.5,.08,1.4,.07,0xe7e2ce)
+      for(const dx of [-.48,.48])face.disk(dx,y+1.45,d*.5+.02,.14,0x364043,.14,8)
+      signs.put(x,y+2.43,z-side*(d/2+.011),face.turn,2.07,.39,'КАССА','#f3e5c4','#9d2c28')
     }
     return
   }
@@ -81,7 +90,7 @@ function detail(f:Elevation,id:string,y:number,width:number,trim:number){
   if(id==='tretyakovskaya'){
     // Два обрамления, как два разных зала за общими турникетами.
     f.panel(0,y+.87,.012,width,1.24,0x714f39)
-    for(const k of sides){
+    for(const k of [-1,1]){
       const x=k*half*.48
       f.panel(x,y+.97,.018,half*.8,1.03,0xb08a5e)
       f.panel(x,y+1.02,.024,half*.67,.79,0x503b32)
@@ -138,7 +147,7 @@ export function lobbyWall(b:Batch,s:MetroStation,w:MetroWall,low:boolean){
   face.panel(0,y,0,width,base,f.toe,PLAIN,1,1,0,0,tint(f.toe,1.24))
   // Отдельные плиты, светлее вверху. На длинной галерее ограничен
   // шаг детализации, на коротких простенках не бывает выступающих краёв.
-  const n=low?1:Math.min(18,Math.ceil(width/(lobby?1.28:3))),step=width/n
+  const n=low?1:Math.min(lobby?16:12,Math.ceil(width/(lobby?1.28:3.6))),step=width/n
   for(let i=0;i<n;i++){
     const c=tint(stone,1+.046*Math.sin(i*12.7+a.z))
     face.panel((i+.5)*step-width/2,y+base,0,step,h-base,tint(c,.73),PLAIN,1,1,0,0,c)
@@ -165,7 +174,16 @@ export function lobbyWall(b:Batch,s:MetroStation,w:MetroWall,low:boolean){
       const z=gate.z+Math.sign(r.a.z-gate.z)*Math.min(2.5,Math.abs(r.a.z-gate.z)*.46)
       const span=Math.min(3.6,Math.abs(gate.z-r.a.z)*.79)
       detail(face.at((face.z-z)*Math.sign(face.turn),0),id,y,span,f.trim)
+      if(width>16&&a.x<0){
+        const pos=r.a.z+Math.sign(gate.z-r.a.z)*width*.22
+        poster(face.at((face.z-pos)*Math.sign(face.turn),0),y,a.z<0)
+      }
     }
+  }
+  if(!low&&!lobby&&(long?width>23&&a.x<r.a.x:width>18&&(a.z===r.b.z||width>54))){
+    const u=-width*.19
+    // Не занимаем центральный простенок у касс и указателей.
+    if(long||Math.abs(face.pt(u,0,0)[0])>=9)poster(face.at(u,0),y,face.turn>0)
   }
   // Карман на фактической задней стене кассы. Рамка и считыватель
   // не доходят ни до края будки, ни до ближайшего лестничного проёма.
@@ -184,6 +202,30 @@ function row(s:MetroStation,r:MetroRoom){
     o.z>=Math.min(r.a.z,r.b.z)&&o.z<=Math.max(r.a.z,r.b.z)&&Math.abs(o.x-r.a.x)<=r.half)
 }
 
+// Повторяем надпись платформы на простенках по обе стороны от входа
+// в кассовый зал. Текст, фон и краска должны совпасть с уже занятой строкой.
+function stationPlates(b:Batch,signs:LobbySigns,s:MetroStation,r:MetroRoom){
+  const {id}=s,y=r.a.y
+  const [bg,ink]=id==='tretyakovskaya'?['#e8e2d6','#352d2b']:
+    id==='konkovo'?['#bcbdb3','#262b29']:id==='novoyasenevskaya'?['#be9078','#402c26']:
+    [id==='oktyabrskaya'||id==='shabolovskaya'?'#263039':'#2d363d','#fffde9']
+  const lobby=s.rooms.find(q=>q.zone==='lobby'&&q.b.y===y&&(q.b.z===r.a.z||q.b.z===r.b.z))
+  if(!lobby)return
+  const z=lobby.b.z,dir=Math.sign(z-lobby.a.z),turn=dir>0?0:Math.PI
+  for(const w of s.walls){
+    if(w.glass||w.a.y!==y||w.b.y!==y||w.a.z!==z||w.b.z!==z)continue
+    const k=w.a.x===lobby.half?1:w.b.x===-lobby.half?-1:0
+    const width=Math.min(3.55,w.b.x-w.a.x-.5)
+    if(!k||width<2)continue
+    const x=k*(lobby.half+.25+width*.5)
+    if(x-width/2<r.a.x-r.half||x+width/2>r.a.x+r.half)continue
+    const f=new Elevation(b,x,z,turn)
+    f.panel(0,y+1.646,.014,width,.492,0x444849)
+    f.panel(0,y+1.66,.018,width-.039,.049,0xdc7b27)
+    signs.put(x,y+1.723,z+dir*.023,turn,width-.069,.387,s.name.toUpperCase(),bg,ink)
+  }
+}
+
 export function lobbyRoom(b:Batch,signs:LobbySigns,s:MetroStation,r:MetroRoom,low:boolean){
   const f=finish(s)
   if(!f||!interior(s,r))return false
@@ -191,5 +233,6 @@ export function lobbyRoom(b:Batch,signs:LobbySigns,s:MetroStation,r:MetroRoom,lo
   if(r.zone==='lobby'&&!gate)return false
   lobbySurfaces(b,s.id,r,f,gate,low)
   if(gate)gateBoard(b,signs,gate,r.a.y+r.height)
+  else stationPlates(b,signs,s,r)
   return true
 }

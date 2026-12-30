@@ -20,8 +20,10 @@ const local=(s:MetroStation,p:Vec)=>({
 test('Юг. Десять архивных точек дают 18 отдельных лестниц и свободных подходов',async()=>{
   const world=city(),keys=new Set<number>(),entries=[...ch.entrances,...ka.entrances]
   const installed=registerMouths(model,metro.stations)
-  assert.equal(installed.size,70)
-  assert.equal([...installed.values()].filter(p=>!['akademicheskaya','profsoyuznaya'].includes(p.e.station)).length,56)
+  const orange=[...installed.values()].filter(p=>metro.lines[6].stations.some(s=>s.id===p.e.station))
+  assert.equal(installed.size,92)
+  assert.equal(orange.length,70)
+  assert.equal(orange.filter(p=>!['akademicheskaya','profsoyuznaya'].includes(p.e.station)).length,56)
   assert.equal(registerMouths(model,metro.stations),installed)
   let nodes=0
   for(const [i,j] of [[-2,4],[-3,4],[-3,5]]){

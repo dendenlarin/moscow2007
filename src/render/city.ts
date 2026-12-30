@@ -1,3 +1,4 @@
+import {greyEntrances} from './metro-street-grey.ts'
 import {entrances,byStairs} from '../metro/street.ts'
 import * as T from 'three'
 import {ground} from '../world/relief.ts'
@@ -169,6 +170,7 @@ export class City {
     }
     terminus(b,key,{decor:patch,plates:patch.plates})
     entrances(b,key,patch,patch.plates)
+    greyEntrances(b,key,patch,patch.plates)
     const occupied=roadside(b,key,patch,this.roads,this.world,patch.plates)
     const props=patch.props.length,parked=patch.cars.length
     for (const index of this.roads.grid.get(key)??[]) roadSegment(b,patch,this.roads,this.world,index)

@@ -7,7 +7,7 @@ import {railStation} from './petro-station.ts'
 import {komsomolets} from './komsomolets.ts'
 import {ground} from '../world/relief.ts'
 import {eachWall,Elevation,shell} from './architecture.ts'
-import {Batch,LIT,MASONRY} from './batch.ts'
+import {Batch,FELT,LIT,MASONRY} from './batch.ts'
 import type {Address} from './plates.ts'
 
 const cladding=0xe0ded4,stone=0x726763,brick=0x9d4e33
@@ -18,40 +18,56 @@ const grade=(a:Elevation,x=0,d=0)=>{
 }
 
 function lobby(b:Batch,f:Feature,plates?:Address[]){
-  shell(b,f,brick,0x645d54,0x756f64,MASONRY,13)
+  // Нижний ярус разбит по створкам. Сплошная оболочка закрыла бы дверь.
+  b.walls(f.p,3.2,f.height-3.2,brick,MASONRY,12.48,8)
+  b.plane(f.p,f.height+.015,0x756f64,FELT)
+  b.walls(f.p,f.height-.35,.38,0x645d54)
   eachWall(b,f.p,(a,w)=>{
     // Витражи и входы обращены к остановкам и торговым рядам.
     const entrance=a.turn>2.7||a.turn< -1.6
     const base=grade(a),y=base+.34
-    a.panel(0,base-.5,.015,w,.96,stone)
+    const baseWall=(l:number,r:number)=>{
+      a.masonry((l+r)/2,-.13,0,r-l,3.33,brick)
+      a.panel((l+r)/2,base-.5,.015,r-l,.96,stone)
+    }
     a.box(0,5.1,.69,w+2.9,3.54,1.56,cladding,0x837f75)
     a.box(0,4.96,.68,w+2.95,.16,1.61,0x454239)
     a.box(0,8.52,.68,w+3,.17,1.61,0x777b78)
     if(!entrance){
+      baseWall(-w/2,w/2)
       for(const s of [-1,1])a.panel(s*w*.2,2.4,.03,w*.29,1.87,0x333632)
       if(!plates)return
       a.box(0,base,.06,3.16,3.16,.22,0x645749)
       for(let j=-4;j<=4;j++)a.box(j*.31,base+.02,.17,.052,3.1,.039,0x271f1a)
       return
     }
-    const width=w-5.7
-    a.panel(0,y,.034,width,4.97-y,0x192832)
-    a.box(0,y-.29,.86,width+.46,.294,1.85,stone,0xb0a59b)
-    if(!plates)return
-    for(let i=0;i<2;i++){
-      a.box(0,base-.38-i*.21,2.1+i*.36,width+.46,.58,.38,stone,0xcac0b4)
+    const width=w-5.7,c=.355*width,gap=2.24
+    // Два крайних проёма продолжаются через витраж, цоколь и крыльцо.
+    for(const [l,r] of [[-w/2,-c-gap],[-c+gap,c-gap],[c+gap,w/2]]){
+      baseWall(l,r)
+      const left=Math.max(l,-width/2),right=Math.min(r,width/2),x=(left+right)/2
+      a.panel(x,y,.034,right-left,4.97-y,0x192832)
+      a.box(x,y-.29,.86,right-left,.294,1.85,stone,0xb0a59b)
+      if(plates)for(let i=0;i<2;i++)
+        a.box(x,base-.38-i*.21,2.1+i*.36,right-left,.58,.38,stone,0xcac0b4)
+    }
+    if(!plates){
+      for(const k of [-1,1])a.panel(k*c,base,.034,2*gap,3.5,0x192832)
+      return
     }
     for(let k=0;k<4;k++){
       const side=k%2?-1:1,centre=side*width*(k<2?.13:.355)
-      a.panel(centre,y,.07,6.53,2.83,0x959b99)
+      if(k<2)a.panel(centre,y,.07,6.53,2.83,0x959b99)
+      else a.panel(centre,y+2.35,.07,6.53,.48,0x959b99)
       for(let j=0;j<6;j++){
+        if(k>=2&&j>0&&j<5)continue
         const x=centre+(j-2.5)*1.07
         a.panel(x,y+.13,.088,.964,2.28,0x183540)
         a.panel(x,y+.87,.093,.968,.066,0x9ba09d)
         a.box(x+.36,y+.68,.126,.041,.5,.088,0xd5dad0)
         a.panel(x,y+2.31,.1,.97,.415,0x2d3f40)
       }
-      a.sign(plates,centre,y+2.89,.12,4.81,.513,k<2?'ВЫХОД  В  ГОРОД':'ВХОД  В  МЕТРО',
+      a.sign(plates,centre,y+2.89,.12,4.81,.513,k<2?'НЕТ  ПРОХОДА':'ВХОД  В  МЕТРО',
         k<2?'#164677':'#146057','#f0ead8')
     }
     // Свой рисунок цветного стекла над дверями, без заимствования панно.

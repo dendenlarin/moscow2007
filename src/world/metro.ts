@@ -78,7 +78,10 @@ export function concourse(s:MetroStation,line:number,doors:Door[],height:Height,
   const sign=Math.sign(line),p=metroPoint(s,0,line)
   // Поперечный пол должен проходить над сводами высотой 3,38 м.
   const base=doors[0]??p
-  const y=pavilionWidth?height(base.x,base.z):Math.max(s.y+3.68,height(p.x,p.z)-4.08)
+  // На севере Бибирева склон опускается почти на два метра к краю
+  // перехода. Оставляем над проходом 3,28 м и толщину перекрытия.
+  const ceiling=s.line===9?Math.min(...doors.map(d=>height(d.x,d.z)-3.76)):Infinity
+  const y=pavilionWidth?height(base.x,base.z):Math.max(s.y+3.68,Math.min(height(p.x,p.z)-4.08,ceiling))
   const compact=Math.abs(line)-s.halfLength<16
   const top=line-sign*(compact?6.35:pavilionWidth?7.2:10.4),front=line-sign*passageHalf
   const gate=(top+front)/2
@@ -116,7 +119,8 @@ export function concourse(s:MetroStation,line:number,doors:Door[],height:Height,
       const length=Math.hypot(b.x-a.x,b.z-a.z),dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
       // За парапетом Академической до перехода бывает ещё 11 м.
       // Уклон заканчивается до перекрытия, под улицей идёт ровная площадка.
-      const run=s.id==='akademicheskaya'?Math.min(length,9.5):length
+      const run=s.id==='akademicheskaya'?Math.min(length,9.5):
+        s.line===9?Math.min(length,(a.y-b.y)*2.08):length
       const foot=run===length?b:pt(a.x+run*dx,b.y,a.z+run*dz)
       s.rooms.push({zone:'stairs',a,b:foot,half:stairHalf,height:hallHeight})
       if(foot!==b)s.rooms.push({zone:'passage',a:foot,b,half:stairHalf,height:hallHeight})

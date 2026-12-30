@@ -1,5 +1,6 @@
 import {clamp,dir} from '../math.ts'
 import {metroPoint,type Metro,type MetroEntrance,type MetroPoint,type MetroStation} from './metro.ts'
+import {deepDoor} from './metro-deep-doors.ts'
 import {ground} from './relief.ts'
 
 // Метры от верхней ступени или двери. Внутрь идём по u, поперёк по (uz,-ux).
@@ -9,6 +10,7 @@ export type MetroDoor=MetroPoint & {
 const radius=.31,margin=radius+.01
 
 function threshold(s:MetroStation,entry:MetroEntrance):MetroDoor{
+  if(s.plan)return deepDoor(s,entry)
   const {inside,outside}=entry
   const shared=inside.x===outside.x&&inside.z===outside.z
   const dx=inside.x-s.x,dz=inside.z-s.z
@@ -32,7 +34,7 @@ function threshold(s:MetroStation,entry:MetroEntrance):MetroDoor{
     // У выреза свободны первые 15 см. Без верхней площадки оставляем
     // ещё 14 см до ступени, чтобы пройти перепад до доступного пола.
     const lip=s.id==='akademicheskaya'?-(.225+radius+.025):.12
-    const street=Math.min(shared?0:-.14,(lip-half*sin)/cos)
+    const street=Math.min(shared?0:s.line===9?-.32:-.14,(lip-half*sin)/cos)
     return {entry,...top,y:a.y,ux,uz,half,street,hall:shared?0:margin}
   }
 
@@ -48,6 +50,12 @@ function threshold(s:MetroStation,entry:MetroEntrance):MetroDoor{
   // Поперечный вход. Для разнесённых поз берём ближайший торец зала
   // со стороны улицы. У общего порога уже есть площадка за спиной.
   const {x:ux,z:uz}=dir(inside.heading)
+  if(s.id==='bibirevo'||s.id==='vladykino'){
+    // В Бибиреве у двух южных павильонов ступени идут по местной X.
+    // Во Владыкине на этом же уровне начинаются стеклянные ротонды.
+    const y=s.id==='bibirevo'?ground(entry.x,entry.z):inside.y
+    return {entry,x:entry.x,z:entry.z,y,ux,uz,half:1.9,street:-.32,hall:margin}
+  }
   const room=s.rooms.find(r=>r.zone==='passage'&&Math.abs((r.a.z+r.b.z)/2-v)<.01&&Math.abs(r.a.x-u)<=r.half)
   const back=room&&!shared?room.half+Math.sign(ux*s.tz-uz*s.tx)*(u-room.a.x):0
   const x=inside.x-back*ux,z=inside.z-back*uz

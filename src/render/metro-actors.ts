@@ -12,7 +12,7 @@ import type {Stage} from './stage.ts'
 import {MetroView} from './metro.ts'
 
 // Привязка в локальных координатах вагона. Проход напротив дверей свободен.
-const seats=[[1,4.32],[-1,-.38],[-1,5.2],[1,-4.76],[-1,-8.14],[1,8.35]]
+const seats=[[1,4.32],[-1,-.38],[-1,5.2],[1,-4.76],[-1,-4.14],[1,.75]]
 
 /** На открытой лестнице обе сцены используют одну камеру и один буфер глубины. */
 export class MetroActors {
@@ -48,15 +48,16 @@ export class MetroActors {
       this.behind=3.36*stage.zoom
     }else if(r){
       const {distance}=r.train.state(ride.elapsed)
-      const at=r.train.at(distance+(trip.cab?metroCars.at(-1)!+9.54:0))
+      const at=r.train.at(distance+(trip.cab?metroCars.at(-1)!:r.car))
       const sway=clamp(Math.min(ride.elapsed-1.35,r.duration-ride.elapsed-1.35)*.27,0,1)
       const bob=Math.sin(distance*.6)*sway*.012
       if(trip.cab){
-        camera.position.set(at.x,at.y+1.54+bob,at.z)
+        camera.rotation.set(-at.pitch,Math.PI-at.heading,0,'YXZ')
+        camera.position.set(-.39,1.54+bob,8.12).applyEuler(camera.rotation).add(at)
         yaw=at.heading+clamp(look.yaw,-1.13,1.13)
         pitch+=.122-at.pitch
       }else{
-        const seatCar=r.train.at(distance+r.car)
+        const seatCar=at
         const cabin=this.passengers
         if(cabin.parent!==scene)scene.add(cabin)
         cabin.position.set(seatCar.x,seatCar.y,seatCar.z)
@@ -76,8 +77,9 @@ export class MetroActors {
           poseSeated(body,this.clock,i*4.85)
         }
         camera.position.set(p.x,y+1.56+bob,p.z)
-        yaw+=p.heading
-        pitch+=.08-at.pitch*Math.cos(look.yaw)
+        const ahead=(p.x-seatCar.x)*Math.sin(seatCar.heading)-(p.z-seatCar.z)*Math.cos(seatCar.heading)
+        yaw+=p.heading+(ahead>0?Math.PI:0)
+        pitch+=.08-seatCar.pitch*Math.cos(yaw-p.heading)
       }
       camera.rotation.set(-pitch,-yaw,sway*.004*Math.sin(distance*.16),'YXZ')
       this.body.visible=false

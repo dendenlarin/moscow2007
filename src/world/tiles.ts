@@ -6,6 +6,7 @@ import {isFillingStation,stationBases} from './academic-fuel.ts'
 import {profSquareBases} from './prof-square.ts'
 import {academicBases} from './academic.ts'
 import {railBanks,lowerTracks,upperTracks} from './petro-rail.ts'
+import {alignPetroNorth} from './petro-north.ts'
 import {petroPaths} from './petro-paths.ts'
 import {railBases,excavation,pavelSite,kurskSteps} from './railways.ts'
 import {bridgeWay,luzhnikiRail} from './river-crossings.ts'
@@ -18,6 +19,14 @@ import { gridKey, segmentDistance2, type Vec } from '../math.ts'
 import { inFeature, patchHouses, SKYBRIDGE, type House, type Housing, type Volume, type Arcade } from './houses.ts'
 import { CELL } from './roads.ts'
 
+// Навесы встречных лестниц и две ротонды М9 в архиве записаны как
+// глухие одноэтажные дома. На улице им соответствуют проёмы с парапетами.
+const metroRoofs=new Map<number,number[]>([
+  [24772,[-2098.2,-16595.65]],[25115,[-2011.65,-16588.6]],
+  [25118,[-2013.9,-16349.7]],[25120,[-2090.65,-16352.25]],
+  [4162,[-1158.5,-14955.95]],[2929,[-928.85,-14862.6]],[2964,[-969,-14917.9]],
+  [17443,[-1848.6,-10932.55]],[17840,[-1915.75,-10702.15]]
+])
 const supports=[excavation,pavelSite,kurskSteps,...railBanks,...railBases,...fortressBases,...academicBases,...profSquareBases,...stationBases,...siteBases,...bases,...piers.map(p=>({p,x:portico.x,z:portico.z,height:portico.spring}))]
 export const CHUNK = 2048
 // Коллизии поездов, арок, ограждений и памятников нужны только в своём районе.
@@ -207,7 +216,10 @@ export class CityData {
       this.mapOnly&&row[0]!==HOUSE&&row[0]!==PATH ? undefined : decodeFeature(row,i*CHUNK,j*CHUNK)))
     if(housing)patchHouses(housing,layers,i*CHUNK,j*CHUNK)
     if(file==='-2_2')gagarinWalks(layers)
-    if(file==='-2_-5')layers.push(petroPaths(PATH))
+    if(file==='-2_-5'){
+      alignPetroNorth(layers)
+      layers.push(petroPaths(PATH))
+    }
     // Старый сплошной прямоугольник арки перекрывал центральный пролёт.
     // Два каменных устоя и выступы колонн зарегистрированы ниже.
     if(file==='-4_0')for(const layer of layers)for(const obj of layer){
@@ -230,6 +242,10 @@ export class CityData {
       if((o.kind===RAIL||o.kind===TRAMLINE||o.kind===PATH)&&bridgeWay(o.seed,o.x,o.z))continue
       // Архивная линия Кремля уже развёрнута в прясла с проходами.
       if(o.kind===WALL&&o.seed===wallSeed&&Math.abs(o.x)<600&&Math.abs(o.z)<600)continue
+      if(o.kind===HOUSE&&o.z< -10600&&!this.mapOnly){
+        const roof=metroRoofs.get(o.seed)
+        if(roof&&Math.abs(o.x-roof[0])<.2&&Math.abs(o.z-roof[1])<.2)continue
+      }
       if(o.kind===HOUSE&&leninskySite(o))o.height=6.9
       register(o)
     }

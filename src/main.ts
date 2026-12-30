@@ -15,6 +15,7 @@ import { Actors } from './render/actors.ts'
 import { Guide,Rain } from './render/guide.ts'
 import { StreetTransit } from './game/street-transit.ts'
 import { metroTrees } from './render/metro-trees.ts'
+import { registerDeepMouths } from './world/metro-deep-doors.ts'
 import { registerMouths } from './world/metro-south.ts'
 import { Commute } from './game/commute.ts'
 import { MetroActors } from './render/metro-actors.ts'
@@ -96,6 +97,9 @@ async function start(){
   if(spawn)hero.teleport(spawn.target)
   const trip=new Commute(hero)
   const mouths=registerMouths(model,trip.metro.stations)
+  registerDeepMouths(model,trip.metro.stations)
+  const sharedEntries=new Set([...mouths.values()].map(p=>p.e))
+  for(const s of trip.metro.stations)if(s.plan||s.id==='vladykino')for(const e of s.entrances)sharedEntries.add(e)
   stage.city.blocksMetroView=metroTrees(trip.metro.entrances,mouths)
   const metroStart=!invited&&!spawn&&trip.start(query.get('metro')??'',query.get('to'),Number(query.get('entrance')))
   let underground:MetroActors|undefined
@@ -146,7 +150,7 @@ async function start(){
     // Пока едем по тоннелю или стоим на платформе, город не запрашиваем.
     const door=hero.walking&&!hero.riding&&trip.floor?.zone!=='platform'?trip.paths.closest(p):undefined
     const near=door&&Math.abs(door.y-trip.y)<7.5?door:undefined
-    const open=near&&mouths.get(near.entry.seed)?.e===near.entry&&dist2(near,p)<(hero.inMetro?24:11)**2
+    const open=near&&sharedEntries.has(near.entry)&&dist2(near,p)<(hero.inMetro?24:11)**2
     const opening=open&&near&&stage.city.readyAt(near)?near:undefined
     if(hero.inMetro&&near&&!opening)stage.warmStreet(p)
     if(!hero.inMetro||opening){

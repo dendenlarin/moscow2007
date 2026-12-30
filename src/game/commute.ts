@@ -134,7 +134,7 @@ export class Commute {
       return 'C · '+(this.cab?'В салон':'В кабину')+'  ·  '+phase
     }
     const e=this.entrance
-    if(e)return 'В метро · '+e.name+'  /  Иди вперёд или нажми E'
+    if(e)return 'В метро · '+e.name+'  /  Иди через вход или нажми E'
     if(this.exit)return 'Выход в город  /  Иди к выходу или нажми E'
     if(hero.inMetro&&ride.action){
       const other=this.otherPlatform

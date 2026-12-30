@@ -7,11 +7,13 @@ import {clearOfRoads} from '../src/render/streets.ts'
 import {createMetro} from '../src/world/metro.ts'
 import {metroDoors,crossMetroDoor,type MetroDoor} from '../src/world/metro-doors.ts'
 import {pavilionPlan} from '../src/world/metro-pavilions.ts'
+import {registerDeepMouths} from '../src/world/metro-deep-doors.ts'
 import {registerMouths} from '../src/world/metro-south.ts'
 import {HOUSE} from '../src/world/tiles.ts'
 
 const metro=createMetro(),doors=metroDoors(metro.stations)
 registerMouths(model,metro.stations)
+registerDeepMouths(model,metro.stations)
 const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-7,a+' ≠ '+b)
 const free=()=>false
 function at(d:MetroDoor,along:number,side=0){
