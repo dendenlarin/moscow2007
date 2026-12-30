@@ -47,7 +47,7 @@ export class MetroPeople {
     this.cabin.traverse(release)
   }
 
-  update(scene:T.Scene,trip:Commute,eye:MetroPoint,low:boolean,opening:boolean,now:number){
+  update(scene:T.Scene,trip:Commute,eye:MetroPoint,low:boolean,opening:boolean,now:number,yaw?:number){
     if(opening){this.root.removeFromParent();return}
     const {metro,ride,cab}=trip,r=ride.metroRide,radius=low?27:48
     const station=r?(dist2(eye,r.train.from)<dist2(eye,r.train.to)?r.train.from:r.train.to):trip.station
@@ -56,6 +56,7 @@ export class MetroPeople {
     if(this.root.parent!==scene)scene.add(this.root)
     for(const slot of this.slots)slot.d=Infinity
     const own=r&&!cab?r.train.at(r.train.state(ride.elapsed).distance+r.car):undefined
+    const facing=!r&&yaw!==undefined,ux=facing?Math.sin(yaw):0,uz=facing?-Math.cos(yaw):0
     const offer=(car:Car,p:Passenger,style:number)=>{
       const up=.03*(1-p.seated)*clamp((1.91-Math.abs(p.x))/.45,0,1)
       // Человек с рюкзаком садится на край подушки, оставляя место за спиной.
@@ -66,7 +67,11 @@ export class MetroPeople {
       const a=this.slots[style],b=this.slots[style+8]
       const slot=!low&&!r&&b.d>a.d?b:a
       // Ближняя фигура на платформе не вытесняет попутчика в том же пальто.
-      const priority=own&&dist2(own,car)<.01&&Math.abs(p.z)<8.5?d-radius**2:d
+      // При одном экземпляре костюма прохожий за камерой мог вытеснить
+      // пассажира, пересекающего порог прямо перед наблюдателем.
+      const ahead=(point.x-eye.x)*ux+(point.z-eye.z)*uz
+      const priority=own&&dist2(own,car)<.01&&Math.abs(p.z)<8.5?d-radius**2:
+        facing&&(ahead<=0||ahead*ahead<.19*d)?d+radius**2:d
       if(priority>=slot.d)return
       slot.position.copy(point)
       slot.d=priority;slot.car=car;slot.pose=p
