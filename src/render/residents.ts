@@ -5,6 +5,7 @@ import {makePerson,poseImpactPerson,posePerson,poseWaitingPerson} from '../model
 import {makeYardBall,poseYardBall} from '../models/yard-ball.ts'
 import {movingCar,pedestrianImpact,type PedestrianImpact,type ImpactCar,type ImpactDriver} from '../game/pedestrian-impact.ts'
 import type {WalkerLine,Prop,Parked,Plant} from './streets.ts'
+import {clearWalk} from './sidewalk.ts'
 import type {Stage} from './stage.ts'
 
 /** Ограды и контуры проверены при сборке карты. Проёмы лестниц зависят
@@ -27,6 +28,8 @@ export function localWalks(lines:WalkerLine[],at:Vec,cars:Parked[],props:Prop[],
       if(props.some(p=>hit(p,p.kind==='stop'?(kind==='wait'?.55:2.55):
         p.kind==='flowers'||p.kind==='kiosk'?2.28:p.kind==='bench'||p.kind==='metro'?1.1:.25)))continue
     }
+    // На границе квартала линия может встретить предмет или машину соседа.
+    if(!kind&&!clearWalk(line,{props,cars,plants:trees}))continue
     lines[n++]=line
   }
   lines.length=n

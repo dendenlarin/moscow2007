@@ -124,6 +124,7 @@ node scripts/drive-check.mjs http://127.0.0.1:5173/
 node scripts/sprint-check.mjs http://127.0.0.1:5173/
 node scripts/travel-check.mjs http://127.0.0.1:5173/
 node scripts/levels-check.mjs http://127.0.0.1:5173/
+node scripts/wet-check.mjs http://127.0.0.1:5173/
 node scripts/performance-check.mjs http://127.0.0.1:5173/ 36 districts
 ```
 
