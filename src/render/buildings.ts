@@ -7,6 +7,7 @@ import {leninskyQuarter} from './leninsky-quarter.ts'
 import {schoolLaneHall} from './school-lane.ts'
 import {hospital} from './kanatchikova.ts'
 import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
+import {kotlovkaEastBuilding} from './kotlovka-east.ts'
 import {courtyardPassages} from './courtyard-passages.ts'
 import {frontage,storefronts} from './storefronts.ts'
 import {dubrovkaThree} from './dubrovka-three.ts'
@@ -223,6 +224,7 @@ export function farBuilding(b:Batch,f:Feature,world?:CityData) {
   if(custom(f)||kapitoly(b,f))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f)
+  if(kotlovkaEastBuilding(b,f))return
   if(cheryomushkiBuilding(b,f)||rioMall(b,f)||kanatchikovoStation(b,f))return
   if(profQuarterBuilding(b,f))return
   const first=b.index.length
@@ -248,6 +250,7 @@ export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?
   if(custom(f)||kapitoly(b,f,plates))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f,plates)
+  if(kotlovkaEastBuilding(b,f,plates))return
   if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates)||kanatchikovoStation(b,f,plates))return
   if(profQuarterBuilding(b,f,plates))return
   const offset=plates.length,first=b.index.length

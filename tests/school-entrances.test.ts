@@ -13,10 +13,11 @@ import {school} from '../src/render/schools'
 test('Академический — под всей шириной нижней ступени есть покрытие на рельефе',async()=>{
   const world=city()
   await world.load({x:-2600,z:6710},2250)
-  let count=0,doors=0,joined=0
+  let count=0,doors=0,joined=0,kotlovka=0
   for(let i=-34;i<=-9;i++)for(let j=37;j<=67;j++)for(const f of world.owned(gridKey(i,j))){
     if(f.kind!==HOUSE||!f.house||!(f.house.flags&EDUCATION))continue
-    count++
+    if(f.house.no==='20А'&&Math.hypot(f.x+1445.15,f.z-7545.05)<.04)kotlovka++
+    else count++
     const far=new Batch()
     farBuilding(far,f,world)
     assert.ok(!far.tile.includes(SLABS))
@@ -65,6 +66,7 @@ test('Академический — под всей шириной нижней
     }
   }
   assert.equal(count,55)
+  assert.equal(kotlovka,1,'Школа № 522 на Севастопольском проспекте входит в область проверки')
   assert.equal(doors,51)
   assert.equal(joined,doors)
 })
