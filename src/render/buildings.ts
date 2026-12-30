@@ -5,6 +5,8 @@ import {schoolLaneHall} from './school-lane.ts'
 import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
 import {courtyardPassages} from './courtyard-passages.ts'
 import {frontage,storefronts} from './storefronts.ts'
+import {kedrovaHouse} from './kedrova-six.ts'
+import {northBuilding} from './petro-north.ts'
 import {petroBuilding} from './petro.ts'
 import {kiosk} from './kiosks.ts'
 import {academicOffice} from './academic-offices.ts'
@@ -12,6 +14,7 @@ import {heroesMuseum} from './heroes-museum.ts'
 import {sevastopolets} from './sevastopolets.ts'
 import {morozko} from './morozko.ts'
 import {novator} from './novator.ts'
+import {rioMall} from './rio.ts'
 import {workshop} from './academic-workshop.ts'
 import {isFillingStation} from '../world/academic-fuel.ts'
 import {gasStation} from './academic-fuel.ts'
@@ -167,6 +170,7 @@ const academicSites=new Map<number,[string,string,typeof novator]>([
 // Назначение из плана имеет приоритет и над типовым фасадом, и над
 // витринами. Одинаковая развилка для ближнего и дальнего планов.
 function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
+  if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
   const flags=f.house?.flags??0
   if(flags&CURRENT&&f.house){
@@ -206,7 +210,7 @@ export function farBuilding(b:Batch,f:Feature,world?:CityData) {
   if(custom(f))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f)
-  if(cheryomushkiBuilding(b,f))return
+  if(cheryomushkiBuilding(b,f)||rioMall(b,f))return
   const first=b.index.length
   foundation(b,f)
   if(!purpose(b,f,world))skyline(b,f)
@@ -229,7 +233,7 @@ export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?
   if(custom(f))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f,plates)
-  if(cheryomushkiBuilding(b,f,plates))return
+  if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates))return
   const offset=plates.length,first=b.index.length
   const y=foundation(b,f)
   if(!purpose(b,f,world,plates)){

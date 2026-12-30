@@ -1,0 +1,366 @@
+import {area,inside,randomSequence,type Ring,type Vec} from '../math.ts'
+import {atFront,cellOf,front,isRio,rioLot} from '../world/rio.ts'
+import {ground} from '../world/relief.ts'
+import {CityData,type Feature} from '../world/tiles.ts'
+import {Elevation} from './architecture.ts'
+import {Batch,FELT,GLASS,GRAIN,OFFICE,SLABS,tint,type P3} from './batch.ts'
+import type {Address} from './plates.ts'
+import {clearOfRoads,groundY,paints,type Decor} from './streets.ts'
+import type {Roads} from '../world/roads.ts'
+
+const gold=0xc9a24c,silver=0xb9bdbb,brown=0x5d3528,stone=0xd5c7ab,dark=0x46514f,green=0x2f4d40,red=0xc22f2b
+const storey=4.2,roof=24.6,wingRoof=19.2
+type Station=Vec&{nx:number;nz:number;lean:number;at:number}
+
+/** Золотистый корпус в плане похож на корабль. Углы носа скругляем, стены
+ * к крыше расходятся. У стыка с низким крылом наклон сходит на нет. */
+function hull(points:number[],lean:number[],bow:number[],step:number){
+  const p:number[]=[],k:number[]=[],n=points.length/2
+  for(let i=0;i<n;i++){
+    const x=points[2*i],z=points[2*i+1]
+    if(!bow.includes(i)){p.push(x,z);k.push(lean[i]);continue}
+    const a=(i+n-1)%n,b=(i+1)%n
+    const cut=(j:number)=>{
+      const dx=points[2*j]-x,dz=points[2*j+1]-z,l=Math.hypot(dx,dz),t=Math.min(12,l*.48)/l
+      return [x+dx*t,z+dz*t]
+    }
+    const [ax,az]=cut(a),[bx,bz]=cut(b)
+    for(let q=0;q<=4;q++){
+      const t=q/4,u=1-t
+      p.push(u*u*ax+2*u*t*x+t*t*bx,u*u*az+2*u*t*z+t*t*bz)
+      k.push(lean[i])
+    }
+  }
+  const m=k.length,out:Station[]=[]
+  let at=0
+  const edge=(i:number)=>{
+    const a=(i+m)%m,b=(i+1+m)%m,dx=p[2*b]-p[2*a],dz=p[2*b+1]-p[2*a+1],l=Math.hypot(dx,dz)||1
+    return {dx,dz,l,nx:-dz/l,nz:dx/l}
+  }
+  for(let i=0;i<m;i++){
+    const e=edge(i),before=edge(i-1),after=edge(i+1),next=(i+1)%m
+    if(e.l<.02)continue
+    // У почти прямых стыков нормаль общая, у настоящих углов грань своя.
+    const join=(o:typeof e)=>{
+      if(o.nx*e.nx+o.nz*e.nz<.55)return [e.nx,e.nz]
+      const x=o.nx+e.nx,z=o.nz+e.nz,l=Math.hypot(x,z)
+      return [x/l,z/l]
+    }
+    const [ax,az]=join(before),[bx,bz]=join(after),count=Math.max(1,Math.round(e.l/step))
+    for(let q=0;q<=count;q++){
+      const t=q/count,x=ax+(bx-ax)*t,z=az+(bz-az)*t,l=Math.hypot(x,z)
+      out.push({x:p[2*i]+e.dx*t,z:p[2*i+1]+e.dz*t,nx:x/l,nz:z/l,lean:k[i]+(k[next]-k[i])*t,at:at+e.l*t})
+    }
+    at+=e.l
+  }
+  return out
+}
+
+const low=(s:Station)=>ground(s.x,s.z)
+function on(s:Station,y:number,gap=0):P3{
+  const base=low(s)+storey
+  const o=s.lean*Math.max(0,Math.min(1,(y-base)/(roof-base)))+gap
+  return [s.x+s.nx*o,y,s.z+s.nz*o]
+}
+const between=(a:Station,b:Station,t:number):Station=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,
+  nx:a.nx+(b.nx-a.nx)*t,nz:a.nz+(b.nz-a.nz)*t,lean:a.lean+(b.lean-a.lean)*t,at:a.at+(b.at-a.at)*t})
+
+/** Объёмные буквы на раме. Они читаются и со стороны улицы, и в дальнем плане. */
+function letters(a:Elevation,y:number,h:number){
+  const w=h*.62,t=h*.17,gap=h*.24
+  const line=(points:[number,number][],x:number)=>{
+    for(let i=1;i<points.length;i++)a.beam(x+points[i-1][0]*w,y+points[i-1][1]*h,0,x+points[i][0]*w,y+points[i][1]*h,0,t,red)
+  }
+  const left=-(w+gap)-w/2
+  line([[0,0],[0,1],[.6,1],[.95,.88],[.95,.62],[.6,.48],[0,.48]],left)
+  line([[0,1],[0,0],[1,1],[1,0]],-w/2)
+  line(Array.from({length:13},(_,i)=>[.5+.55*Math.sin(i*Math.PI/6),.5+.5*Math.cos(i*Math.PI/6)] as [number,number]),w/2+gap)
+  for(const x of [-1,0,1])for(const s of [-.3,.3]){
+    const u=x*(w+gap)+s*w
+    a.beam(u,y-1.9,-.42,u,y+h*.72,-.32,.1,0x555b5d)
+    a.beam(u,y-1.9,-2.1,u,y+h*.6,-.32,.08,0x555b5d)
+  }
+  a.beam(left-.4,y-.18,-.34,w*1.5+gap+.4,y-.18,-.34,.13,0x555b5d)
+}
+
+function skylight(b:Batch,x:number,z:number,ux:number,uz:number,length:number,r:number,y:number,near:boolean){
+  const count=near?20:5,sides=6
+  const p=(i:number,j:number):P3=>{
+    const t=length*i/count,q=Math.PI*j/sides,o=Math.cos(q)*r
+    return [x+ux*t-uz*o,y+Math.sin(q)*r*.42,z+uz*t+ux*o]
+  }
+  for(let i=0;i<count;i++)for(let j=0;j<sides;j++)
+    b.quad(p(i,j+1),p(i,j),p(i+1,j),p(i+1,j+1),j%2?0x8fa3ad:0x9db1b9,GLASS,.25,.25)
+  for(let j=0;j<sides;j++){
+    b.triangle([x,y,z],p(0,j),p(0,j+1),0x9db1b9)
+    b.triangle([x+ux*length,y,z+uz*length],p(count,j+1),p(count,j),0x9db1b9)
+  }
+}
+function dome(b:Batch,x:number,z:number,r:number,y:number,near:boolean){
+  const n=near?20:10,rows=near?4:2
+  const p=(i:number,j:number):P3=>{
+    const a=i*Math.PI*2/n,q=j*Math.PI/2/rows
+    return [x+Math.cos(a)*Math.cos(q)*r,y+Math.sin(q)*r*.38,z+Math.sin(a)*Math.cos(q)*r]
+  }
+  for(let i=0;i<n;i++)for(let j=0;j<rows;j++)
+    b.quad(p(i+1,j),p(i,j),p(i,j+1),p(i+1,j+1),(i+j)%2?0x8fa3ad:0xa6b9c0,GLASS,.25,.25)
+}
+
+/** Основной вход в скруглённом торце. Козырёк держат тяги. */
+function entrance(a:Elevation,width:number,title:string,plates?:Address[]){
+  const y=ground(a.x,a.z)
+  a.panel(0,y-.3,.16,width+1.1,storey,brown)
+  const n=Math.round(width/1.9)
+  for(let i=0;i<n;i++){
+    const x=width*((i+.5)/n-.5)
+    a.glass(x,y+.1,.2,width/n-.16,2.42,1,1,0x4c4742,OFFICE)
+    a.glass(x,y+2.64,.2,width/n-.16,.96,1,1,0x4c4742,OFFICE)
+    if(plates)a.box(x+(i%2?-.62:.62),y+1.02,.3,.05,.6,.08,0xc9c6bd)
+  }
+  a.ledge(0,y+3.72,1.7,width+2.2,.2,3.3,0xa9adac)
+  if(!plates)return
+  for(let x=-width/2;x<=width/2+.1;x+=width/4)a.beam(x,y+3.9,3.2,x,y+7.1,.35,.055,0x757a7a)
+  a.sign(plates,0,y+4.38,3.38,Math.min(7.2,width*.72),.74,title,'','#fff2cf','bold 34px Arial')
+}
+
+export function rioMall(b:Batch,f:Feature,plates?:Address[]){
+  if(!isRio(f))return false
+  const near=!!plates,q=[...f.p]
+  if(area(f.p)>0){
+    // Обход задаёт направление наружной нормали.
+    q.length=0
+    for(let i=f.p.length-2;i>=0;i-=2)q.push(f.p[i],f.p[i+1])
+  }
+  const index=(x:number,z:number)=>{
+    let best=0
+    for(let i=0;i<q.length;i+=2)if((q[i]-x)**2+(q[i+1]-z)**2<(q[best]-x)**2+(q[best+1]-z)**2)best=i
+    return [q[best],q[best+1]]
+  }
+  const A=index(-1221,6766),B=index(-1163,6827),C=index(-1021,6740),D=index(-1018,6729),E=index(-1022,6715)
+  const F=index(-1170,6596),G=index(-1181,6596),H=index(-1199,6603),I=index(-1204,6612),J=index(-1203,6623),K=index(-1119,6697)
+  // Продолжаем золотистую стену внутрь до задней границы. Это условный стык крыльев.
+  const ux=(K[0]-J[0]),uz=(K[1]-J[1]),vx=C[0]-B[0],vz=C[1]-B[1]
+  const t=((B[0]-K[0])*vz-(B[1]-K[1])*vx)/(ux*vz-uz*vx),M=[K[0]+ux*t,K[1]+uz*t]
+  const ship=[F,G,H,I,J,K,M,C,D,E],wing=[K,A,B,M]
+  const turn=(p:number[][],values:number[],bow:number[])=>{
+    if(area(p.flat())<0)return {p:p.flat(),values,bow}
+    return {p:[...p].reverse().flat(),values:[...values].reverse(),bow:bow.map(i=>p.length-1-i)}
+  }
+  const s=turn(ship,[3,3.2,3.2,3.2,3,.35,0,0,.2,.4],[0,1,2,3,4])
+  const outer=hull(s.p,s.values,s.bow,near?4:16)
+  b.level=0
+  const nose={x:(F[0]+J[0])/2-12,z:(F[1]+J[1])/2-8}
+  const side=(p:Station)=>{
+    const x=(p.x-front.x)*front.c+(p.z-front.z)*front.s,z=-(p.x-front.x)*front.s+(p.z-front.z)*front.c
+    return Math.abs(z)<1.4&&x>9&&x<112?x:-1
+  }
+  const rows=near?9:1
+  for(let i=1;i<outer.length;i++){
+    const l=outer[i-1],r=outer[i]
+    if(Math.abs(l.at-r.at)<.01)continue
+    const a=low(l),c=low(r),wall=Math.hypot(r.x-l.x,r.z-l.z)
+    const facade=side(between(l,r,.5))
+    const shop=facade>0||Math.hypot(l.x-nose.x,l.z-nose.z)<19
+    b.quad([l.x,a-1.2,l.z],[r.x,c-1.2,r.z],[r.x,c+storey+.1,r.z],[l.x,a+storey+.1,l.z],shop?brown:stone,GRAIN,wall/5,1)
+    if(shop){
+      const n=near?Math.max(1,Math.round(wall/1.9)):1
+      for(let k=0;k<n;k++){
+        const u=between(l,r,(k+.055)/n),v=between(l,r,(k+.945)/n)
+        const pane=(p:Station,h:number):P3=>[p.x+p.nx*.06,low(p)+h,p.z+p.nz*.06]
+        b.quad(pane(u,.36),pane(v,.36),pane(v,storey-.24),pane(u,storey-.24),0x59605d,OFFICE,1,2,i+k,0)
+      }
+    }
+    // Свес над витринами закрываем снизу, иначе стена видна как лист.
+    for(let k=0;k<rows;k++){
+      const y=(p:Station,n:number)=>low(p)+storey+(roof-low(p)-storey)*n/rows
+      const shade=tint(gold,near?.95+.026*((i*7+k*5)%5):1)
+      b.quad(on(l,y(l,k)),on(r,y(r,k)),on(r,y(r,k+1)),on(l,y(l,k+1)),shade)
+      if(near&&k)b.quad(on(l,y(l,k)-.025,.012),on(r,y(r,k)-.025,.012),on(r,y(r,k)+.025,.012),on(l,y(l,k)+.025,.012),0x9d7c36)
+    }
+    if(near)b.quad(on(r,low(r)+storey,.012),on(between(l,r,.985),low(r)+storey,.012),
+      on(between(l,r,.985),roof,.012),on(r,roof,.012),0x9d7c36)
+    // Лента окон обходит нос и заходит на обе стороны, дальше отдельные группы.
+    const distance=Math.hypot((l.x+r.x)/2-nose.x,(l.z+r.z)/2-nose.z)
+    const ribbon=distance<56,group=facade>66&&facade<79
+    if(ribbon||group){
+      const y=ribbon?18.9:17.4,n=near?Math.max(1,Math.round(wall/2)):1
+      b.quad(on(l,y-.1,.03),on(r,y-.1,.03),on(r,y+2.35,.03),on(l,y+2.35,.03),brown)
+      for(let k=0;k<n;k++){
+        const u=between(l,r,(k+.045)/n),v=between(l,r,(k+.955)/n)
+        b.quad(on(u,y,.06),on(v,y,.06),on(v,y+2.25,.06),on(u,y+2.25,.06),dark,OFFICE,1,2,i*3+k,2)
+      }
+    }
+  }
+  const top=(level:number):Ring=>outer.filter((p,i)=>!i||Math.hypot(p.x-outer[i-1].x,p.z-outer[i-1].z)>.05)
+    .flatMap(p=>{const [x,,z]=on(p,level);return [x,z]})
+  b.plane(top(roof),roof-.05,0x85857e,FELT)
+  const lx=front.c,lz=front.s
+  dome(b,nose.x+8*lx,nose.z+8*lz,9.5,roof-.05,near)
+  skylight(b,nose.x+23*lx,nose.z+23*lz,lx,lz,96,5.6,roof-.05,near)
+
+  // Низкое крыло гипермаркета. Панели длинные, над ними тёмный карниз.
+  const w=turn(wing,[0,0,0,0],[]).p
+  for(let j=0;j<w.length;j+=2){
+    const n=(j+2)%w.length,x=w[j],z=w[j+1],dx=w[n]-x,dz=w[n+1]-z,l=Math.hypot(dx,dz)
+    const inner=Math.hypot(x-K[0],z-K[1])<.1&&Math.hypot(w[n]-M[0],w[n+1]-M[1])<.1||
+      Math.hypot(x-M[0],z-M[1])<.1&&Math.hypot(w[n]-K[0],w[n+1]-K[1])<.1
+    if(inner)continue
+    const count=Math.max(1,Math.round(l/(near?6:30))),bands=near?6:1
+    for(let i=0;i<count;i++)for(let k=0;k<bands;k++){
+      const p=(m:number):[number,number]=>[x+dx*m/count,z+dz*m/count]
+      const [u,v]=p(i),[c,d]=p(i+1),g=ground(u,v),h=ground(c,d)
+      const y=(base:number,m:number)=>m?base+.8+(wingRoof-base-.8)*m/bands:base-1.2
+      const shade=k?tint(silver,near?.95+.03*((i*3+k*2)%4):1):tint(silver,.88)
+      b.quad([u,y(g,k),v],[c,y(h,k),d],[c,y(h,k+1),d],[u,y(g,k+1),v],shade)
+    }
+    const a=new Elevation(b,x+dx/2,z+dz/2,Math.atan2(-dz,dx))
+    a.box(0,wingRoof-.5,.12,l+.2,.95,.5,green)
+    if(near)for(let k=1;k<6;k++){
+      const h=ground(a.x,a.z)+.8+(wingRoof-ground(a.x,a.z)-.8)*k/6
+      if(k>1)a.panel(0,h-.025,.015,l,.05,0x8f9592)
+    }
+    const parking=Math.hypot(x-A[0],z-A[1])<.1&&Math.hypot(w[n]-K[0],w[n+1]-K[1])<.1||
+      Math.hypot(x-K[0],z-K[1])<.1&&Math.hypot(w[n]-A[0],w[n+1]-A[1])<.1
+    if(parking){
+      // Знак оси зависит от направления обхода. Вход остаётся у внутреннего угла.
+      const end=Math.sign((K[0]-a.x)*Math.cos(a.turn)-(K[1]-a.z)*Math.sin(a.turn))
+      entrance(a.at(end*(l/2-13),0),9.4,'НАШ ГИПЕРМАРКЕТ',plates)
+      if(plates){
+        const plate=a.at(end*(l/2-48),0)
+        plate.box(0,wingRoof+.44,-.35,17,2.8,.24,0x24544a)
+        plate.sign(plates,0,wingRoof+1.84,-.2,16.4,2.1,'НАШ ГИПЕРМАРКЕТ','#24544a','#fff4d0','bold 34px Arial')
+      }
+    }
+  }
+  b.plane(w,wingRoof-.1,0x7c7f7a,FELT)
+
+  // Торец смотрит на перекрёсток с Загородным шоссе.
+  const bow=outer.reduce((best,p)=>{
+    const score=(o:Station)=>-(o.nx*lx+o.nz*lz)
+    return score(p)>score(best)?p:best
+  },outer[0])
+  const door=new Elevation(b,bow.x,bow.z,Math.atan2(bow.nx,bow.nz))
+  entrance(door,8.6,'ВХОД',plates)
+  letters(door.at(0,-1.4),roof+1.9,4.6)
+  const facade=new Elevation(b,front.x+lx*60,front.z+lz*60,Math.atan2(-lz,lx))
+  letters(facade.at(22,-2.2),roof+1.9,4.6)
+  entrance(facade.at(-22,0),9.4,'РИО',plates)
+  if(plates){
+    const names:[number,number,number,string,string][]=[[8,15.1,11,'М.ВИДЕО','#b2221f'],[8,12.9,13,'ДЕТСКИЙ МИР','#214f86'],
+      [33,15.1,13,'СИНЕМА СТАР','#473068'],[33,12.9,11,'НАШ ДОМ','#386346']]
+    for(const [x,y,w,title,ink] of names)facade.sign(plates,x,y,1.45,w,1.45,title,'',ink,'bold 34px Arial')
+  }
+  b.level=null
+  return true
+}
+
+type Detail={decor:Decor;plates:Address[];roads:Roads;world:CityData}
+const corners:Vec[]=[]
+for(let i=0;i<rioLot.length;i+=2)corners.push({x:rioLot[i],z:rioLot[i+1]})
+const contains=(p:Vec,margin:number)=>[[0,0],[1,1],[1,-1],[-1,1],[-1,-1]]
+  .every(([x,z])=>inside(p.x+x*margin,p.z+z*margin,rioLot))
+// Ряд прямо у фасада, дальше пары рядов с проездами между ними.
+const rowsAt=[7.4,21.2,26.2,39.8,44.8,58.4,63.4,77,82,95.6]
+const keys=new Set<number>()
+for(let x=-1310;x<=-1110;x+=8)for(let z=6590;z<=6775;z+=8)keys.add(cellOf({x,z}))
+
+/** Верхняя площадка парковки, ограда, свет и пешеходы. Каждая деталь
+ * принадлежит только своей ячейке, чтобы соседние кварталы её не повторяли. */
+export function rioParking(b:Batch,key:number,detail?:Detail){
+  if(!detail||!keys.has(key))return
+  const {decor:d,plates,roads:g,world}=detail
+  const own=(p:Vec)=>cellOf(p)===key
+  const heading=Math.atan2(front.c,-front.s)
+  b.level=null
+  for(let r=0;r<rowsAt.length;r++){
+    const rnd=randomSequence(43043+r*97)
+    for(let i=-18;i<44;i++){
+      const chance=rnd(),model=rnd(),paint=rnd(),shift=rnd()-.5
+      const x=i*2.7,z=rowsAt[r],p=atFront(x,z)
+      if(Math.abs(x-38)<5.7&&r===0)continue
+      // Поперечный проезд ведёт от въезда к середине фасада.
+      if(Math.abs(x-38)<3.6||!contains(p,3.6)||world.blocked(p.x,p.z,3)||!clearOfRoads(g,p.x,p.z,2.6))continue
+      if(own(p)){
+        for(const s of [-1,1]){
+          const a=atFront(x+s*1.35,z-2.4),c=atFront(x+s*1.35,z+2.4)
+          if(s===-1||!own(atFront(x+2.7,z)))b.strip(a.x,a.z,c.x,c.z,-.03,-.03,.11,0xe5e0d0,GRAIN,.1,1)
+        }
+      }
+      // У фасада занято почти всё, у дальнего края остаются места.
+      if(chance>.62-r*.05||!own(p))continue
+      const spot=atFront(x+shift*.22,z+shift*.5)
+      d.cars.push({...spot,key:'rio:'+r+':'+i,kind:(['sedan','hatch','classic','wagon','suv','compact','sedan','trail'] as const)[Math.floor(model*8)],
+        color:paints[Math.floor(paint*paints.length)],heading:heading+(paint>.5?Math.PI:0),y:groundY-.08})
+    }
+  }
+  // Мощёная полоса между стоянкой и витринами. В слое карты здесь был газон.
+  for(let x=1;x<112;x+=3){
+    const p=atFront(x,3)
+    if(!own(p))continue
+    const u=atFront(x-1.5,3),v=atFront(x+1.5,3)
+    b.strip(u.x,u.z,v.x,v.z,-.026,-.026,6.4,0xd6b98e,SLABS,1.6,.75)
+  }
+  for(const z of [23.7,42.3,60.9,79.5])for(const x of [-14,14,50,74]){
+    const p=atFront(x+1.35,z)
+    if(own(p)&&contains(p,2)&&!world.blocked(p.x,p.z,2)&&clearOfRoads(g,p.x,p.z,1))
+      d.props.push({...p,kind:'lamp',heading:heading+Math.PI/2,y:-.03})
+  }
+  // Бетонный борт со стороны проезда и перила у спуска к торцу.
+  // У въездов с дорог оставлены разрывы.
+  const fence=(a:Vec,c:Vec,solid:boolean)=>{
+    const dx=c.x-a.x,dz=c.z-a.z,l=Math.hypot(dx,dz),n=Math.round(l/4),turn=Math.atan2(-dz,dx)
+    for(let i=0;i<n;i++){
+      const t=(i+.5)/n,p={x:a.x+dx*t,z:a.z+dz*t}
+      if(!own(p)||!clearOfRoads(g,p.x,p.z,3.4)||world.onPath(p.x,p.z,2.9))continue
+      const e=new Elevation(b,p.x,p.z,turn),w=l/n
+      b.level=ground(p.x,p.z)
+      if(solid){
+        e.box(0,-.5,0,w+.05,1.35,.34,0xa9a69e)
+        e.box(0,.83,0,w+.05,.09,.44,0xc0bcb1)
+      }else{
+        e.box(0,-.4,0,w+.05,.62,.3,0xa9a69e)
+        for(const h of [.62,.98])e.box(0,h,0,w,.05,.05,0xb9bebf)
+        e.box(-w/2,.2,0,.06,.84,.06,0xb9bebf)
+      }
+      d.obstacles.push({...p,w,d:.4,heading:-turn})
+    }
+    b.level=null
+  }
+  fence({x:-1303,z:6674},{x:-1226,z:6762.5},true)
+  fence({x:-1295,z:6666.5},{x:-1243,z:6632.5},false)
+  // Флагштоки у въезда со стороны Загородного шоссе.
+  for(let i=0;i<4;i++){
+    const p=atFront(-12+i*.4,33+i*4.2)
+    if(!own(p)||!contains(p,.6)||!clearOfRoads(g,p.x,p.z,.6))continue
+    b.level=ground(p.x,p.z)
+    b.box(p.x,-.2,p.z,.8,.5,.8,0xa9a69e)
+    b.beam([p.x,.2,p.z],[p.x,11.5,p.z],.11,0xd4d7d6)
+    d.obstacles.push({...p,w:.6,d:.6,heading:0})
+    b.level=null
+  }
+  // Подход от угла проезда к дверям в скруглённом торце.
+  const porch={x:-1189.5,z:6598.6},corner={x:-1207.2,z:6587.4}
+  const count=Math.ceil(Math.hypot(corner.x-porch.x,corner.z-porch.z)/3)
+  for(let i=0;i<count;i++){
+    const at=(t:number)=>({x:porch.x+(corner.x-porch.x)*t,z:porch.z+(corner.z-porch.z)*t})
+    const u=at(i/count),v=at((i+1)/count)
+    if(own(at((i+.5)/count)))b.strip(u.x,u.z,v.x,v.z,-.03,-.03,9.6,0xd6b98e,SLABS,2.4,.75)
+  }
+  const walk=(x:number,z:number,u:number,v:number,style:number)=>{
+    const a=atFront(x,z),c=atFront(u,v)
+    if(own(a))d.walks.push({a,b:c,style,phase:(style*.317)%1})
+  }
+  walk(4,2.3,34,2.3,1)
+  walk(96,2.7,44,2.7,4)
+  walk(48,1.5,78,1.5,6)
+  walk(35.8,8,35.8,34,2)
+  walk(40.2,50,40.2,12,5)
+  // Бесплатный автобус к метро упомянут в сообщении об открытии 2005 года.
+  // Место указателя выбрано у прохода, точных данных о посадке нет.
+  const stop=atFront(-1.5,6.5)
+  if(own(stop)&&!world.blocked(stop.x,stop.z,.6)&&clearOfRoads(g,stop.x,stop.z,.6)){
+    d.props.push({...stop,kind:'busSign',heading:heading-Math.PI/2,y:-.03})
+    const e=new Elevation(b,stop.x,stop.z,Math.atan2(-front.s,front.c))
+    e.sign(plates,0,ground(stop.x,stop.z)+1.62,.09,1.16,.42,'РИО — м. Академическая','#f2ead2','#7b2721')
+  }
+}
