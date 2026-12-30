@@ -4,11 +4,12 @@ import {ground} from '../world/relief.ts'
 import {CELL,type Roads} from '../world/roads.ts'
 import type {CityData} from '../world/tiles.ts'
 import archive from '../world/street-fixtures.json' with {type:'json'}
+import dated from '../world/street-fixtures-2012.json' with {type:'json'}
 import type {Batch} from './batch.ts'
 import {clearOfRoads,type Decor} from './streets.ts'
 
 type Kind='stop'|'bench'|'bin'|'kiosk'
-type Site=Vec&{kind:Kind;id:number;ring?:number[]}
+type Site=Vec&{kind:Kind;id:number;ring?:number[];onGround?:boolean}
 
 // Номер первичного объекта OSM сохраняется целиком. В одном квадрате
 // координата остановки и точка навеса могут иметь разные источники.
@@ -22,8 +23,10 @@ function add(site:Site){
 for(const key of ['shelter','bench','bin','kiosk'] as const){
   for(const [id,,x,z] of archive[key])add({id,x,z,kind:key==='shelter'?'stop':key})
 }
-// Киоск у Кедрова, 20. Отдельная запись от 11.05.2012.
-add({id:1748515475,x:-2813.8,z:7515,kind:'kiosk'})
+// Эти точки проверены по срезу 2012 года. Второе поле — версия узла OSM.
+for(const key of ['shelter','kiosk'] as const){
+  for(const [id,,x,z] of dated[key])add({id,x,z,kind:key==='shelter'?'stop':key,onGround:true})
+}
 for(const [id,,...ring] of archive.outline){
   // shop=kiosk также встречается на целом здании или торговом ряду.
   if(ring.length!==8||Math.abs(area(ring))>32)continue
@@ -38,7 +41,7 @@ function direction(g:Roads,p:Vec){
   return h+(side>0?1:-1)*Math.PI/2
 }
 
-/** Если точка 2009 года попала на полотно, не переносим её наугад.
+/** Если архивная точка попала на полотно, не переносим её наугад.
  * Проверяем всю ширину, в том числе углы на поворотах. */
 export function streetFixtures(b:Batch,key:number,d:Decor,g:Roads,world:CityData,reserved:Vec[]){
   const group=cells.get(key)
@@ -58,11 +61,13 @@ export function streetFixtures(b:Batch,key:number,d:Decor,g:Roads,world:CityData
       if(Math.abs(area(ring))<width*depth*.84)continue
     }
     const span=Math.ceil(width/.5),rows=Math.ceil(depth/.5)
-    let clear=true
+    let clear=true,y=.034
     for(let i=0;i<=span&&clear;i++)for(let j=0;j<=rows;j++){
       const a=width*(i/span-.5),c=depth*(j/rows-.5)
       const px=x+u*a-v*c,pz=z+v*a+u*c
-      if(!clearOfRoads(g,px,pz,.1)||world.blocked(px,pz,.1)||world.onPath(px,pz,.1,true)||world.onTrack(px,pz,.1)){
+      // За кромкой тротуара опускаем опоры до нижнего угла земли (baseTile).
+      if(site.onGround&&(i===0||i===span)&&(j===0||j===rows))y=Math.min(y,ground(px,pz)-ground(x,z)-.112)
+      if(!clearOfRoads(g,px,pz,.1)||world.blocked(px,pz,.1)||world.onPath(px,pz,.1,!site.onGround)||world.onTrack(px,pz,.1)){
         clear=false
         break
       }
@@ -70,7 +75,7 @@ export function streetFixtures(b:Batch,key:number,d:Decor,g:Roads,world:CityData
     if(!clear)continue
     reserved.push(site)
     if(!ring){
-      d.props.push({x,z,kind,heading,y:.034})
+      d.props.push({x,z,kind,heading,y})
       continue
     }
     // Свободно стоящий павильон по контуру. Без торговой марки и рекламы.

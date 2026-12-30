@@ -97,6 +97,17 @@ def boulevard(rows):
     return True
 
 
+def vinokurova_stop(rows):
+    # Винокурова, 7. Перед навесом 1819416118 сокращаем полосу
+    # расчётной сирени current_yards.py. Край со стороны дома остаётся.
+    old = [12, 9, 0, 31662, 20258, 7473, 137, 82]
+    new = [12, 9, 0, 31662, 20317, 7508, 78, 47]
+    if new in rows:
+        return 0
+    rows[rows.index(old)] = new
+    return round(hypot(*old[-2:]) / 10) - round(hypot(*new[-2:]) / 10)
+
+
 def crossings(graph):
     # Если ось пересекает звено между узлами, кодируем расстояние в см
     # вдоль улицы. Не дробим дорожный граф ради одной полосы разметки.
@@ -105,6 +116,11 @@ def crossings(graph):
     changed = False
     for edge, x, z in [
         (279170, -2588.7, 7628.0),  # Кедрова, OSM 480494114 от 02.09.2009
+        # Гримау × Дмитрия Ульянова на плане 31.12.2012.
+        # Северный переход уже есть в конце 281085.
+        (279861, -2746.2, 7006.8),  # 1187040303
+        (279071, -2742.1, 7024.9),  # 1187040424
+        (280394, -2724.0, 7019.7),  # 1187040442
     ]:
         link = streets[edge]
         a, b = points[link['a']], points[link['b']]
@@ -146,11 +162,13 @@ if __name__ == '__main__':
     moved |= restore(*data)
     moved |= boulevard(data[0])
     moved |= crossings(data[1])
-    if moved:
+    trimmed = vinokurova_stop(data[0])
+    if moved or trimmed:
         index = OUT / 'catalog.json'
         catalog = orjson.loads(index.read_bytes())
         layer = catalog['layers']['grounds']
         district = catalog['districts']['academic']['ground']
+        layer['academic']['yard_shrubsMetres'] -= trimmed
         for style, key, field in [(2, 'access', 'accessMetres'), (4, 'path', 'walkMetres')]:
             count, length = before[style]
             after, metres = total(data[0], style)
