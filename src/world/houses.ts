@@ -12,6 +12,7 @@ import {inside} from '../math.ts'
 export const CITY_YEAR=4, HAS_HEIGHT=8, LATER=16, STUDY=32, DISPUTED=64, RESIDENTIAL=128, INDUSTRIAL=256
 export const AGES=512,APPROX=1024,AGES_YEAR=2048,AGES_FLOORS=4096,TOWER=8192,WORKSITE=16384,CURRENT=32768
 export const GARAGE=65536,SCHOOL=131072,NURSERY=262144,COLLEGE=524288,RETAIL=1048576,SKYBRIDGE=2097152
+export const PLAN_2012=4194304
 export const EDUCATION=SCHOOL|NURSERY|COLLEGE
 export const outlineYear=(flags:number)=>[2009,2016,2026,2023][flags&3]
 export type DesignInfo = { design?:string;designYear?:number;entranceCount?:number;entranceYear?:number }
