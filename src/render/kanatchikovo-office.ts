@@ -94,6 +94,8 @@ export function kanatchikovoOffice(b:Batch,f:Feature,plates?:Address[]){
   // Ось X торца направлена от проезда.
   for(const y of [.66,3.7,7])for(const x of [.05,1.6])pane(north,x,y,.8,y<1?1.45:1.62,near)
   for(const y of [1.8,5.05])pane(north,-1.45,y,.8,1.68,near)
+  // С перрона над деревьями видны четыре окна верхнего этажа.
+  for(const x of [1.3,3.7,6.1,8.5])pane(back,x,6.88,1.15,1.85,near)
   porch(a,near)
 
   siding(a,-far,-L,low,near?[-29,-26,-23,-20,-17,-14.6,-13.5,-11.6]:[],near)
