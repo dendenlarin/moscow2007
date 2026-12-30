@@ -19,6 +19,7 @@ import { registerDeepMouths } from './world/metro-deep-doors.ts'
 import { registerMouths } from './world/metro-south.ts'
 import { Commute } from './game/commute.ts'
 import { MetroActors } from './render/metro-actors.ts'
+import { seesStreet } from './render/metro-camera.ts'
 import { Player } from './game/player.ts'
 import { Traffic } from './game/traffic.ts'
 import { Input } from './game/inputs.ts'
@@ -150,7 +151,8 @@ async function start(){
     // Пока едем по тоннелю или стоим на платформе, город не запрашиваем.
     const door=hero.walking&&!hero.riding&&trip.floor?.zone!=='platform'?trip.paths.closest(p):undefined
     const near=door&&Math.abs(door.y-trip.y)<7.5?door:undefined
-    const open=near&&sharedEntries.has(near.entry)&&dist2(near,p)<(hero.inMetro?24:11)**2
+    const open=near&&sharedEntries.has(near.entry)&&dist2(near,p)<(hero.inMetro?24:11)**2&&
+      (!hero.inMetro||seesStreet(near,p,trip.y))
     const opening=open&&near&&stage.city.readyAt(near)?near:undefined
     if(hero.inMetro&&near&&!opening)stage.warmStreet(p)
     if(!hero.inMetro||opening){
@@ -568,6 +570,7 @@ async function start(){
           acc-=step
         }
         if(wasInside!==hero.inMetro){
+          if(hero.inMetro&&stage.mode!=='chase')trip.look=stage.yaw
           stage.shadowDirty=true
           if(net.active)net.transmit()
           if(!hero.inMetro)persist()

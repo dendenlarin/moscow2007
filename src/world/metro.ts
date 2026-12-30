@@ -20,6 +20,7 @@ type Zone='platform'|'stairs'|'lobby'|'passage'
 export type MetroEntrance=Vec & {
   id:string; station:MetroId; name:string; seed:number
   inside:MetroPose; outside:MetroPose; returnDoor?:Vec
+  marker?:Vec // Архивный значок, если для поиска с улицы нужен фактический верх марша.
 }
 export type MetroFloor={y:number; ceiling:number; station:MetroId; name:string; zone:Zone}
 
@@ -69,7 +70,7 @@ export function station(id:MetroId,name:string,depth:number,north:Vec,south:Vec,
     rooms:[platform],walls:[],blocks,entrances:[]}
 }
 
-type Door=Vec & {seed:number; top?:Vec; bottom?:Vec}
+type Door=Vec & {seed:number; top?:Vec; bottom?:Vec; marker?:Vec}
 export const door=(seed:number,x:number,z:number,bottom?:Vec):Door=>({seed,x,z,bottom})
 
 // Один поперечный переход, турникеты и лестница к торцу острова.
@@ -128,7 +129,7 @@ export function concourse(s:MetroStation,line:number,doors:Door[],height:Height,
       outside=pose(s,pt(a.x-2.15*dx,0,a.z-2.15*dz),-dx,-dz)
     }
     outside.y=height(outside.x,outside.z)
-    s.entrances.push({id:s.id+'-'+seed,station:s.id,name:s.name,seed,x,z,inside,outside})
+    s.entrances.push({id:s.id+'-'+seed,station:s.id,name:s.name,seed,x,z,inside,outside,marker:d.marker})
   })
 }
 
@@ -188,12 +189,17 @@ function stationsFor(height:Height){
 
   const prof=station('profsoyuznaya','Профсоюзная',7,{x:-3549.2,z:7951.4},{x:-3634.9,z:8092.9},4.68,height)
   const west={x:-3555.4,z:7921.1},east={x:-3520.2,z:7942.8}
-  concourse(prof,-105.28,[door(17105,-3550,7911.6,west),door(55218,-3562.5,7933.7,west),
-    door(18216,-3514.2,7933.1,east),door(55206,-3527.4,7954.6,east)],height)
-  // В игре южнее границы района остались две точки 2009 года.
-  // На плане они ближе современных ступеней к оси перехода. Укорочен зал.
-  // 17147 на асфальте. Верх марша у фактической стойки М из render/land.ts.
-  concourse(prof,95.4,[{...door(17147,-3660.3,8105.9),top:{x:-3662.5,z:8104.5}},
+  // Сдвигаем оба конца вдоль поперечного перехода. У парапета остаётся
+  // место до бордюра и опор контактной сети на Профсоюзной улице.
+  const setback=(d:Door,side:number):Door=>{
+    const shift=(p:Vec)=>({x:p.x+side*prof.tz,z:p.z-side*prof.tx})
+    return {seed:d.seed,marker:{x:d.x,z:d.z},...shift(d.top??d),bottom:d.bottom&&shift(d.bottom)}
+  }
+  concourse(prof,-105.28,[door(17105,-3550,7911.6,west),setback(door(55218,-3562.5,7933.7,west),-1.65),
+    setback(door(18216,-3514.2,7933.1,east),1.75),setback(door(55206,-3527.4,7954.6,east),1.75)],height)
+  // На юге сохранён короткий зал по двум точкам 2009 года. Значок 17147
+  // стоит на асфальте, отсчёт сдвига от прежнего верха лестницы.
+  concourse(prof,95.4,[setback({...door(17147,-3660.3,8105.9),top:{x:-3662.5,z:8104.5}},-2.85),
     door(18073,-3628.5,8127.5)],height)
 
   // Оценка по направлению линии и двум наземным павильонам. Без пересадки на МЦК.
@@ -211,7 +217,10 @@ let streetDoors:MetroEntrance[]|undefined
 export function streetEntrance(x:number,z:number,seed:number){
   if(!(x>=-3700&&x<=-1900&&z>=4550&&z<=8150||x>=-741&&x<=-447&&z>=2090&&z<=3480))return
   streetDoors??=stationsFor(()=>0).flatMap(s=>s.id==='akademicheskaya'?[]:s.entrances)
-  return streetDoors.find(e=>e.seed===seed&&Math.abs(e.x-x)<.15&&Math.abs(e.z-z)<.15)
+  return streetDoors.find(e=>{
+    const p=e.marker??e
+    return e.seed===seed&&Math.abs(p.x-x)<.15&&Math.abs(p.z-z)<.15
+  })
 }
 
 function surface(s:MetroStation,x:number,z:number,nearY:number|undefined):MetroFloor|undefined {
