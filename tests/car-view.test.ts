@@ -1,8 +1,42 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {ParkedGrades,carVisibility} from '../src/render/car-view'
+import {PerspectiveCamera} from 'three'
+import {CarView,ParkedGrades,carVisibility,detailedNeighbor} from '../src/render/car-view'
 import {TRAFFIC_SNAPSHOT,TRAFFIC_VIEW} from '../src/game/traffic'
 import type {Roads} from '../src/world/roads'
+
+test('За камерой не собираем поток, но у краёв кадра оставляем тени и свет фар',()=>{
+  const view=new CarView(),camera=new PerspectiveCamera(60,1,.1,250)
+  camera.position.set(0,1,0)
+  camera.updateMatrixWorld()
+  view.update(camera)
+  assert.ok(view.visible(0,0,-45,false))
+  assert.ok(!view.visible(0,0,45,true))
+  assert.ok(view.visible(0,0,14,true))
+  assert.ok(!view.visible(0,0,14,false))
+  assert.ok(view.visible(34,0,-45,false))
+  assert.ok(!view.visible(70,0,-45,true))
+  camera.rotation.y=Math.PI
+  camera.updateMatrixWorld()
+  view.update(camera)
+  assert.ok(view.visible(0,0,45,true))
+  assert.ok(!view.visible(0,0,-45,true))
+  camera.position.set(0,72,0)
+  camera.rotation.set(-Math.PI/2,0,0)
+  camera.updateMatrixWorld()
+  view.update(camera)
+  assert.ok(view.visible(8,-4,6,false))
+})
+
+test('Детальная машина соседа сохраняется на границе смены модели',()=>{
+  for(const low of [true,false]){
+    const r=low?42:70
+    assert.ok(detailedNeighbor(r*r,low))
+    assert.ok(!detailedNeighbor((r+2)**2,low))
+    assert.ok(detailedNeighbor((r+2)**2,low,true))
+    assert.ok(!detailedNeighbor((r+9)**2,low,true))
+  }
+})
 
 test('Кузов и огни неизменны вблизи и плавно исчезают до края сетевого снимка',()=>{
   assert.ok(TRAFFIC_SNAPSHOT>TRAFFIC_VIEW)

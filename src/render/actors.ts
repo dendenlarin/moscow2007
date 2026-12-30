@@ -11,7 +11,7 @@ import {LineCars} from './line-cars.ts'
 import { clamp, dist2, TAU, type Vec } from '../math.ts'
 import type { Player } from '../game/player.ts'
 import type { Vehicle } from '../game/physics.ts'
-import {carVisibility,ParkedGrades} from './car-view.ts'
+import {CarView,carVisibility,detailedNeighbor,ParkedGrades} from './car-view.ts'
 import {signalRed,TRAFFIC_VIEW,type Traffic} from '../game/traffic.ts'
 import type { Stage } from './stage.ts'
 import {lampPower} from '../game/car-damage.ts'
@@ -92,7 +92,8 @@ export class Actors {
   private effects=new CarEffects()
   private current=''
   private playerBody=makePerson(0)
-  private friends:{car?:T.Group;key?:string;body?:T.Group;step:number;fx?:CarEffects}[]=[]
+  private friends:{car?:T.Group;key?:string;body?:T.Group;step:number;fx?:CarEffects;detailed?:boolean}[]=[]
+  private view=new CarView()
   private parkedGrades=new ParkedGrades()
   private autos=new Map<string,T.InstancedMesh>()
   private residents=new Residents()
@@ -125,15 +126,17 @@ export class Actors {
   }
 
   private car(v:Vehicle,player:boolean,brake:boolean,police:boolean,roll=0,pitch=0,friend=-1,parked=false,visibility=1,riders:0|1|2=parked?0:1){
+    const {x,z,heading:h}=v
+    const tilt=parked?this.parkedGrades.get(v,this.stage.roads):undefined
+    const level=tilt?.level??ground(x,z)
+    if(!player&&!this.view.visible(x,level+v.y,z,!parked&&(this.stage.night>.01||v.y< -2)))return
     const dents=v.dents??0
     const key=v.kind+':'+v.color+(v.kind==='bike'?':'+riders:'')
-    const {x,z,heading:h}=v
     // Между пакетами положение друга продолжаем по местному профилю.
     const ramp=player||friend>=0?crossingPose(this.stage.roads,x,z,h,v.kind):undefined
     const y=ramp?.y??v.y
     const size=CAR_SIZE[v.kind],cs=Math.cos(h),sn=Math.sin(h)
-    const tilt=parked?this.parkedGrades.get(v,this.stage.roads):undefined
-    const level=tilt?.level??ground(x,z),worldY=y+level
+    const worldY=y+level
     pitch+=tilt?.pitch??Math.atan(grade(x,z,sn,-cs,size.length*.64,this.stage.roads,y)+(ramp?.rise??0))
     roll+=tilt?.roll??Math.atan(grade(x,z,cs,sn,size.width*.88,this.stage.roads,y)+(ramp?.bank??0))
     if(player) {
@@ -147,7 +150,7 @@ export class Actors {
       this.playerCar.visible=true
       this.playerCar.position.set(x,worldY,z)
       this.playerCar.rotation.set(pitch,-h,roll,'YXZ')
-    } else if(friend>=0) {
+    } else if(friend>=0&&this.friends[friend].detailed) {
       const o=this.friends[friend]
       if(o.key!==key || !o.car){
         if(o.car)this.stage.scene.remove(o.car)
@@ -254,6 +257,7 @@ export class Actors {
     this.clock+=dt
     const m=hero.motion,stage=this.stage,city=stage.city
     const visible=stage.mode==='wide'||stage.zoom>1.3?138:98
+    this.view.update(stage.camera)
     for(const mesh of this.autos.values())mesh.count=0
     for(const d of this.allDecals)d.reset()
     if(this.playerCar)this.playerCar.visible=false
@@ -277,11 +281,14 @@ export class Actors {
     }
     this.friendCars.length=0
     for(const f of net.friends.values()){
-      if(f.id===net.driver||f.pose.f&(bitMetro|bitTransit)||dist2(f,m)>185**2)continue
+      const d2=dist2(f,m)
+      if(f.id===net.driver||f.pose.f&(bitMetro|bitTransit)||d2>185**2)continue
       const {x,y,z,h,k,c,f:flags}=f.pose
       const vx=flags&bitAway?0:f.pose.vx,vz=flags&bitAway?0:f.pose.vz
       const o=this.friends[f.slot]??={step:0}
       if(flags&bitFoot){
+        const height=y+ground(x,z)
+        if(!this.view.visible(x,height,z,false))continue
         if(!o.body){
           o.body=makePerson(f.slot+1)
           stage.scene.add(o.body)
@@ -289,16 +296,17 @@ export class Actors {
         const speed=Math.hypot(vx,vz)
         o.step+=speed*dt*3.2
         o.body.visible=true
-        o.body.position.set(x,y+ground(x,z),z)
+        o.body.position.set(x,height,z)
         o.body.rotation.y=-h
         posePerson(o.body,o.step,speed)
         this.shadows.add(x,y+.01,z,h,.79,.98,0x282426)
       }else {
         const vehicle={x,y,z,heading:h,kind:k,color:c,vx,vz,dents:f.pose.dents}
         this.friendCars.push(vehicle)
+        o.detailed=detailedNeighbor(d2,stage.lowDetail,o.detailed)
         this.car(vehicle,false,!!(flags&bitBrake),!!(flags&bitSiren),f.pose.lean??0,0,f.slot,false,1,
           k==='bike'&&net.passengerOf(f.id)?2:1)
-        o.fx!.update(k,dt,vx*Math.sin(h)-vz*Math.cos(h),0,stage.night,!!(flags&bitBrake),0,0,f.pose.dents)
+        if(o.car?.visible)o.fx!.update(k,dt,vx*Math.sin(h)-vz*Math.cos(h),0,stage.night,!!(flags&bitBrake),0,0,f.pose.dents)
       }
     }
     const lights=stage.materials.lights

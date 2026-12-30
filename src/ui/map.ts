@@ -12,6 +12,7 @@ import {HOUSE} from '../world/tiles.ts'
 import { drivable, type RoadPoint } from '../world/roads.ts'
 import type { Place } from '../world/places.ts'
 import { Atlas,flag,font,gold,paintRoute,pointer } from './cartography.ts'
+import { CityMap } from './city-map.ts'
 import { $,button,escapeText,icon,label,show } from './icon.ts'
 
 export function mapPanel(){
@@ -21,6 +22,7 @@ export function mapPanel(){
       <section id="map-panel" class="map-panel">
         <label class="search">${icon('find')}<input type="search" autocomplete="off" id="search" placeholder="Улица, дом или место" aria-label="Поиск по карте"></label>
         <div id="line-picker" hidden></div>
+        <div id="map-roster" class="scroll" aria-label="Игроки на карте" hidden></div>
         <div id="map-list" class="scroll"></div>
       </section>
       <button id="transit" data-do="transit" title="Показать рейсы и станции" aria-pressed="false">${icon('transit',20)} Транспорт</button>
@@ -29,6 +31,7 @@ export function mapPanel(){
       <div class="map-tools">
         ${button('myself','locate','К машине')}${button('fit','full','Вся Москва')}
         ${button('zoomIn','plus','Приблизить')}${button('zoomOut','minus','Отдалить')}
+        <button id="map-people" data-do="city-all" aria-controls="map-roster" aria-expanded="false" title="Показать всех игроков" aria-label="Показать всех игроков" hidden>${icon('friends')}<span id="map-player-count"></span></button>
       </div>
       <section id="destination" class="glass" hidden></section>
       <span class="scale" id="scale"></span>
@@ -43,6 +46,7 @@ const normal=cleanName
 const compact=()=>innerWidth<740 || innerHeight<500
 export class BigMap {
   private atlas:Atlas
+  private people:CityMap
   private hero:Player
   private journey:Journey
   private canvas:HTMLCanvasElement
@@ -74,12 +78,13 @@ export class BigMap {
     this.atlas=atlas
     this.hero=hero
     this.journey=j
+    this.people=new CityMap(atlas,hero)
     this.center={x:hero.motion.x,z:hero.motion.z}
     this.canvas=$<HTMLCanvasElement>('big-map')
     this.ctx=this.canvas.getContext('2d',{alpha:false})!
     this.search=$<HTMLInputElement>('search')
     this.toggleRelief(this.atlas.relief)
-    this.search.addEventListener('focus',()=>{this.ensureBook();this.list()})
+    this.search.addEventListener('focus',()=>{this.people.close();this.ensureBook();this.list()})
     this.search.addEventListener('input',()=>{this.ensureBook();this.list()})
     this.search.addEventListener('keydown',async e=>{
       if(e.key!=='Enter')return
@@ -95,7 +100,7 @@ export class BigMap {
     this.canvas.addEventListener('pointerdown',e=>{
       const p=this.cursor(e)
       this.search.blur()
-      if(compact())show('map-list',false)
+      if(compact()){this.people.close();show('map-list',false)}
       this.canvas.setPointerCapture(e.pointerId)
       this.pressed=p
       this.dragging=!!this.touch.size
@@ -380,12 +385,24 @@ export class BigMap {
   }
   action(type:string,i:number){
     switch(type){
+      case 'city-all':{
+        const view=this.people.toggle(this.wide-2*this.shift,this.tall)
+        if(view){this.center=view.center;this.k=view.k}
+        break
+      }
+      case 'city-player':{
+        const p=this.people.select(i)
+        if(p){this.center=p;this.k=Math.max(.4,this.k)}
+        if(compact()){this.people.close();show('map-list',false)}
+        break
+      }
       case 'transit':{
+        this.people.close()
         if(this.atlas.relief)this.toggleRelief(false)
         this.setLines(!this.lines)
         break
       }
-      case 'line':this.setLines(true,i);break
+      case 'line':this.people.close();this.setLines(true,i);break
       case 'relief':
         if(this.lines)this.setLines(false)
         this.toggleRelief(!this.atlas.relief)
@@ -490,15 +507,7 @@ export class BigMap {
       const pt=this.from(dest)
       flag(ctx,pt.x,pt.z,1.3)
     }
-    for(const f of this.atlas.net.friends.values()){
-      const pt=this.from(f)
-      ctx.beginPath();ctx.arc(pt.x,pt.z,7,0,Math.PI*2)
-      ctx.fillStyle=f.color;ctx.fill()
-      ctx.strokeStyle='#10161c';ctx.lineWidth=3;ctx.stroke()
-      ctx.lineWidth=4
-      ctx.strokeText(f.name,pt.x+11,pt.z-7)
-      ctx.fillText(f.name,pt.x+11,pt.z-7)
-    }
+    this.people.draw(ctx,p=>this.from(p),player,w-2*this.shift,h,this.markers,dest?this.from(dest):undefined)
     pointer(ctx,player.x,player.z,this.hero.motion.heading)
     if(this.preview&&this.probe){
       const q=this.from(this.probe)

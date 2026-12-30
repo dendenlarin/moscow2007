@@ -4,7 +4,7 @@ import type {Player} from '../game/player.ts'
 import type {Settings} from '../game/save.ts'
 import type {Driver,Traffic} from '../game/traffic.ts'
 import {bitAway,bitBoost,bitBrake,bitFoot,bitMetro,bitTransit,bitSiren,cleanName,cleanCode,defaultPath,netKinds,memberColor,patrolSignal,seatDistance,seatRange,moving,version,
-  type Destination,type Member,type Message,type Pose,type Race,type TrafficFrame,type Update,type Weather} from './protocol.ts'
+  type CityPlayer,type Destination,type Member,type Message,type Pose,type Race,type TrafficFrame,type Update,type Weather} from './protocol.ts'
 
 const rounded=(x:number)=>Math.round(x*100)/100
 export function snapshot(hero:Player,idle:boolean):Pose {
@@ -100,6 +100,8 @@ export class Online {
   id=0
   host=0
   members:Member[]=[]
+  cityPlayers:readonly CityPlayer[]=[]
+  private nextList=0
   friends=new Map<number,Friend>()
   driver=0
   passengerOf(id:number){return this.members.find(m=>m.driver===id)}
@@ -165,6 +167,7 @@ export class Online {
   private pulse=new RoomPulse()
   private lastCars=0
   private offset=0
+  private motionPing=0
   private token=''
   private targets=new Map<number,GuestCar>()
   private prevPos?:Vec
@@ -182,7 +185,7 @@ export class Online {
       if(!this.connected||this.driver||this.racing)return
       const c=this.targets.get(msg.id)
       if(!c||this.time<c.predictedUntil)return
-      if(this.send(msg))c.predictedUntil=this.time+clamp(this.ping+115,165,350)
+      if(this.send(msg))c.predictedUntil=this.time+clamp(this.motionPing+115,165,350)
     }
     try{this.nickname=cleanName(localStorage.getItem('msk09.name')??'')}catch{}
     this.entry=cleanCode(new URLSearchParams(location.hash.slice(1)).get('room')??'')
@@ -207,6 +210,11 @@ export class Online {
     if(!s||s.readyState!==WebSocket.OPEN||s.bufferedAmount>=16384)return false
     s.send(JSON.stringify(msg))
     return true
+  }
+  requestPlayers(now:number){
+    if(!this.connected||now<this.nextList)return
+    if(now-this.nextList>1500)this.cityPlayers=[]
+    this.nextList=now+(this.send({type:'players'})?1000:250)
   }
   start(atCenter=false){
     if(this.status!=='off'||this.entry||window.__cityFiles||!['http:','https:'].includes(location.protocol))return
@@ -300,6 +308,8 @@ export class Online {
         return
       }
       if(this.status!=='reconnecting'){
+        this.cityPlayers=[]
+        this.nextList=0
         this.setDriver()
         this.clearTraffic()
         this.status='reconnecting';this.attempts=0
@@ -356,9 +366,11 @@ export class Online {
     const active=this.active
     this.code=this.token=''
     this.setDriver()
-    this.host=this.id=this.online=this.ping=0
+    this.host=this.id=this.online=this.ping=this.motionPing=0
     this.prevPos=undefined
     this.members=[]
+    this.cityPlayers=[]
+    this.nextList=0
     this.friends.clear();this.targets.clear()
     this.status='off'
     this.sessionReady=false
@@ -401,6 +413,16 @@ export class Online {
       return
     }
     if(!this.active)return
+    if(u.type==='players'){
+      // Таблица и карта обновляются по замене массива. Пока все стоят,
+      // оставляем неизменными и строки, и отрисованный холст города.
+      if(u.players.length!==this.cityPlayers.length||u.players.some((p,i)=>{
+        const q=this.cityPlayers[i]
+        return p.id!==q.id||p.slot!==q.slot||p.name!==q.name||p.x!==q.x||p.z!==q.z||
+          p.h!==q.h||p.f!==q.f||p.driver!==q.driver
+      }))this.cityPlayers=u.players
+      return
+    }
     if(u.type==='impact'){
       if(!this.driver&&!this.racing)this.hero.roomImpact(u)
       return
@@ -454,8 +476,15 @@ export class Online {
         if(this.race)this.onRace(this.race)
       }else if(u.members)this.onChange()
     }else if(u.type==='pong'){
-      this.ping=Math.round(now-u.t)
-      this.offset=mix(this.offset,u.time+this.ping*.5-now,.55)
+      const rtt=now-u.t
+      if(!Number.isFinite(rtt)||rtt<0||!Number.isFinite(u.time))return
+      const previous=this.ping
+      this.ping=Math.round(rtt)
+      // Задержанный кадром pong виден в меню. Для движения ждём второго
+      // замера при скачке больше такта сервера, на старте даём целый снимок.
+      if(this.common&&(rtt>1000||rtt>Math.max(100,previous+50)))return
+      this.motionPing=this.ping
+      this.offset=mix(this.offset,u.time+rtt*.5-now,.55)
     }else if(u.type==='weather')Object.assign(this.settings,u.weather)
     else if(u.type==='pin'){
       this.pin=u.pin
@@ -508,7 +537,7 @@ export class Online {
   }
   update(now:number,dt:number,idle:boolean){
     if(!this.connected)return
-    const t=this.time-clamp((this.common?115:94)+this.ping*.23,95,210)
+    const t=this.time-clamp((this.common?115:94)+this.motionPing*.23,95,210)
     for(const f of this.friends.values())f.sample(t)
     const car=this.friends.get(this.driver)
     if(car)this.hero.ride(car.pose,dt)
@@ -518,7 +547,7 @@ export class Online {
       this.lastSend=now
     }
     const pulse=this.pulse.tick(now,document.hidden)
-    if(pulse==='ping')this.send({type:'ping',t:now})
+    if(pulse==='ping')this.send({type:'ping',t:performance.now()})
     if(pulse==='close'){
       const socket=this.socket
       if(this.common)this.interrupted()

@@ -95,6 +95,19 @@ test('Слабый, общий и обычный потоки разрежены
   }
 })
 
+test('Обычная задержка таймера сохраняет один шаг, длинный такт делится на части',t=>{
+  const traffic=new Traffic(avenues()),p=view()
+  traffic.reset(p)
+  const flow=t.mock.method(traffic['flow'],'begin')
+  let time=0
+  for(const [ms,count] of [[49,1],[50,1],[51,1],[55,1],[70,2],[100,2],[120,3]]){
+    const calls=flow.mock.callCount()
+    traffic.simulate([p],ms/1000,time)
+    time+=ms/1000
+    assert.equal(flow.mock.callCount()-calls,count,ms+' мс')
+  }
+})
+
 test('Пополнение за радиусом снимка, видимые машины не исчезают при езде и повороте камеры',()=>{
   const t=new Traffic(avenues()),p=view()
   t.reset(p)
