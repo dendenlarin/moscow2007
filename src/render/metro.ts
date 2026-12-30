@@ -109,7 +109,10 @@ class Signs{
     if(!this.context||!this.b.size)return
     const map=new T.CanvasTexture(this.context.canvas)
     map.colorSpace=T.SRGBColorSpace
-    parent.add(new T.Mesh(geometry(this.b,true),paint(map)))
+    // У двусторонних указателей каждая надпись уже обращена к своему потоку.
+    const material=paint(map)
+    material.side=T.FrontSide
+    parent.add(new T.Mesh(geometry(this.b,true),material))
   }
 }
 
@@ -239,7 +242,8 @@ function room(b:Batch,signs:Signs,r:MetroRoom,boards=b){
     }
     return
   }
-  flat(b,a.x-w,a.x+w,a.y,a.z,d.z,0xa9a399)
+  // На косых площадках Академической пол идёт вдоль тех же стен, что и потолок.
+  b.quad(at(0,-w,0),at(0,w,0),at(1,w,0),at(1,-w,0),0xa9a399)
   const inset=Math.sign(d.z-a.z)*.31
   for(let x=a.x-w+1.5;x<a.x+w-.5;x+=3.1)
     b.beam([x,a.y+h-.09,a.z+inset],[x,a.y+h-.09,d.z-inset],.165,light,LIT)
@@ -319,7 +323,11 @@ function stationModel(s:MetroStation,metro:Metro,material:T.MeshBasicMaterial,lo
     if(outside||!lobbyWall(b,s,w,low))wall(outside?lid:b,outside?undefined:signs,w,finish[s.id as keyof typeof finish].band)
   }
   for(const r of s.rooms){
-    if(r.zone==='platform'||s.id==='tretyakovskaya'&&tretyakovRoom(b,r,lid)||s.line===9&&crossRoom(b,r,lid))continue
+    if(r.zone==='platform'||s.id==='tretyakovskaya'&&tretyakovRoom(b,r,lid)||s.line===9&&crossRoom(b,r,lid,s))continue
+    if(s.id==='vladykino'&&r.zone==='stairs'){
+      const {x,y,z}=r.b,h=s.rooms.find(q=>q.zone==='lobby'&&q.a.z===z)!.height
+      new Elevation(b,x,z,0).panel(0,y+r.height,0,2*r.half,h-r.height,0xd7d4ca)
+    }
     if(!levels.has(r.a.y)&&lobbyRoom(b,signs,s,r,low))continue
     room(levels.has(r.a.y)?lid:b,signs,r,b)
   }

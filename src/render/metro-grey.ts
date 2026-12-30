@@ -156,16 +156,26 @@ export function greyPlatform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,metr
   return true
 }
 
-export function crossRoom(hall:Batch,r:MetroRoom,surface:Batch){
+export function crossRoom(hall:Batch,r:MetroRoom,surface:Batch,s:MetroStation){
   if(!transverse(r))return false
   const z=(r.a.z+r.b.z)/2,d=r.b.z-r.a.z
+  // В Бибиреве к поперечному маршу сбоку примыкает более низкая галерея.
+  // На севере её край захватывает несколько ступеней до ровной площадки.
+  const q=s.rooms.find(q=>q!==r&&(q.b.z===r.a.z||q.a.z===r.b.z))!
+  const end=q.b.z===r.a.z?r.a.z:r.b.z,left=q.a.x-q.half,right=q.a.x+q.half
   for(let j=1;j<r.profile.length;j++){
     const a=r.profile[j-1],v=r.profile[j],n=Math.max(1,Math.round(Math.abs(a.y-v.y)/.16))
     const b=a.y===v.y?hall:surface
     const dx=(v.x-a.x)/n,rise=(v.y-a.y)/n
+    const l=Math.max(left,a.x),u=Math.min(right,v.x)
+    if(l<u){
+      const top=(x:number)=>a.y+(x-a.x)*rise/dx+r.height,h=q.a.y+q.height
+      hall.quad([l,h,end],[u,h,end],[u,top(u),end],[l,top(l),end],0xddd8ca)
+    }
     for(let i=0;i<n;i++){
       const x=a.x+(i+.5)*dx,y=a.y+(i+.5)*rise
-      b.box(x,y-Math.abs(rise)-.04,z,dx,Math.abs(rise)+.04,d,0xada599,0,0xd7d0bc)
+      const base=x+dx/2>left&&x-dx/2<right?q.a.y-.04:y-Math.abs(rise)-.04
+      b.box(x,base,z,dx,y-base,d,0xada599,0,0xd7d0bc)
     }
     const p=(t:number,k:number,h:number):P3=>[mix(a.x,v.x,t),mix(a.y,v.y,t)+h,z+k*d/2]
     b.quad(p(0,-1,r.height),p(0,1,r.height),p(1,1,r.height),p(1,-1,r.height),0xddd8ca)

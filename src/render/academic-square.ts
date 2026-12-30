@@ -9,6 +9,7 @@ import {academic} from '../world/landmarks.ts'
 import {ground,relief} from '../world/relief.ts'
 import {streetFlight} from '../world/metro-south.ts'
 import {CELL} from '../world/roads.ts'
+import {lightbox,stairLintel,stairSides,streetSteps} from './metro-entrance.ts'
 import {Elevation} from './architecture.ts'
 import {Batch,GRAIN,LIT,SLABS,tint} from './batch.ts'
 import type {Address} from './plates.ts'
@@ -40,21 +41,20 @@ function stairs(b:Batch,p:typeof exits[number],detail?:Detail){
   a.box(0,.87,-5.32,5.95,.105,.32,granite)
   const [x,,z]=a.pt(0,0,5.26)
   b.level=ground(x,z)
-  a.box(0,-.32,5.43,5.91,.411,.56,granite,0xd5cdbf)
   if(!detail){
+    a.box(0,-.32,5.43,5.91,.411,.56,granite,0xd5cdbf)
     a.box(0,-1.7,0,5.97,.25,10.7,0x3e3734)
     b.level=null
     return
   }
   const drop=b.level-(streetFlight(relief,p.seed)?.bottom.y??(b.level-4.08))
-  const run=9.5,n=Math.round(drop/.155),rise=drop/n,tread=run/n
-  for(let i=0;i<n;i++){
-    const c=tint(0xb9b0a1,.97-i*.49/n)
-    a.box(0,-(i+1.5)*rise,5.26-(i+.5)*tread,5.9,rise+.004,tread+.001,tint(c,.73),c)
-    if(!i||i===n-1)a.box(0,-(i+.5)*rise,5.26-(i+.91)*tread,5.62,.012,.044,0xf2c24b)
-  }
+  stairLintel(a,-5.32,2.96,b.level-drop+3.28)
+  const run=9.5
+  streetSteps(a.at(0,5.26),2.95,run,drop,true)
+  stairSides(a.at(0,5.42),3.225,10.84,detail.plates)
   a.box(0,-drop-.21,-4.98,5.92,.196,1.49,0x847b70)
-  a.panel(0,-.48,-5.16,4.7,.105,0xffe6bc,LIT)
+  const back=a.at(0,-5.19)
+  a.panel(0,ground(back.x,back.z)-b.level-.42,-5.18,4.7,.105,0xffe6bc,LIT)
   for(const x of [-2.77,2.77]){
     for(let i=0;i<=6;i++)a.box(x,-drop*i/6-.1,5.26-run*i/6,.068,1.01,.068,steel)
     for(const h of [.91,.51]){
@@ -65,20 +65,12 @@ function stairs(b:Batch,p:typeof exits[number],detail?:Detail){
   const [mx,,mz]=a.pt(0,0,-5.55)
   detail.decor.props.push({x:mx,z:mz,y:.965,kind:'metro',heading:-p.rotation})
   if(p.seed===18820)detail.decor.walks.push(...academyWalks)
-  // Двухсторонняя табличка под буквой М. Вечером виден свет лестничного марша.
-  const level=ground(mx,mz)
-  b.level=level
-  a.box(0,2.09,-5.55,3.8,.59,.19,0x193e5d)
-  for(const turn of [0,Math.PI]){
-    const face=a.at(0,-5.55,turn)
-    face.sign(detail.plates,0,level+2.108,.104,3.735,.53,'АКАДЕМИЧЕСКАЯ','#154269','#fffbe1')
-    face.panel(0,2.61,.111,3.72,.035,0xf5dbc3,LIT)
-  }
-  for(const s of [-1,1]){
-    const side=a.at(3.065*s,0,Math.PI*s/2)
-    for(let n=-4;n<=4;n++)side.panel(n*1.14,-.27,.166,.024,1.12,granite)
-    side.sign(detail.plates,0,level+.36,.17,2.72,.33,s>0?'ВХОД  ←':'→  ВХОД','#164364','#fffbe1')
-  }
+  // Башмак стойки раньше свисал на 7 см за колпаком задней стенки.
+  b.level=ground(mx,mz)
+  lightbox(a,-5.55,.965,'Академическая',detail.plates)
+  const rear=a.at(0,-5.55,Math.PI)
+  rear.sign(detail.plates,0,b.level+2.105,.15,3.735,.53,'АКАДЕМИЧЕСКАЯ','#154269','#fffbe1')
+  rear.panel(0,2.605,.148,3.72,.035,0xf5dbc3,LIT)
   b.level=null
 }
 

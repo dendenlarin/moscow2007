@@ -238,6 +238,9 @@ export function tretyakovRoom(b:Batch,r:MetroRoom,lid=b){
     }
     const h=r.height
     b.quad([v.x,v.y+h,a],[v.x,v.y+h,d],[end,u.y+h,d],[end,u.y+h,a],0xe3dccd)
+    // У выхода к Ордынке уровень потолка меняется с 3,05 на 3,28 м.
+    if(!bridge&&j===p.length-1)
+      b.quad([end,u.y+h,a],[end,u.y+h,d],[end,u.y+3.28,d],[end,u.y+3.28,a],0xe3dccd)
     for(const side of sides){
       const z=(side===1?a:d)+side*.012,k=z+side*.145
       if(bridge)b.quad([v.x,v.y-.19,z],[end,u.y-.19,z],[end,u.y+h,z],[v.x,v.y+h,z],0xd1c9b9)
