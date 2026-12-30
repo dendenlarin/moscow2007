@@ -530,7 +530,7 @@ async function start(){
     if(!paused&&!loading&&!lost) {
       if(menu.visible){
         // У друзей транспорт продолжает движение, пока мы выбираем остановку.
-        if(net.connected&&hero.riding&&!hero.inMetro)trip.update(dt)
+        if(net.connected&&(hero.riding||hero.inMetro))trip.update(dt,net.time*.001)
         menu.draw(now)
       }
       else {
@@ -575,7 +575,7 @@ async function start(){
           if(net.active)net.transmit()
           if(!hero.inMetro)persist()
         }
-        trip.update(dt)
+        trip.update(dt,net.connected?net.time*.001:undefined)
         if(net.active){
           room.step()
           hero.wanted=0

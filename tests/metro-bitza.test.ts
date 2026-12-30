@@ -132,7 +132,7 @@ test('Ясенево — Новоясеневская. Оба пути, 64 дв�
       assert.equal(metro.board(r.departure.x,r.departure.z),r)
       assert.equal(metro.floor(r.arrival.x,r.arrival.z)?.station,r.to)
       close(distance(r.pose(r.duration),r.arrival),2.34)
-      const ride=new TransitRide(),frame={...r.departure,walking:true,metro,through:true}
+      const ride=new TransitRide(),frame={...r.departure,walking:true,metro:{board:metro.board,departure:()=>0},through:true}
       assert.ok(ride.interact(frame))
       ride.update(r.duration,frame)
       if(t.to===bi){

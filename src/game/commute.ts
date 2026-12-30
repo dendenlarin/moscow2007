@@ -1,4 +1,5 @@
-import {createMetro,type MetroId,type MetroEntrance,type MetroFloor,type MetroPose} from '../world/metro.ts'
+import {createMetro,type MetroId,type MetroEntrance,type MetroFloor,type MetroPose,type MetroRide} from '../world/metro.ts'
+import {metroTime} from '../world/metro-time.ts'
 import {tretyakovHint} from '../world/metro-tretyakov.ts'
 import {northBelt} from '../world/metro-north.ts'
 import {ground} from '../world/relief.ts'
@@ -13,6 +14,13 @@ export class Commute {
   readonly metro=createMetro()
   readonly paths=new MetroWalk(this.metro)
   readonly ride=new TransitRide()
+  readonly time=metroTime(this.metro)
+  now=0
+  private synced=false
+  private readonly service={
+    board:this.metro.board,
+    departure:(r:MetroRide)=>this.time.board(r.train,this.now)
+  }
   street?:StreetTransit
   floor?:MetroFloor
   cab=false
@@ -130,17 +138,18 @@ export class Commute {
     const {ride,hero}=this
     if(ride.metroRide){
       const seconds=Math.ceil(ride.metroRide.duration-ride.elapsed)
-      const phase=ride.elapsed<0?'Стоянка':seconds+' с'
+      const phase=ride.elapsed<0?'Отправление через '+Math.ceil(-ride.elapsed)+' с':seconds+' с'
       return 'C · '+(this.cab?'В салон':'В кабину')+'  ·  '+phase
     }
     const e=this.entrance
     if(e)return 'В метро · '+e.name+'  /  Иди через вход или нажми E'
     if(this.exit)return 'Выход в город  /  Иди к выходу или нажми E'
-    if(hero.inMetro&&ride.action){
+    if(hero.inMetro&&ride.boarding){
       const other=this.otherPlatform
       if(other)return other
-      const target=this.alight
-      return 'E · Сесть до станции «'+(target?.name??ride.boarding?.name)+'»'
+      const {train}=ride.boarding,run=this.time.at(train.from,train.side,this.now)!
+      if(!run.boarding)return 'Поезд до станции «'+train.to.name+'» через '+Math.ceil(run.wait)+' с'
+      return 'E · Сесть до станции «'+(this.alight?.name??ride.boarding.name)+'»  ·  '+Math.ceil(run.delta)+' с'
     }
     if(ride.hint)return (ride.action?'E · '+ride.action+'  /  ':'')+ride.hint
     if(hero.inMetro&&this.floor){
@@ -186,7 +195,11 @@ export class Commute {
     hero.walking=true
     hero.inMetro=!!r
     this.place(r?.departure??this.paths.start(e))
-    if(r)this.look=r.departure.heading+.97
+    if(r){
+      // Прямая ссылка открывает начало стоянки. Обычный спуск не меняет расписание.
+      this.now=this.time.start(r.train)
+      this.look=r.departure.heading+.97
+    }
     this.update(0)
     return true
   }
@@ -216,7 +229,7 @@ export class Commute {
     const {hero}=this,m=hero.motion
     const p:TransitFrame={x:m.x,y:this.y,z:m.z,heading:m.heading,walking:hero.walking}
     if(hero.inMetro){
-      p.metro=this.metro
+      p.metro=this.service
       p.through=this.through
     }
     else this.street?.frame(p)
@@ -230,9 +243,29 @@ export class Commute {
     this.follow()
     return true
   }
-  update(dt:number){
+  update(dt:number,roomTime?:number){
+    // В комнате у всех один график. Не переставляем пассажира в другой
+    // поезд, если он создал комнату прямо в пути или потерял связь.
+    const ride=this.ride
+    if(!ride.metroRide)this.synced=roomTime!==undefined
+    if(this.synced&&roomTime!==undefined){
+      if(ride.metroRide)dt=Math.max(0,roomTime-this.now)
+      this.now=ride.metroRide?this.now+dt:roomTime
+    }else{
+      this.synced=false
+      this.now+=dt
+    }
     if(!this.hero.walking&&!this.ride.active)return
-    this.ride.update(dt,this.frame())
+    // В фоне браузер может пропустить несколько станций. На каждой
+    // заново проверяем выбранную высадку и сохраняем остаток времени.
+    while(ride.metroRide&&dt>ride.metroRide.duration-ride.elapsed){
+      const left=ride.metroRide.duration-ride.elapsed
+      ride.update(left,this.frame())
+      this.follow()
+      if(!ride.metroRide)return
+      dt-=left
+    }
+    ride.update(dt,this.frame())
     this.follow()
   }
   private follow(){

@@ -3,17 +3,15 @@ import {clamp,dist2,ease,mix} from '../math.ts'
 import {acrossDoor,alongDoor} from '../game/metro-walk.ts'
 import type {MetroDoor} from '../world/metro-doors.ts'
 import type {Commute} from '../game/commute.ts'
-import {makePerson,posePerson,poseWaitingPerson,poseSeated} from '../models/street.ts'
+import {makePerson,posePerson} from '../models/street.ts'
 import type {Online} from '../net/client.ts'
 import {bitMetro,bitTransit} from '../net/protocol.ts'
-import {metroPoint,metroCars,trackOffset} from '../world/metro.ts'
+import {metroCars} from '../world/metro.ts'
 import {ground} from '../world/relief.ts'
 import type {Stage} from './stage.ts'
 import {MetroView} from './metro.ts'
 import {overheadBlend,streetBlend} from './metro-camera.ts'
-
-// Привязка в локальных координатах вагона. Проход напротив дверей свободен.
-const seats=[[1,4.32],[-1,-.38],[-1,5.2],[1,-4.76],[-1,-4.14],[1,.75]]
+import {MetroPeople} from './metro-people.ts'
 
 /** На открытой лестнице обе сцены используют одну камеру и один буфер глубины. */
 export class MetroActors {
@@ -21,12 +19,11 @@ export class MetroActors {
   get scene(){return this.view?.scene}
   private body=makePerson(0)
   private friends:{body:T.Group;steps:number}[]=[]
-  private waiting:T.Group[]=[]
-  private passengers=new T.Group()
+  private people=new MetroPeople()
   private behind=0
-  private clock=0
 
   leave(){
+    this.people.leave()
     this.view?.dispose()
     this.view=undefined
     this.behind=0
@@ -40,9 +37,7 @@ export class MetroActors {
     const reset=trip.look!==undefined
     const look=hero.inMetro?stage.chase.indoor(trip.look):{yaw:stage.yaw,pitch:0}
     if(hero.inMetro)trip.look=undefined
-    this.clock+=dt
     const y=trip.y
-    this.passengers.visible=!!r&&!trip.cab
     let yaw=look.yaw+(rear?Math.PI:0),pitch=look.pitch
     let outside=0
     if(!hero.inMetro){
@@ -66,24 +61,6 @@ export class MetroActors {
         pitch+=.122-at.pitch
       }else{
         const seatCar=at
-        const cabin=this.passengers
-        if(cabin.parent!==scene)scene.add(cabin)
-        cabin.position.set(seatCar.x,seatCar.y,seatCar.z)
-        cabin.rotation.set(-seatCar.pitch,Math.PI-seatCar.heading,0,'YXZ')
-        const amount=stage.lowDetail?3:seats.length
-        for(let i=0;i<Math.max(amount,cabin.children.length);i++){
-          if(i>=amount){cabin.children[i].visible=false;continue}
-          const [side,z]=seats[i]
-          if(!cabin.children[i]){
-            const body=makePerson(2*i+1)
-            body.position.set(side*1.035,0,z)
-            body.rotation.y=side*Math.PI/2
-            cabin.add(body)
-          }
-          const body=cabin.children[i] as T.Group
-          body.visible=true
-          poseSeated(body,this.clock,i*4.85)
-        }
         camera.position.set(p.x,y+1.56+bob,p.z)
         const ahead=(p.x-seatCar.x)*Math.sin(seatCar.heading)-(p.z-seatCar.z)*Math.cos(seatCar.heading)
         yaw+=p.heading+(ahead>0?Math.PI:0)
@@ -167,29 +144,8 @@ export class MetroActors {
       posePerson(body,slot.steps,speed)
     }
     const {x,z}=camera.position
-    view.update(x,z,stage.lowDetail,r,ride.elapsed,!!opening)
-    const station=!opening&&trip.metro.stations.find(s=>dist2(s,camera.position)<135**2)
-    let count=0
-    if(station){
-      for(const longitudinal of [-68,-58,-42,-37,-21,-8,5,12,24,33,45,56,69]){
-        const side=longitudinal%2===0?1:-1
-        // Оба пути линии у южных кромок разных островов. Ждут на северном.
-        const twin=station.id==='tretyakovskaya'
-        const localX=twin?-trackOffset(station)-3.07:side*(station.depth>40?station.halfWidth-1.6:3.12)
-        const point=metroPoint(station,localX,longitudinal+.45)
-        if(trip.metro.floor(point.x,point.z,station.y)?.zone!=='platform')continue
-        const d=dist2(point,camera.position)
-        if(d>(stage.lowDetail?29:51)**2||d<1.6)continue
-        const body=this.waiting[count]??=makePerson(count+2)
-        if(body.parent!==scene)scene.add(body)
-        body.visible=true
-        body.position.set(point.x,station.y,point.z)
-        body.rotation.y=-station.heading+(twin?1:side)*1.21
-        poseWaitingPerson(body,this.clock,longitudinal*.127)
-        count++
-      }
-    }
-    for(let i=count;i<this.waiting.length;i++)this.waiting[i].visible=false
+    view.update(x,z,stage.lowDetail,r,ride.elapsed,!!opening,trip.now)
+    this.people.update(scene,trip,camera.position,stage.lowDetail,!!opening,trip.now)
     const {renderer}=stage
     if(opening){
       const bg=scene.background,clear=renderer.autoClear
