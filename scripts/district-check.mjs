@@ -51,6 +51,11 @@ const tours={
     inion:'place=inion',library:'metro=profsoyuznaya&entrance=18073',
     northern:'metro=akademicheskaya&entrance=18820',das:'place=das',vavilova10:'address=Вавилова 10'
   },
+  'evidence-academic':{
+    north:'place=academy',transport:'place=tram',
+    central:'place=pushkin',hill:'place=hill',
+    phone:'place=academy'
+  },
   academic:{
     shvernika:'place=schoolLane',rink:'place=rinkCourt',home:'address=Новочерёмушкинская 23 к4',
     vavilova:'place=vavilovaCourt',hunter:'address=Профсоюзная 39',

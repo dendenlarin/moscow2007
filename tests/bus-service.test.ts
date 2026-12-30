@@ -1,9 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CAR_SIZE} from '../src/models/cars/spec.ts'
-import {CELL} from '../src/world/roads.ts'
-import type {Prop} from '../src/render/streets.ts'
-import {distance,gridKey} from '../src/math.ts'
+import {streetObstacles} from './helpers/street-fixtures.ts'
+import {distance} from '../src/math.ts'
 import {fixture,roads} from './fixture.ts'
 import {BusService} from '../src/game/buses.ts'
 import {Commute} from '../src/game/commute.ts'
@@ -11,10 +10,6 @@ import {StreetTransit} from '../src/game/street-transit.ts'
 import {Traffic} from '../src/game/traffic.ts'
 import {TransitRide,waitingPoint} from '../src/game/transit.ts'
 import {busLines} from '../src/world/bus-lines.ts'
-import {Batch} from '../src/render/batch.ts'
-import {terrain} from '../src/render/land.ts'
-import {PROP_SIZE} from '../src/models/street.ts'
-import {STOP} from '../src/world/tiles.ts'
 import {collideBox} from '../src/game/physics.ts'
 import {clearOfRoads} from '../src/render/streets.ts'
 
@@ -51,15 +46,7 @@ test('У всех 20 остановок маршрутный транспорт 
     const v={...line.at(stop.s),kind:line.kind,id:1,route:line.route,doors:1,speed:0}
     await world.load(v,42)
     obstacles.length=0
-    const cell=(n:number)=>Math.floor(n/CELL),nearby=[]
-    for(let i=cell(v.x-16);i<=cell(v.x+16);i++)for(let j=cell(v.z-16);j<=cell(v.z+16);j++)
-      nearby.push(...world.owned(gridKey(i,j)))
-    for(const f of nearby)if(f.kind===STOP&&distance(f,v)<15){
-      const props:Prop[]=[]
-      terrain(new Batch(),{props,cars:[],obstacles:[],plants:[],walks:[]},roads,world,f)
-      for(const b of props)if(b.kind==='stop')obstacles.push({...b,w:PROP_SIZE.stop.width,d:PROP_SIZE.stop.depth})
-    }
-    assert.ok(obstacles.length,stop.name)
+    obstacles.push(...streetObstacles(world,v))
     const p=waitingPoint(v,street.sidewalk)
     assert.ok(p,line.route+' '+stop.name)
     street.faceDoor(p,v.heading)

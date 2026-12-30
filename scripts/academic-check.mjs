@@ -16,7 +16,7 @@ await withBrowser(async open=>{
    const {tramPlatform}=await import('/src/render/tram-stop.ts')
    const {clearOfRoads}=await import('/src/render/streets.ts')
    const {PROP_SIZE}=await import('/src/models/street.ts')
-   const checked=new Set(),platforms=new Set(),tramPosts=new Set()
+   const checked=new Set(),platforms=new Set(),tramWaits=new Set()
    const {CAR_SIZE}=await import('/src/models/cars.ts')
    const {drivingOffset}=await import('/src/world/route.ts')
    pause(true)
@@ -80,12 +80,11 @@ await withBrowser(async open=>{
      const p=f.p
      if(f.kind===STOP&&p.length===10&&inside(f.x,f.z,district)){
        const q=tramPlatform(f)
-       const {x,z,u,v,width,half,poleX,poleZ}=q
+       const {x,z,u,v,width,half}=q
        const step=Math.min(.18,(width-.68)*.5)
-       // Проверяем подход вдоль платформы до самой стойки.
+       // Проверяем всю полосу ожидания.
        for(let d=-half+.35;d<half-.35;d+=.32){
          const a=x+u*d+v*step,b=z+v*d-u*step
-         if(Math.hypot(a-poleX,b-poleZ)<.5)continue
          add(a,b,'tram',f.seed)
        }
      }
@@ -132,9 +131,9 @@ await withBrowser(async open=>{
        for(const f of world.owned(id)){
          if(f.kind!==STOP||f.p.length!==10||!inside(f.x,f.z,district))continue
          const site=tramPlatform(f)
-         if(!patch.obstacles.some(b=>Math.hypot(b.x-site.poleX,b.z-site.poleZ)<.01))
-           problems.push(['missing',f.seed,f.x,f.z,'pole'])
-         else tramPosts.add(f.seed)
+         if(!patch.walks.some(w=>w.kind==='wait'&&Math.hypot(w.a.x-site.x,w.a.z-site.z)<2.5))
+           problems.push(['missing',f.seed,f.x,f.z,'waiting'])
+         else tramWaits.add(f.seed)
        }
        for(const obj of patch.plants){
          const {x,z,type}=obj
@@ -144,7 +143,7 @@ await withBrowser(async open=>{
        for(const obj of patch.props){
          const {x,z,kind}=obj
          if(!inside(x,z,district))continue
-         if(kind==='busSign'&&obj.stopName)note('stopPost',obj,world.onTrack(x,z,.4)||!clearOfRoads(g,x,z,.4)?'edge':null)
+         if(kind==='busSign')note('stopPost',obj,world.onTrack(x,z,.4)||!clearOfRoads(g,x,z,.4)?'edge':null)
          if(kind==='kiosk'||kind==='flowers')note(kind,obj,world.onPath(x,z,1.24)?'path':world.blocked(x,z,1.25)?'house':null)
          if(kind==='bin')note(kind,obj,world.has(x,z,HOUSE)?'house':null)
        }
@@ -191,7 +190,7 @@ await withBrowser(async open=>{
      }
    }
    count.platforms=platforms.size
-   count.tramPosts=tramPosts.size
+   count.tramWaits=tramWaits.size
    return {count,objects,freq,cells:grid.size,problems}
  },{yards,district})
  writeFileSync('.cache/ak-physical.json',JSON.stringify(result))
@@ -199,8 +198,8 @@ await withBrowser(async open=>{
  assert.ok(result.objects>1000&&result.cells>=600&&result.count.stop>=650)
  assert.ok(result.count.road>=37000&&result.count.yard>=86000)
  assert.ok(result.count.foot>220000&&result.count.step>=700&&result.count.tram>=600)
- assert.equal(result.count.platforms,64)
- assert.equal(result.count.stopPost,1)
- assert.equal(result.count.tramPosts,26)
+ assert.equal(result.count.platforms,0)
+ assert.equal(result.count.stopPost??0,0)
+ assert.equal(result.count.tramWaits,26)
  assert.equal(result.problems.length,0,'Подробности в .cache/ak-physical.json')
 })

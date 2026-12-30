@@ -20,22 +20,16 @@ function pavilion(m: Geometry, paint: number, trim: number) {
   for (let i = 0; i < 5; i++) m.box(0.489, 1.772 + 0.06 * i, -1.338, 0.533, 0.029, 0.023, dark)
 }
 
-export function kiosk(m: Geometry, label: Geometry) {
+// У архивной точки shop=kiosk часто нет данных об ассортименте.
+export function kiosk(m: Geometry) {
   pavilion(m, blue, tin)
   for (const s of [-1, 1]) {
-    const yaw = s * Math.PI / 2
     m.box(s * 1.562, 1.639, -0.248, 0.068, 1.429, 1.813, dark)
-    label.panel(sign.magazines, s * 1.602, 1.636, -0.248, 1.743, 1.359, 0, yaw)
-    for (const y of [1.315, 1.645, 1.974]) m.box(s * 1.607, y, -0.248, 0.022, 0.027, 1.75, tin)
     m.box(s * 1.614, 1.636, -0.247, 0.035, 1.403, 0.05, tin)
-    m.box(s * 1.664, 2.493, -0.243, 0.198, 0.263, 2.244, blue)
-    label.panel(sign.papers, s * 1.768, 2.486, -0.243, 2.201, 0.134, 0, yaw)
   }
   // Две витрины по сторонам от раздвижного окошка и откидной прилавок.
   for (const x of [-0.243, 0.793]) m.box(x, 1.621, 0.76, 0.08, 1.452, 0.092, tin)
-  label.panel(sign.magazines, -0.903, 1.623, 0.739, 1.225, 1.369)
   for (const y of [1.294, 1.619, 1.967]) m.box(-0.88, y, 0.771, 1.261, 0.026, 0.047, tin)
-  label.panel(sign.soda, 1.179, 1.622, 0.744, 0.662, 1.374)
   m.box(0.268, 1.45, 0.769, 0.954, 0.803, 0.062, dark)
   m.box(0.274, 1.41, 0.806, 0.865, 0.647, 0.028, 0x263336)
   m.box(0.277, 1.861, 0.784, 0.936, 0.061, 0.082, tin)
@@ -45,25 +39,11 @@ export function kiosk(m: Geometry, label: Geometry) {
   m.box(-0.052, 1.426, 0.857, 0.121, 0.035, 0.057, tin)
   m.box(0.276, 1.022, 0.954, 1.163, 0.088, 0.494, tin)
   m.box(0.276, 0.969, 1.17, 1.194, 0.067, 0.087, 0x2d5663)
-  m.box(0.285, 0.581, 0.793, 0.859, 0.489, 0.047, dark)
-  label.panel(sign.cards, 0.285, 0.581, 0.823, 0.797, 0.456)
-  for (const [x, w] of [[-0.922, 1.244], [1.18, 0.738]]) {
-    for (const s of [-1, 1]) m.beam([x + s * (w / 2 - 0.051), 0.203, 0.81], [x + s * (w / 2 - 0.051), 0.556, 1.303], 0.046, dark)
-    m.box(x, 0.843, 1.034, w, 0.884, 0.091, dark, 0.674)
-    label.panel(sign.magazines, x, 0.875, 1.074, w - 0.054, 0.832, 0.674)
-    m.box(x, 0.546, 1.345, w + 0.035, 0.064, 0.097, tin)
-  }
-  // Фальцевая крыша, вентиляционная шахта и широкая наклонная вывеска.
+  // Фальцевая крыша.
   m.box(0, 2.587, -0.126, 3.52, 0.343, 2.542, blue)
   m.box(0, 2.787, -0.139, 3.637, 0.135, 2.581, 0xdbe0d7)
   m.box(0, 2.861, -0.153, 3.517, 0.063, 2.414, 0x8fa8ac)
   for (let i = -3; i <= 3; i++) m.box(i * 0.486, 2.903, -0.164, 0.034, 0.049, 2.373, 0xc0caca)
-  m.box(0.954, 2.994, -0.802, 0.575, 0.234, 0.461, dark)
-  m.box(0.954, 3.13, -0.802, 0.677, 0.084, 0.6, tin)
-  for (const y of [2.979, 3.042]) m.box(0.954, y, -0.565, 0.532, 0.025, 0.041, tin)
-  m.box(0, 2.642, 1.196, 3.68, 0.626, 0.153, blue, 0.702)
-  label.panel(sign.press, 0, 2.695, 1.258, 3.568, 0.521, 0.702)
-  m.box(0, 2.391, 1.327, 3.617, 0.057, 0.108, 0xc0312e)
 }
 
 function bouquet(m: Geometry, x: number, z: number, y: number, height: number, color: number, accent: number) {
