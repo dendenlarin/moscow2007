@@ -1,3 +1,4 @@
+import {profQuarterBuilding} from './prof-quarter.ts'
 import {profSquare} from './prof-square.ts'
 import {metroPavilion} from './metro-pavilions.ts'
 import {gagarinBuilding} from './gagarin-houses.ts'
@@ -218,6 +219,7 @@ export function farBuilding(b:Batch,f:Feature,world?:CityData) {
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f)
   if(cheryomushkiBuilding(b,f)||rioMall(b,f)||kanatchikovoStation(b,f))return
+  if(profQuarterBuilding(b,f))return
   const first=b.index.length
   foundation(b,f)
   if(!purpose(b,f,world))skyline(b,f)
@@ -241,6 +243,7 @@ export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f,plates)
   if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates)||kanatchikovoStation(b,f,plates))return
+  if(profQuarterBuilding(b,f,plates))return
   const offset=plates.length,first=b.index.length
   const y=foundation(b,f)
   if(!purpose(b,f,world,plates)){
