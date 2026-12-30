@@ -1,4 +1,5 @@
 import {readData} from '../assets.ts'
+import {academicWestAddress} from './academic-west.ts'
 import {southAddress} from './cheryomushki-south.ts'
 import {kotlovkaEastAddress} from './kotlovka-east.ts'
 import {moskvaStoreAddress} from './moskva-store.ts'
@@ -58,6 +59,7 @@ export class AddressBook {
         kotlovkaEastAddress(address)
         simonovskyAddress(address)
         moskvaStoreAddress(address)
+        academicWestAddress(address)
         // Точный номер важнее всего. Если нет отдельного дома «10»,
         // первый корпус или строение показываем до дворовых корпусов.
         const first=no!==''&&(id===no+'с1'||id===no+'к1')
