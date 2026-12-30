@@ -28,6 +28,7 @@ import { CityData, HOUSE, PAVING, PITCH, type Feature } from '../world/tiles.ts'
 import { makeProp, type PropKind, PROP_SIZE } from '../models/street.ts'
 import {forecourt,drawAprons} from './forecourt.ts'
 import {plaza,onPlaza} from './plazas.ts'
+import {shvernikaRow} from './shvernika-15.ts'
 import { radialSights } from '../models/sights.ts'
 import { Batch, MEADOW, SLABS, tint } from './batch.ts'
 import { Plates,type Address } from './plates.ts'
@@ -221,6 +222,7 @@ export class City {
     stationYard(b,key,{decor:patch,roads:this.roads})
     railHomeYard(b,key,{decor:patch,roads:this.roads})
     this.park.decorate(patch,key)
+    shvernikaRow(b,key,patch,patch.plates)
     tramAlmaz(b,key,patch,this.roads,this.world)
     // Прореживаем тесные группы деревьев при пересечении скверов и полос вдоль улиц.
     const spacing=new Set<number>(),detail=patch.plants.length<125

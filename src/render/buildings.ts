@@ -30,6 +30,7 @@ import {heroesMuseum} from './heroes-museum.ts'
 import {redOffice} from './red-office.ts'
 import {sevastopolets} from './sevastopolets.ts'
 import {morozko} from './morozko.ts'
+import {slab} from './shvernika-15.ts'
 import {novator} from './novator.ts'
 import {rioMall} from './rio.ts'
 import {workshop} from './academic-workshop.ts'
@@ -218,6 +219,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
       return true
     }
   }
+  if(slab(b,f,plates))return true
   if(schoolLaneHall(b,f,!!plates))return true
   if(novoBuilding(b,f,plates))return true
   if(flags&GARAGE)garageRows(b,f,plates,world)
