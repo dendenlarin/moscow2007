@@ -216,7 +216,6 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
     b.plane(p,h,0x908e88,FELT)
     return true
   }
-  if(zelinsky(b,f,plates))return true
   const flags=f.house?.flags??0
   if(flags&CURRENT&&f.house){
     if(kiosk(b,f,plates))return true
@@ -234,7 +233,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
     const label=flags&COLLEGE?(f.house?.street==='Профсоюзная улица'?'ИНСТИТУТ':'КОЛЛЕДЖ'):
       f.height<5||!f.house?.no&&f.height<10?'':undefined
     school(b,f,!!(flags&NURSERY),plates,label,world)
-  }else return false
+  }else return zelinsky(b,f,plates)
   return true
 }
 
