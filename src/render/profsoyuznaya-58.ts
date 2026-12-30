@@ -54,16 +54,24 @@ function belts(a:Elevation,w:number){
   for(const y of sills)for(const t of [-.42,tall+.22])a.panel(0,y+t,.012,w,.055,seam)
 }
 
+/** Издали пояса стены идут встык: наложенный слой окон там рябит. */
+function distant(a:Elevation,w:number,count:number,top:number){
+  const low=sill-.6,high=low+step*floors
+  a.panel(0,-.3,0,w,low+.3,wall)
+  a.panel(0,low,0,w,high-low,wall,WINDOWS,count,floors)
+  a.panel(0,high,0,w,top-high,wall)
+}
+
 /** Продольная стена. Балконы только на стене, где они сняты. */
 function long(a:Elevation,w:number,near:boolean,flip:boolean,street:boolean){
   const x=(s:number)=>flip?w/2-s:s-w/2,row=columns(w)
-  a.panel(0,-.3,0,w,eave+.3,wall)
   if(!near){
-    a.panel(0,sill-.6,.03,w-1,step*floors,wall,WINDOWS,row.length,floors)
-    if(street)for(const [s,t] of row)if(t)a.panel(x(s),sill+step-.85,.06,2.9,step*4-.4,tint(olive,1.15),PARAPET,8,4)
+    distant(a,w,row.length,eave)
+    if(street)for(const [s,t] of row)if(t)a.panel(x(s),sill+step-.85,.4,2.9,step*4-.4,tint(olive,1.15),PARAPET,8,4)
     a.panel(0,eave,.5,w,.22,cover)
     return
   }
+  a.panel(0,-.3,0,w,eave+.3,wall)
   belts(a,w)
   row.forEach(([s,t],i)=>{
     if(i)a.panel((x(s)+x(row[i-1][0]))/2,.45,.012,.05,eave-.45,seam)
@@ -88,8 +96,9 @@ function long(a:Elevation,w:number,near:boolean,flip:boolean,street:boolean){
   for(let s=1;s<w;s+=2.4)a.panel(x(s),eave+.2,.42,.035,.62,0x5b5148)
 }
 
-function gable(a:Elevation,w:number,h:number){
-  a.panel(0,-.3,0,w,edge+.3,wall)
+function gable(a:Elevation,w:number,h:number,distantWindows:boolean){
+  if(distantWindows)distant(a,w,3,edge)
+  else a.panel(0,-.3,0,w,edge+.3,wall)
   const p=(x:number,y:number):P3=>a.pt(x,y,0)
   a.b.triangle(p(-w/2,edge),p(w/2,edge),p(0,h),wall)
 }
@@ -158,7 +167,7 @@ export function novyeHomes(b:Batch,f:Feature,plates?:Address[]){
   eachWall(b,f.p,(a,w,i)=>{
     const side=i/2
     if(w<20){
-      gable(a,w,h)
+      gable(a,w,h,!near&&side===(n===1?0:3))
       if(near&&n===1&&side===0)first(a,w,plates!)
       else if(near&&n===2&&side===3)second(a,w)
       // Дальние торцы не сняты, поэтому гладкие.
