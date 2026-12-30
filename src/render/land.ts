@@ -15,8 +15,8 @@ import {FACET,ground,relief,DATUM} from '../world/relief.ts'
 import {gridKey} from '../math.ts'
 import {yardAsphalt,tramSlab,rampLength} from '../world/access.ts'
 import { area, clamp, inside, randomSequence, segmentDistance2, type Vec } from '../math.ts'
-import {ONE,type Roads} from '../world/roads.ts'
-import { GRASS, KIOSK, LOT, METRO, PARK, PATH, PAVING, PITCH, RAIL, STOP, TRAMLINE, TREE, WALL, WATER, WORKS, YARD, type CityData, type Feature } from '../world/tiles.ts'
+import type {Roads} from '../world/roads.ts'
+import { GRASS, LOT, METRO, PARK, PATH, PAVING, PITCH, RAIL, STOP, TRAMLINE, TREE, WALL, WATER, WORKS, YARD, type CityData, type Feature } from '../world/tiles.ts'
 import { ASPHALT, Batch, FIELD, GRAIN, MEADOW, RIPPLE, SLABS, tint, white, type Paint } from './batch.ts'
 import { clearOfRoads, type Decor } from './streets.ts'
 
@@ -146,88 +146,50 @@ export function terrain(b: Batch, decor: Decor, g: Roads, city: CityData, f: Fea
       }
     }else if(!f.style||!city.blocked(f.x,f.z,.91)&&clearOfRoads(g,f.x,f.z,1.1))
       decor.plants.push({x:f.x,z:f.z,r:3.18+rnd()*1.34,seed,type:Math.max(0,f.style-1)})
-  } else if(kind===STOP || kind===METRO || kind===KIOSK) {
-    if(kind===METRO&&replacesMarker(f))return
-    if(kind===STOP&&p.length===10)return // Платформы трамвая собираются с табличками в roadside.
-    if(kind===METRO&&(metroExit(f.x,f.z,f.seed)||Math.hypot(f.x-2095.8,f.z-843.1)<35))return
-    if(kind===METRO){
-      const mouths=relief&&southMouths(relief,f.x,f.z,f.seed)
-      if(mouths){
-        for(const p of mouths)southMouth(b,p,decor)
-        return
+  } else if(kind===STOP&&p.length===2){
+    // Точка маршрута определяет, где ждут пассажиры. Только отметка
+    // самого сооружения в street-fixtures даёт навес и препятствие.
+    const near=g.nearest(f,80,(_,attr)=>(attr&15)<=6)
+    if(!near||!g.courts?.paint.has(near.id))return
+    const h=near.heading,side=(f.x-near.x)*Math.cos(h)+(f.z-near.z)*Math.sin(h)>0?1:-1
+    const u=-side*Math.sin(h),v=side*Math.cos(h)
+    const count=f.stopName?.includes('Метро')?3:1+seed%2
+    for(let i=0;i<count;i++){
+      const along=[.87,2.88,-1.23][i],front=i===1?.4:1.45
+      const x=f.x+u*along-v*front,z=f.z+v*along+u*front
+      if(city.blocked(x,z,.39)||city.onTrack(x,z,.39)||city.onPath(x,z,.39,true)||!clearOfRoads(g,x,z,.39))continue
+      const id=seed+i*103
+      decor.walks.push({a:{x,z},b:{x:x-v-u*.42,z:z+u-v*.42},phase:(id%97)/97,kind:'wait',style:1+id%7})
+    }
+  } else if(kind===METRO) {
+    if(replacesMarker(f)||metroExit(f.x,f.z,f.seed)||Math.hypot(f.x-2095.8,f.z-843.1)<35)return
+    const mouths=relief&&southMouths(relief,f.x,f.z,f.seed)
+    if(mouths){
+      for(const p of mouths)southMouth(b,p,decor)
+      return
+    }
+    const entry=streetEntrance(f.x,f.z,f.seed)
+    if(entry){
+      const stairs=streetFlight(relief,f.seed)
+      if(stairs?.e.id===entry.id){southMouth(b,stairs,decor);return}
+      if(pavilionAt(city,entry))return
+      const {x,z,heading:h}=entry.outside
+      for(const side of [1,-1]){
+        const u=x+side*1.86*Math.cos(h)-1.48*Math.sin(h),v=z+side*1.86*Math.sin(h)+1.48*Math.cos(h)
+        if(city.blocked(u,v,.64)||!clearOfRoads(g,u,v,.56))continue
+        decor.props.push({x:u,z:v,y:.043,kind:'metro',heading:h})
+        break
       }
-      const entry=streetEntrance(f.x,f.z,f.seed)
-      if(entry){
-        const stairs=streetFlight(relief,f.seed)
-        if(stairs?.e.id===entry.id){southMouth(b,stairs,decor);return}
-        if(pavilionAt(city,entry))return
-        const {x,z,heading:h}=entry.outside
-        for(const side of [1,-1]){
-          const u=x+side*1.86*Math.cos(h)-1.48*Math.sin(h),v=z+side*1.86*Math.sin(h)+1.48*Math.cos(h)
-          if(city.blocked(u,v,.64)||!clearOfRoads(g,u,v,.56))continue
-          decor.props.push({x:u,z:v,y:.043,kind:'metro',heading:h})
-          break
-        }
-        return
-      }
+      return
     }
     const near=g.nearest(f,80,(_,attr)=>(attr&15)<=6)
     if(!near)return
-    const h=near.heading, d=(f.x-near.x)*Math.cos(h)+(f.z-near.z)*Math.sin(h)
-    // Координаты на оси одностороннего проезда не указывают сторону.
-    // Российский автобус подъезжает к правому краю этой проезжей части.
-    const side=d>0||kind===STOP&&g.attr[near.id]&ONE&&Math.abs(d)<g.width[near.id]*.5?1:-1
-    const dist=kind===STOP?2.45:kind===METRO?1.27:2
-    const tramSide=kind===STOP&&g.name(near.id)==='Большая Черёмушкинская улица'
-    // Между улицей и рельсами у Винокурова можно поставить навес,
-    // у дома 22 остаётся узкая полоса для указателя без навеса.
-    const short=tramSide&&seed===46586,shared=tramSide&&seed===5682
-    const offset=short||shared?g.width[near.id]*.5+(short?1.39:2.45):
-      Math.max(g.width[near.id]*.5+dist, Math.min(Math.abs(d),34))
+    const h=near.heading,d=(f.x-near.x)*Math.cos(h)+(f.z-near.z)*Math.sin(h)
+    const side=d>0?1:-1,offset=Math.max(g.width[near.id]*.5+1.27,Math.min(Math.abs(d),34))
     const pt=g.point(near.id,near.t,side*offset)
-    const heading=h+side*Math.PI/2
-    if(kind===STOP){
-      const shift=short?-7:shared?7:0
-      const x=pt.x+Math.cos(heading)*shift,z=pt.z+Math.sin(heading)*shift
-      if(short){
-        decor.props.push({x,z,heading:heading-Math.PI/2,kind:'busSign',stopName:f.stopName,y:.046})
-        const a={x:x-1.42*Math.cos(heading),z:z-1.42*Math.sin(heading)}
-        decor.walks.push({a,b:{x:a.x-Math.sin(heading),z:a.z+Math.cos(heading)},kind:'wait',style:3,phase:.56})
-      }else addStop(decor,g,city,x,z,heading,f.stopName,g.courts?.paint.has(near.id)?seed:undefined)
-      return
+    if(!city.blocked(pt.x,pt.z,.7)&&!city.onTrack(pt.x,pt.z,1.08)){
+      decor.props.push({...pt,y:.043,kind:'metro',heading:h+side*Math.PI/2})
     }
-    if(!city.blocked(pt.x,pt.z,.7)&&!city.onTrack(pt.x,pt.z,1.08)) {
-      decor.props.push({...pt,y:.043,kind:kind===METRO?'metro':f.style?'flowers':'kiosk',heading})
-    }
-  }
-}
-
-export function addStop(decor:Decor,g:Roads,city:CityData,px:number,pz:number,heading:number,stopName?:string,crowd?:number){
-  const u=Math.cos(heading),v=Math.sin(heading)
-  const clear=(x:number,z:number,r:number)=>!city.blocked(x,z,r)&&!city.onTrack(x,z,r)&&
-    !city.onPath(x,z,r,true)&&clearOfRoads(g,x,z,r)
-  // Не сдвигаем проверенные платформы. На остальных даём приоритет
-  // свободному подходу и сохраняем расстояние до края проезжей части.
-  const fixed=crowd===undefined||stopName==='Улица Шверника'||stopName?.includes('Академическая')
-  for(const checkPath of fixed?[false]:[true,false])for(const delta of [0,4,-4,8,-8]){
-    const x=px+u*delta,z=pz+v*delta
-    if(!clear(x,z,1.22)||!clear(x-2.31*u,z-2.31*v,1.22)||!clear(x+2.31*u,z+2.31*v,1.22))continue
-    if(checkPath&&[0,-2.16,2.16].some(t=>city.onPath(x+u*t,z+v*t,.61)))continue
-    if(decor.props.some(p=>p.kind==='stop'&&(x-p.x)**2+(z-p.z)**2<5.4**2))return
-    decor.props.push({x,z,heading,kind:'stop',stopName,y:.043})
-    if(crowd!==undefined){
-      const count=stopName?.includes('Метро')?3:1+crowd%2
-      for(let j=0;j<count;j++){
-        const along=[.87,2.88,-1.23][j],front=j===1?.4:1.45
-        const a={x:x+u*along-v*front,z:z+v*along+u*front}
-        if(!clear(a.x,a.z,.39))continue
-        const seed=crowd+j*103
-        decor.walks.push({a,b:{x:a.x-v-u*.42,z:a.z+u-v*.42},phase:(seed%97)/97,kind:'wait',style:1+seed%7})
-      }
-    }
-    const sx=x-3.18*u-.81*v,sz=z-3.18*v+.81*u
-    if(clear(sx,sz,.33))decor.props.push({x:sx,z:sz,kind:'busSign',heading:heading-Math.PI/2,y:.046})
-    return
   }
 }
 

@@ -51,12 +51,17 @@ export function sidewalk(line:WalkerLine,things:Things,blocked:(x:number,z:numbe
   const n=Math.max(1,Math.ceil(len/step)),u=dx/len,v=dz/len
   let best=0,from=0,shift=0
   for(const side of shifts){
+    // Учитываем край лестницы и на исходной оси. Иначе после удаления
+    // препятствия перед проёмом пропадает весь маршрут вдоль тротуара.
+    const cuts=relief?.cuts
+    const stairs=cuts?.nearStairs(a.x-v*side,a.z+u*side,b.x-v*side,b.z+u*side,.66)
     let start=-1
     for(let i=0;i<=n+1;i++){
       // Оставшийся хвост уже не длиннее найденного участка.
       if(start<0&&n-i<=best)break
       const x=a.x+dx*i/n-v*side,z=a.z+dz*i/n+u*side
-      const open=i<=n&&free(x,z,shapes)&&!blocked(x,z)&&(!side||!offLimits(x,z)&&!relief?.cuts.nearStairs(x,z,x,z,.66))
+      const open=i<=n&&free(x,z,shapes)&&!blocked(x,z)&&(!side||!offLimits(x,z))&&
+        (!stairs||!cuts?.nearStairs(x,z,x,z,.66))
       if(open){if(start<0)start=i;continue}
       if(start>=0&&i-1-start>best){best=i-1-start;from=start;shift=side}
       start=-1
