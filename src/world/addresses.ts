@@ -3,6 +3,8 @@ import {academicEastRows,vinokurovaNumber} from './academic-east.ts'
 import {southeastRows} from './academic-southeast.ts'
 import {academicWestAddress} from './academic-west.ts'
 import {southAddress} from './cheryomushki-south.ts'
+import {dubrovkaRows} from './dubrovka-plan.ts'
+import {kozhukhovskyRows} from './kozhukhovsky-plan.ts'
 import {kotlovkaEastAddress} from './kotlovka-east.ts'
 import {moskvaStoreAddress} from './moskva-store.ts'
 import {dist2, type Vec} from '../math.ts'
@@ -41,6 +43,8 @@ export class AddressBook {
       rows=northRows(street,rows)
       rows=academicEastRows(street,rows)
       rows=southeastRows(street,rows)
+      rows=dubrovkaRows(street,rows)
+      rows=kozhukhovskyRows(street,rows)
       return {street,rows,raw:cleanName(street),short:shortName(street)}
     })
   }
