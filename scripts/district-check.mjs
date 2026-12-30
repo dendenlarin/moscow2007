@@ -41,6 +41,11 @@ async function transport(page,phone){
 }
 
 const tours={
+  'dubrovka-academic':{
+    salon:'address=1-я Дубровская 3',sim8:'address=Симоновский Вал 8',
+    sim10:'address=Симоновский Вал 10',sim12:'address=Симоновский Вал 12',
+    sim14:'address=Симоновский Вал 14',phone:'address=1-я Дубровская 3'
+  },
   'trees-academic':{
     library:'metro=profsoyuznaya&entrance=18073',academy:'metro=akademicheskaya&entrance=36833',
     steps:'metro=cheryomushki&entrance=86272',warm:'metro=teplystan&entrance=17230',

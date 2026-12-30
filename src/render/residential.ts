@@ -80,7 +80,8 @@ function scheme(f:Feature){
   return h.levels>12?white:h.levels<=5?early:slab
 }
 
-export function mappedDoors(b:Batch,f:Feature,plates:Address[]){
+// null оставляет форму существующего входа без оформления и оборудования.
+export function mappedDoors(b:Batch,f:Feature,plates:Address[]|null){
   const points=f.entrances??f.estimatedDoors
   if(!points)return
   const forward=area(f.p)>0
@@ -93,7 +94,7 @@ export function mappedDoors(b:Batch,f:Feature,plates:Address[]){
   })
 }
 
-function entrance(a:Elevation,x:number,f:Feature,id:number,width:number,plates:Address[]) {
+function entrance(a:Elevation,x:number,f:Feature,id:number,width:number,plates:Address[]|null) {
   const b=a.b
   const [u,,v]=a.pt(x,0,.7)
   if(!f.entrances&&approach(u,v))return
@@ -101,7 +102,7 @@ function entrance(a:Elevation,x:number,f:Feature,id:number,width:number,plates:A
   const w=Math.min(2.69,width-.08)
   if(w<1.46)return
   const house=f.house
-  if(house&&house.flags&CURRENT&&house.flags&RESIDENTIAL&&w>2.2){
+  if(plates!==null&&house&&house.flags&CURRENT&&house.flags&RESIDENTIAL&&w>2.2){
     const fers=house.street==='улица Ферсмана'
     if(fers&&house.no==='3 к1'){
       a.arc(x,y+2.01,.082,1.26,.205,0xeed8b2,1.21,0,Math.PI,12)
@@ -117,11 +118,14 @@ function entrance(a:Elevation,x:number,f:Feature,id:number,width:number,plates:A
   a.box(x,y-.07,.42,w,.28,1.08,0x8a8881,0xc0baac)
   a.box(x,y+.21,.25,w-.16,2.25,.56,0x8b877e)
   a.panel(x,y+.21,.55,Math.min(w-.22,1.48),2.21,0x272d2f)
-  a.panel(x,y+.24,.575,1.18,2.11,tone)
-  a.panel(x+.24,y+.28,.589,.025,2.01,0x272a28)
-  a.box(x+.13,y+1.02,.618,.068,.36,.076,0xc7c4ac)
-  a.box(x-.45,y+1.38,.618,.14,.23,.087,0x252928)
+  if(plates!==null){
+    a.panel(x,y+.24,.575,1.18,2.11,tone)
+    a.panel(x+.24,y+.28,.589,.025,2.01,0x272a28)
+    a.box(x+.13,y+1.02,.618,.068,.36,.076,0xc7c4ac)
+    a.box(x-.45,y+1.38,.618,.14,.23,.087,0x252928)
+  }
   a.ledge(x,y+2.49,.77,w+.34,.22,1.78,0x79776d)
+  if(plates===null)return
   a.panel(x,y+2.35,.61,.41,.13,0xffdb9c,LIT)
   if(f.house?.street&&f.house.no&&id===0){
     a.tag(plates,x,y+2.86,.24,f.house.street+'|'+f.house.no,2.24,.39)
