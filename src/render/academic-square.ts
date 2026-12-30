@@ -9,9 +9,9 @@ import {academic} from '../world/landmarks.ts'
 import {ground,relief} from '../world/relief.ts'
 import {streetFlight} from '../world/metro-south.ts'
 import {CELL} from '../world/roads.ts'
-import {lightbox,stairLintel,stairSides,streetSteps} from './metro-entrance.ts'
+import {stairLintel,streetSteps} from './metro-entrance.ts'
 import {Elevation} from './architecture.ts'
-import {Batch,GRAIN,LIT,SLABS,tint} from './batch.ts'
+import {Batch,GRAIN,SLABS,tint} from './batch.ts'
 import type {Address} from './plates.ts'
 import type {Decor} from './streets.ts'
 
@@ -51,10 +51,7 @@ function stairs(b:Batch,p:typeof exits[number],detail?:Detail){
   stairLintel(a,-5.32,2.96,b.level-drop+3.28)
   const run=9.5
   streetSteps(a.at(0,5.26),2.95,run,drop,true)
-  stairSides(a.at(0,5.42),3.225,10.84,detail.plates)
   a.box(0,-drop-.21,-4.98,5.92,.196,1.49,0x847b70)
-  const back=a.at(0,-5.19)
-  a.panel(0,ground(back.x,back.z)-b.level-.42,-5.18,4.7,.105,0xffe6bc,LIT)
   for(const x of [-2.77,2.77]){
     for(let i=0;i<=6;i++)a.box(x,-drop*i/6-.1,5.26-run*i/6,.068,1.01,.068,steel)
     for(const h of [.91,.51]){
@@ -63,14 +60,11 @@ function stairs(b:Batch,p:typeof exits[number],detail?:Detail){
     }
   }
   const [mx,,mz]=a.pt(0,0,-5.55)
+  // Стойка «М» стоит за краем парапета. Опираем её основание на колпак.
+  b.level=ground(mx,mz)
+  a.box(0,.775,-5.39,.79,.19,.59,0x645d56,0x988e83)
   detail.decor.props.push({x:mx,z:mz,y:.965,kind:'metro',heading:-p.rotation})
   if(p.seed===18820)detail.decor.walks.push(...academyWalks)
-  // Башмак стойки раньше свисал на 7 см за колпаком задней стенки.
-  b.level=ground(mx,mz)
-  lightbox(a,-5.55,.965,'Академическая',detail.plates)
-  const rear=a.at(0,-5.55,Math.PI)
-  rear.sign(detail.plates,0,b.level+2.105,.15,3.735,.53,'АКАДЕМИЧЕСКАЯ','#154269','#fffbe1')
-  rear.panel(0,2.605,.148,3.72,.035,0xf5dbc3,LIT)
   b.level=null
 }
 

@@ -22,9 +22,9 @@ test('Юг. Десять архивных точек дают 18 отдельн�
   const world=city(),keys=new Set<number>(),entries=[...ch.entrances,...ka.entrances]
   const installed=registerMouths(model,metro.stations)
   const orange=[...installed.values()].filter(p=>metro.lines[6].stations.some(s=>s.id===p.e.station))
-  assert.equal(installed.size,92)
-  assert.equal(orange.length,70)
-  assert.equal(orange.filter(p=>!['akademicheskaya','profsoyuznaya'].includes(p.e.station)).length,56)
+  assert.equal(installed.size,98)
+  assert.equal(orange.length,76)
+  assert.equal(orange.filter(p=>!['akademicheskaya','profsoyuznaya'].includes(p.e.station)).length,62)
   assert.equal(registerMouths(model,metro.stations),installed)
   let nodes=0
   for(const [i,j] of [[-2,4],[-3,4],[-3,5]]){

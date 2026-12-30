@@ -3,6 +3,7 @@ import {clamp,dist2,mix,type Vec} from '../math.ts'
 import {portals} from './academic.ts'
 import {yasenevoStations,yasenevoTunnels} from './metro-yasenevo.ts'
 import {bitzaStation,bitzaTunnel} from './metro-bitza.ts'
+import {kitayStation,kitayTunnel} from './metro-kitay.ts'
 import {tretyakovStation,tretyakovTunnel,tretyakovDeparture,transverseLevel} from './metro-tretyakov.ts'
 import {belyaevoStations,belyaevoTunnels} from './metro-belyaevo.ts'
 import {northRail,northStations,northTunnels} from './metro-north.ts'
@@ -11,7 +12,7 @@ import {ground} from './relief.ts'
 import {greyLine,type GreyId} from './metro-grey.ts'
 import type {Layout} from '../metro/layout.ts'
 
-export type MetroId=GreyId|'tretyakovskaya'|'oktyabrskaya'|'shabolovskaya'|'leninsky'|'akademicheskaya'|'profsoyuznaya'|'cheryomushki'|'kaluzhskaya'|'belyaevo'|'konkovo'|'teplystan'|'yasenevo'|'novoyasenevskaya'
+export type MetroId=GreyId|'kitaygorod'|'tretyakovskaya'|'oktyabrskaya'|'shabolovskaya'|'leninsky'|'akademicheskaya'|'profsoyuznaya'|'cheryomushki'|'kaluzhskaya'|'belyaevo'|'konkovo'|'teplystan'|'yasenevo'|'novoyasenevskaya'
 export type MetroPoint=Vec & {y:number}
 export type MetroPose=MetroPoint & {heading:number}
 type Height=(x:number,z:number)=>number
@@ -207,7 +208,7 @@ function stationsFor(height:Height){
   leninskyHalls(len,height)
   const stations=[len,ak,prof]
   for(const s of stations)walls(s)
-  return [tretyakovStation(height),...northStations(height),...stations,...southStations(height),...belyaevoStations(height),
+  return [kitayStation(height),tretyakovStation(height),...northStations(height),...stations,...southStations(height),...belyaevoStations(height),
     ...yasenevoStations(height),bitzaStation(height)]
 }
 
@@ -350,7 +351,7 @@ function boardingPoints(t:MetroTrain):MetroRide[] {
     return {
       id:from.id+'-'+to.id+'-'+i+'-'+j,from:from.id,to:to.id,name:to.name,duration,train:t,car,
       departure:tretyakovDeparture(from,side,z)??pose(from,pt(side*(from.halfWidth-.87),from.y,z),side,0),
-      arrival:pose(to,pt(side*(to.halfWidth-.87),to.y,z),-side,0),
+      arrival:tretyakovDeparture(to,side,z,true)??pose(to,pt(side*(to.halfWidth-.87),to.y,z),-side,0),
       pose(elapsed:number){
         const p=t.at(t.state(elapsed).distance+car),dz=door*Math.cos(p.pitch)
         return {x:p.x+Math.sin(p.heading)*dz,y:p.y+Math.sin(p.pitch)*door+.025,
@@ -361,12 +362,13 @@ function boardingPoints(t:MetroTrain):MetroRide[] {
 }
 
 /** Проходы за Обручева и Островитянова уходят за обычную границу вестибюля. */
-export const metroExtent=(s:MetroStation)=>s.plan?285:s.id==='kaluzhskaya'||s.id==='konkovo'||s.id==='teplystan'?225:160
+export const metroExtent=(s:MetroStation)=>s.id==='kitaygorod'?300:s.plan?285:s.id==='kaluzhskaya'||s.id==='konkovo'||s.id==='teplystan'?225:160
 
 /** Нужен уже загруженный рельеф. Высоты вычисляются один раз при создании плана. */
 function orangeLine(height:Height){
-  const stations=stationsFor(height),[tr,ok,sh,len,ak,prof,ch,ka,be,ko,ts,ya,bi]=stations
+  const stations=stationsFor(height),[kg,tr,ok,sh,len,ak,prof,ch,ka,be,ko,ts,ya,bi]=stations
   const tunnels=[
+    kitayTunnel(kg,tr),
     tretyakovTunnel(tr,ok),
     ...northTunnels(ok,sh,len),
     tunnel(len,ak,[[-2211,4817],[-2519,5194],[-2571,5268],[-2617,5357],[-2638,5425],

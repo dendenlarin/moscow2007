@@ -31,7 +31,7 @@ export function transverseLevel(r:MetroRoom,x:number){
   return r.profile.at(-1)!.y
 }
 
-function crossing(s:MetroStation,z:number,half:number,points:number[][]){
+export function crossing(s:MetroStation,z:number,half:number,points:number[][]){
   const profile=points.map(([x,y])=>({x,y,z}))
   const l=profile[0],r=profile.at(-1)!,x=(l.x+r.x)/2
   // С торцов есть запас под радиус ног. Боковые стены находятся в плане
@@ -137,22 +137,28 @@ export function tretyakovPortals(s:MetroStation){
   return [{e,top:{x,y,z},bottom:{x:a,y:y-drop,z:b},half,ring}]
 }
 
-// Обе действующие колеи проходят с южной стороны своих островов.
-// В северном зале посадка справа по ходу движения, у местной -X.
-export function tretyakovDeparture(s:MetroStation,side:number,z:number){
-  if(s.id==='tretyakovskaya'&&side===-1)
-    return {...metroPoint(s,-trackOffset(s)-2.34,z),y:s.y,heading:Math.atan2(s.tz,s.tx)}
+// На обеих двухзальных станциях путь на юг лежит у кромки +X
+// западного (на Третьяковской северного) острова.
+export function tretyakovDeparture(s:MetroStation,side:number,z:number,arrival=false){
+  if((s.id==='tretyakovskaya'||s.id==='kitaygorod')&&side===-1)
+    return {...metroPoint(s,-trackOffset(s)-2.34,z),y:s.y,heading:Math.atan2(s.tz,s.tx)+(arrival?Math.PI:0)}
 }
 
-// Не отправлять пассажира к открытым дверям только что прибывшего поезда.
 export function tretyakovHint(s:MetroStation|undefined,p:Vec,zone:MetroRoom['zone']){
-  if(s?.id!=='tretyakovskaya'||zone==='stairs')return
+  if(!s||zone==='stairs'||s.id!=='tretyakovskaya'&&s.id!=='kitaygorod')return
   const dx=p.x-s.x,dz=p.z-s.z
   const x=dx*s.tz-dz*s.tx,z=dx*s.tx+dz*s.tz
+  if(s.id==='kitaygorod'){
+    if(zone==='platform')return x<0?'Западный зал  ·  К Третьяковской':
+      'Восточный зал  ·  К Третьяковской по мостику в центре зала'
+    if(Math.abs(z-bridgeZ)<bridgeHalf)return 'К Третьяковской из западного зала'
+    if(z<0)return 'К Третьяковской из западного зала  ·  Выход к Ильинским Воротам'
+    return 'К Третьяковской из западного зала  ·  Выход к Славянской площади'
+  }
   if(zone==='platform')return x<0?'Северный зал  ·  К Октябрьской  ·  Выход через эскалатор':
-    'Южный зал  ·  К Октябрьской по лестнице в центре зала  ·  Выход через эскалатор'
-  if(z<0)return 'Между залами  ·  К Октябрьской из северного зала'
-  if(zone==='lobby'||z<133&&x<15)return 'К Октябрьской через северный зал  ·  Выход к Ордынке'
+    'Южный зал  ·  К Китай-городу  ·  Выход через эскалатор'
+  if(z<0)return 'К Октябрьской из северного зала  ·  К Китай-городу из южного'
+  if(zone==='lobby'||z<133&&x<15)return 'Северный зал к Октябрьской  ·  Южный к Китай-городу'
   return 'К поездам через турникеты  ·  Выход на Климентовский переулок'
 }
 

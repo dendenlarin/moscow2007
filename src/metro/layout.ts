@@ -22,7 +22,14 @@ function passages(index:number,top:number,entrances:Gate[]){
   const along=(x:number,a:number,b:number)=>{
     paths.push(rect(x-2.5,a-2.5,x+2.5,b+2.5))
   }
-  if(index===1){
+  if(index===5){
+    // Новослободская. Западные спуски сходятся под тротуаром.
+    // Под улицей проходим к восточному спуску и единственному кассовому залу.
+    paths.push(rect(-151,-166.5,-144.5,-151.5),rect(-111.5,-177,-106.5,-159.5))
+    across(-147,-109,-159.5)
+    across(-109,-14.5,-174)
+    paths.push(rect(-12,-181,12,top))
+  }else if(index===1){
     paths.push(rect(-10,-202,32,-185),rect(-10,-185,-7,-162),rect(7,-185,32,-162))
   }else{
     const main=index===2?-217:index===3?-167:-181
@@ -103,7 +110,7 @@ export class Layout {
       paths.push(box)
     }
     this.rooms=paths
-    if(index===1){
+    if(index===1||index===5){
       for(let z=-72;z<=72;z+=6){
         for(const k of [-1,1])this.piers.push({x:k*4.25,z,w:1.28,d:1.38})
         if(z<72)this.openings.push(z+3)
@@ -133,7 +140,8 @@ export class Layout {
 
   upper(x:number,z:number){
     return z<this.station.top||this.index===1&&z< -161&&Math.abs(x)>6.9||
-      this.index===2&&z< -179&&Math.abs(x)>14||this.index===4&&z< -81&&x>15
+      this.index===2&&z< -179&&Math.abs(x)>14||this.index===4&&z< -81&&x>15||
+      this.index===5&&z< -140&&x< -100
   }
   onSlope(x:number,z:number){
     return z>=this.station.top&&z<this.station.bottom&&Math.abs(x)<escalatorWidth/2

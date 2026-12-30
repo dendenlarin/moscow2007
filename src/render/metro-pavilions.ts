@@ -41,25 +41,7 @@ function doors(a:Elevation,y:number,plates?:Address[]){
   a.glass(0,sill+.12,.073,4.76,head-sill-.17,4,1,0x697972,CURTAIN)
   a.panel(0,head,.083,4.76,.31,0x252928)
   if(!plates)return
-  // Вторая пара дверей видна в глубине за раздвинутыми наружными
-  // створками. Переход между сценами по-прежнему у стекла.
-  for(let i=-2;i<=2;i++)a.box(i*1.19,sill+.02,.101,.078,head-sill-.03,.08,aluminium)
-  for(const s of [-1,1]){
-    for(const t of [-1,1]){
-      const x=s*1.19+t*.12
-      a.box(x,sill+.78,.158,.044,.48,.096,0xe2d6b7)
-      a.panel(s*1.19+t*.58,sill+1.66,.102,.36,.1,0xf2f1e4)
-    }
-    const leaf=a.at(s*2.05,.17,s*.235)
-    leaf.glass(0,sill+.1,0,.68,head-sill-.15,1,1,0x475e63,CURTAIN)
-    leaf.panel(0,sill+.91,.012,.68,.069,aluminium)
-    leaf.panel(-s*.32,sill+.05,.016,.047,head-sill-.08,aluminium)
-    leaf.panel(-s*.24,sill+.71,.024,.044,.52,0xe2d6b7)
-  }
-  a.panel(0,sill+.89,.109,4.73,.049,aluminium)
   a.box(0,sill-.18,.109,4.98,.2,.24,stone,0xb5b3a5)
-  a.box(0,head-.11,.166,4.94,.09,.221,graphite)
-  a.panel(0,head-.093,.282,4.55,.047,0xffefbf,LIT)
   a.sign(plates,0,y+2.365,.108,3.3,.28,'ВХОД В МЕТРО','','#fff2c5')
 }
 

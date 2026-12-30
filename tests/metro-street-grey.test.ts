@@ -11,14 +11,14 @@ import {CELL} from '../src/world/roads.ts'
 import {createMetro} from '../src/world/metro.ts'
 import {registerMouths} from '../src/world/metro-south.ts'
 
-test('Север М9. Все 24 марша и дверных проёма видны с тротуара, навесы не мешают проходу',async()=>{
+test('Север М9. Все 24 марша и дверных проёма видны с тротуара, створы свободны',async()=>{
   const metro=createMetro(),world=city(),sites=metro.lines[9].stations.filter(s=>!s.plan)
   const mouths=registerMouths(model,metro.stations),entries=sites.flatMap(s=>s.entrances)
   const keys=new Set(entries.map(e=>gridKey(Math.floor(e.x/CELL),Math.floor(e.z/CELL))))
   const b=new Batch(),plates:Address[]=[],d:Parameters<typeof greyEntrances>[2]={props:[],obstacles:[]}
   b.level=null
   for(const key of keys)greyEntrances(b,key,d,plates)
-  assert.equal(plates.length,16)
+  assert.equal(plates.length,0)
   assert.equal(d.props.length,8)
   assert.ok(b.pos.every(Number.isFinite)&&b.level===null)
   for(const e of entries){

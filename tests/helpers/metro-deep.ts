@@ -28,7 +28,11 @@ export function route(g:Gate,out=false){
       if(n>=2)add(36,-158)
       add(n===1?-22:36,-181)
     }
-    add(x,g.station===2?-217:g.station===3?-167:-181)
+    if(g.station===5){
+      if(n<3){add(g.door.x,-159.5);add(-109,-159.5)}
+      add(-109,-174)
+      add(x,-174)
+    }else add(x,g.station===2?-217:g.station===3?-167:-181)
   }
   add(x,s.top-8);add(x,s.top-2);add(x,s.bottom+2)
   const z=g.station===3?-27:g.station===4?-47.25:g.station===2?-73:-69

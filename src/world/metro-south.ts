@@ -1,6 +1,7 @@
 import {yasenevoNodes} from './metro-yasenevo.ts'
 import {bitzaNodes,bitzaPortals} from './metro-bitza.ts'
 import {belyaevoNodes} from './metro-belyaevo.ts'
+import {kitayStreet,kitayPortals} from './metro-kitay-entrances.ts'
 import {tretyakovStreet,tretyakovPortals,transverse} from './metro-tretyakov.ts'
 import type {Relief} from './relief.ts'
 import {CELL} from './roads.ts'
@@ -43,8 +44,8 @@ export const doors=(nodes:Node[])=>nodes.flatMap(([seed,,,...steps])=>
 /** У одного условного значка карты может быть два самостоятельных входа.
  * undefined оставляет остальные узлы стандартной уличной привязке. */
 export function southStreet(x:number,z:number,seed:number){
-  const tr=tretyakovStreet(x,z,seed)
-  if(tr)return tr
+  const centre=tretyakovStreet(x,z,seed)??kitayStreet(x,z,seed)
+  if(centre)return centre
   const match=([k,u,v]:Node)=>k===seed&&Math.abs(u-x)<.15&&Math.abs(v-z)<.15
   const node=archive.find(match)??belyaevoNodes.find(match)??yasenevoNodes.find(match)??bitzaNodes.find(match)
   if(!node)return
@@ -153,6 +154,7 @@ export function southStations(height:Height):[MetroStation,MetroStation]{
 /** Вырезы по фактическим осям маршей с уже установленным рельефом.
  * Первые 15 см верхней ступени остаются на улице перед вырезом. */
 export function southPortals(s:MetroStation){
+  if(s.id==='kitaygorod')return kitayPortals(s)
   if(s.id==='tretyakovskaya')return tretyakovPortals(s)
   if(s.id==='novoyasenevskaya')return bitzaPortals(s)
   if(!['cheryomushki','kaluzhskaya','belyaevo','konkovo','teplystan','yasenevo'].includes(s.id))return []

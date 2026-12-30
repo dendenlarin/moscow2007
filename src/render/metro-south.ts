@@ -1,13 +1,13 @@
 // Дополнения к существующим Batch и Signs. Новых сцен и текстур нет.
 import {distance,mix} from '../math.ts'
 import {trackOffset,type Metro,type MetroBlock,type MetroRoom,type MetroStation} from '../world/metro.ts'
-import {lightbox,stairLintel,stairSides,streetSteps} from './metro-entrance.ts'
+import {stairLintel,streetSteps} from './metro-entrance.ts'
 import type {Address} from './plates.ts'
 import {ground} from '../world/relief.ts'
 import {bitzaPavilion} from './metro-bitza.ts'
 import {southEscalator,type southPortals} from '../world/metro-south.ts'
 import {Elevation} from './architecture.ts'
-import {Batch,LIT,PLAIN,tint,type P3} from './batch.ts'
+import {Batch,PLAIN,tint,type P3} from './batch.ts'
 import type {Decor} from './streets.ts'
 
 type Signs={put(x:number,y:number,z:number,angle:number,w:number,h:number,text:string,bg?:string,ink?:string):void}
@@ -135,7 +135,6 @@ export function southDecor(b:Batch,signs:Signs,s:MetroStation,metro:Metro){
 export function southMouth(b:Batch,p:Portal,decor:Pick<Decor,'props'>&Partial<Pick<Decor,'obstacles'>>&{plates?:Address[]},marker=true){
   const {e,top,bottom,half:w}=p,run=distance(top,bottom),drop=top.y-bottom.y
   const a=new Elevation(b,top.x,top.z,-e.inside.heading),level=b.level
-  const covered=e.station==='novoyasenevskaya',plates=decor.plates
   // С улицы вырез закрыт для машин и бокового прохода. Радиус
   // пешехода 31 см, поэтому при прямом шаге первым срабатывает порог.
   if(decor.obstacles){
@@ -151,20 +150,14 @@ export function southMouth(b:Batch,p:Portal,decor:Pick<Decor,'props'>&Partial<Pi
   }
   a.box(0,-.52,-run-.09,2*w,1.43,.22,0x756961)
   stairLintel(a,-run-.1,w,bottom.y+(e.station==='tretyakovskaya'?3.05:3.28))
-  const post=a.at(0,-run-.09),back=ground(post.x,post.z)
   b.level=top.y
   streetSteps(a,w,run,drop)
-  stairSides(a,w+.265,run,marker&&!covered?plates:undefined)
-  a.panel(0,back-top.y-.39,-run+.029,2*w-.28,.082,0xffe6ac,LIT)
-  const n=Math.ceil(run/1.53)
-  for(const x of [-w+.15,w-.15]){
-    for(const h of [.93,.53])a.beam(x,h,0,x,h-drop,-run,.071,0xa6a7a5)
-    for(let i=0;i<=n;i++)a.box(x,-drop*i/n-.1,-run*i/n,.062,1.03,.062,0x777878)
-  }
-  bitzaPavilion(b,p,plates)
+  bitzaPavilion(b,p)
+  // Сохраняем игровой ориентир у существующих выходов. Из его наличия
+  // не выводим вид навеса или оформление указателей.
   if(marker){
-    const y=covered?top.y+2.96-back:.925
-    if(!covered)lightbox(a,-run-.09,back-top.y+y,e.name,plates)
+    const post=a.at(0,-run-.09)
+    const y=e.station==='novoyasenevskaya'?top.y+2.96-ground(post.x,post.z):.925
     decor.props.push({x:post.x,z:post.z,heading:e.inside.heading,kind:'metro',y})
   }
   b.level=level

@@ -18,7 +18,7 @@ const relief=new Relief(read('relief'),JSON.parse(read('banks').toString()))
 const metro=createMetro((x,z)=>relief.ground(x,z))
 const time=metroTime(metro)
 
-test('Все 88 устьев. Схема станции неизменна, нет вырожденных и повторных треугольников',()=>{
+test('Все 100 устьев. Схема станции неизменна, нет вырожденных и повторных треугольников',()=>{
   let count=0,total=0
   for(const s of metro.stations){
     const b=new Batch(),before=JSON.stringify(s),n=mouths(s).length
@@ -36,7 +36,7 @@ test('Все 88 устьев. Схема станции неизменна, не
     assert.ok(seen.size>0&&seen.size<=110*n)
     count+=n;total+=seen.size
   }
-  assert.equal(count,88)
+  assert.equal(count,100)
   console.log(count,'порталов,',total,'треугольников оправы, откосов и торцов на всю сеть')
 })
 
@@ -66,7 +66,7 @@ test('Стыки с перегоном совпадают в мировых ко
       }
     }
   }
-  assert.equal(count,760)
+  assert.equal(count,840)
   assert.ok(max<.0011,'разрыв в метрах '+max)
   console.log(count,'узлов обделки, наибольшее расхождение',(max*1000).toFixed(3),'мм')
 })
@@ -107,7 +107,7 @@ test('Оба направления и повороты. Габарит в пр�
       }
     }
   }
-  assert.equal(doors,38*32)
+  assert.equal(doors,42*32)
   assert.ok(gap[0]>.12&&gap[1]>.08,JSON.stringify(gap))
   console.log(doors,'точек посадки, зазор от контрольного контура, мм',gap.map(x=>Math.floor(1000*x)))
 })
@@ -212,8 +212,8 @@ test('Реальные меши в двух режимах. С платформ�
       }
     }
   }finally{view.dispose()}
-  assert.equal(platforms,176)
-  assert.equal(cabs,38*2*3*2)
+  assert.equal(platforms,200)
+  assert.equal(cabs,42*2*3*2)
   console.log('Кадры по лучам, платформа и кабина',platforms,cabs,'максимумы сцены',max,draws)
 })
 
@@ -236,6 +236,6 @@ test('Из кабины на повороте видна труба вперед
       count++
     }
   }finally{view.dispose()}
-  assert.equal(count,76)
+  assert.equal(count,84)
   console.log(count,'проверок на поворотах, кратчайший луч вперёд',min.toFixed(2),'м')
 })
