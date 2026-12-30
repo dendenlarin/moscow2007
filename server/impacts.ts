@@ -6,7 +6,7 @@ import {bitAway,bitFoot,carSignals,netKinds,type Bump,type Impact,type Pose,type
 
 export function trafficFrame(c:Driver):TrafficFrame{
   const result:TrafficFrame=[c.id,Math.round(c.x*20),Math.round(c.z*20),Math.round(c.y*100),Math.round(c.heading*1000),
-    Math.round(c.speed*20),netKinds.indexOf(c.kind),c.color,carSignals(c.brake,c.dents)]
+    Math.round(c.speed*20),netKinds.indexOf(c.kind),c.color,carSignals(c.brake,c.dents,c.patrol)]
   const m=contactMotion(c)
   if(m)result.push(Math.round(m.vx*20),Math.round(m.vz*20),Math.round(m.yaw*1000))
   return result

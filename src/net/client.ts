@@ -3,7 +3,7 @@ import {followDriverContact,predictDriverContact} from '../game/car-contact.ts'
 import type {Player} from '../game/player.ts'
 import type {Settings} from '../game/save.ts'
 import type {Driver,Traffic} from '../game/traffic.ts'
-import {bitAway,bitBoost,bitBrake,bitFoot,bitMetro,bitTransit,bitSiren,cleanName,cleanCode,defaultPath,netKinds,peopleColors,seatDistance,seatRange,moving,version,
+import {bitAway,bitBoost,bitBrake,bitFoot,bitMetro,bitTransit,bitSiren,cleanName,cleanCode,defaultPath,netKinds,memberColor,patrolSignal,seatDistance,seatRange,moving,version,
   type Destination,type Member,type Message,type Pose,type Race,type TrafficFrame,type Update,type Weather} from './protocol.ts'
 
 const rounded=(x:number)=>Math.round(x*100)/100
@@ -30,7 +30,7 @@ export class Friend {
   get z(){return this.pose.z}
   constructor(member:Member,pose:Pose){
     this.id=member.id;this.name=member.name;this.slot=member.slot
-    this.color=peopleColors[member.slot]
+    this.color=memberColor(member.slot)
     this.pose={...pose}
   }
   add(p:Pose,t:number){
@@ -94,6 +94,8 @@ export class RoomPulse {
 }
 
 export class Online {
+  common=false
+  online=0
   code=''
   id=0
   host=0
@@ -119,7 +121,7 @@ export class Online {
   requestSeat(driver:number){
     if(driver)this.transmit()
     if(!this.connected||!this.send({type:'seat',driver})){
-      this.onNotice('Нет связи с комнатой · L')
+      this.onNotice('Нет связи · L')
       return
     }
     this.onNotice(driver?'Садимся в машину…':'Выходим…')
@@ -165,6 +167,8 @@ export class Online {
   private token=''
   private targets=new Map<number,GuestCar>()
   private prevPos?:Vec
+  private initial?:Vec
+  private quiet=false
   private hero:Player
   private traffic:Traffic
   private settings:Settings
@@ -182,42 +186,70 @@ export class Online {
     try{this.nickname=cleanName(localStorage.getItem('msk09.name')??'')}catch{}
     this.entry=cleanCode(new URLSearchParams(location.hash.slice(1)).get('room')??'')
   }
-  get active(){return !!this.code}
+  get active(){return !!this.code||this.common&&this.connected}
   get connected(){return this.status==='online'}
   get owner(){return this.host===this.id && this.id!==0}
   get busy(){return this.status==='connecting'||this.status==='reconnecting'}
   get roomLink(){return (this.inviteUrl||location.origin+location.pathname)+'#room='+this.code}
   get time(){return performance.now()+this.offset}
   get racing(){return !!this.race && this.race.phase!=='result' && this.race.participants.includes(this.id)}
-  get frozen(){return this.racing&&this.race!.phase!=='racing' || this.status==='reconnecting'}
+  get frozen(){return this.racing&&this.race!.phase!=='racing' || !this.common&&this.status==='reconnecting'}
   get gate(){return this.race?.gates[this.race.gate[this.id]]}
   get departure(){return this.race?Math.max(0,Math.ceil((this.race.start-this.time)*.001)):0}
-  get localWeather(){return this.active?this.prior:undefined}
+  get localWeather(){return this.code?this.prior:undefined}
   get weather():Weather{
     const {minutes,rain,automatic}=this.settings
     return {minutes,rain,automatic}
   }
   send(msg:Message){
     const s=this.socket
-    if(s?.readyState!==WebSocket.OPEN||s.bufferedAmount>=16384)return false
+    if(!s||s.readyState!==WebSocket.OPEN||s.bufferedAmount>=16384)return false
     s.send(JSON.stringify(msg))
     return true
   }
-  connect(name:string,code:string) {
-    if(this.status!=='off')return
-    this.error=''
-    this.entry=cleanCode(code)
-    this.nickname=cleanName(name)
-    if(code && this.entry.length!==6){
+  start(atCenter=false){
+    if(this.status!=='off'||this.entry||window.__cityFiles||!['http:','https:'].includes(location.protocol))return
+    this.quiet=true // Ошибка фонового входа не вытесняет подсказку станции или адреса.
+    const {x,z}=this.hero.motion
+    if(atCenter)this.initial={x,z}
+    this.connect(this.nickname,'',true)
+  }
+  private separateStart(){
+    const start=this.initial
+    this.initial=undefined
+    const hero=this.hero,p=hero.motion
+    if(!start||hero.walking||hero.riding||hero.inMetro||dist2(start,p)>.25||hero.speedKmh>1)return
+    // Впервые открытые вкладки стоят на одной полосе Тверской. Уступает
+    // прибывший позже, только пока он сам ещё не поехал.
+    const cars=[...this.friends.values()].filter(f=>!(f.pose.f&bitFoot)&&Math.abs(f.pose.y-p.y)<1.8)
+    const before=cars.filter(f=>f.id<this.id&&dist2(f,p)<7**2).length
+    if(!before)return
+    for(let i=before;i<before+4;i++){
+      const d=(i%2?1:-1)*Math.ceil(i/2)*13
+      const spot={x:p.x+d*Math.sin(p.heading),z:p.z-d*Math.cos(p.heading)}
+      if(cars.some(f=>dist2(f,spot)<9**2)||this.traffic.cars.some(c=>dist2(c,spot)<9**2))continue
+      const road=hero.roads.stop(spot,9,p.y-.09)
+      if(!road||road.court!==undefined||Math.abs(road.y-p.y)>1||Math.cos(road.heading-p.heading)<.95)continue
+      hero.teleport(road)
+      this.transmit(true)
+      return
+    }
+  }
+  connect(name:string,code:string,common=false) {
+    if(code&&cleanCode(code).length!==6){
       this.error='В коде комнаты 6 символов';this.onChange();return
     }
     if(location.protocol==='file:'||window.__cityFiles){
       this.error='Сетевая игра открывается по адресу сервера. Для одиночной поездки достаточно файла.'
       this.onChange();return
     }
+    if(this.common&&!common)this.leave()
+    if(this.status!=='off')return
+    this.common=common
+    this.error=''
+    this.entry=common?'':cleanCode(code)
+    this.nickname=cleanName(name)
     try{localStorage.setItem('msk09.name',this.nickname)}catch{}
-    this.prior=this.weather
-    this.priorTaken=new Set(this.hero.taken)
     this.status='connecting'
     this.open()
   }
@@ -229,22 +261,35 @@ export class Online {
     try{s=this.socket=new WebSocket(url);this.pulse=new RoomPulse()}
     catch{this.fail('Браузер заблокировал подключение');return}
     const ev=()=>this.socket===s
-    this.timeout=window.setTimeout(()=>{if(ev())s.close()},8500)
+    this.timeout=window.setTimeout(()=>{
+      if(!ev())return
+      if(this.common)this.interrupted()
+      s.close()
+    },8500)
     s.onopen=()=>{
-      if(ev())this.send({type:'hello',version,name:this.nickname,code:this.code||this.entry,
-        token:this.token||undefined,pose:snapshot(this.hero,false),weather:this.weather})
+      if(!ev())return
+      const pose=snapshot(this.hero,false)
+      const sent=this.send({type:'hello',version,name:this.nickname,common:this.common||undefined,code:this.common?'':this.code||this.entry,
+        token:this.token||undefined,pose,weather:this.weather})
+      if(sent&&this.common)this.prevPos=pose
     }
     s.onmessage=e=>{
       if(!ev()||typeof e.data!=='string')return
       const now=performance.now()
-      this.pulse.heard(now)
       let u:Update
       try{u=JSON.parse(e.data)}catch{return}
+      if(!u||typeof u.type!=='string')return
+      this.pulse.heard(now)
       this.receive(u,now)
     }
     s.onclose=e=>{
       if(!ev())return
       clearTimeout(this.timeout)
+      if(this.common){
+        if(e.code===4001)this.fail('Слишком много запросов. Продолжай один · L')
+        else this.interrupted()
+        return
+      }
       if(!this.code||e.code===4002){
         this.fail(e.code===4002?'Вход выполнен в другом окне':'Сервер не отвечает. Проверь адрес игры')
         return
@@ -263,32 +308,63 @@ export class Online {
       this.retry=window.setTimeout(()=>this.open(),Math.min(4000,400*2**this.attempts++))
     }
   }
+  private interrupted(){
+    const active=this.active
+    clearTimeout(this.timeout)
+    this.socket=undefined
+    this.offline()
+    if(this.attempts>=4){
+      this.fail('Нет связи с сервером. Играй один или подключись по L')
+      return
+    }
+    this.status='reconnecting'
+    this.error='Играешь один. Пробуем подключиться к общей Москве'
+    if(!this.quiet&&(active||!this.attempts))this.onNotice('Пока без сети · подключение по L')
+    // Вкладки за одним адресом не должны повторять вход одновременно.
+    const delay=(2000+Math.random()*1500)*2**this.attempts++
+    this.retry=window.setTimeout(()=>this.open(),delay)
+    this.onChange()
+  }
   private fail(text:string) {
+    const quiet=this.quiet
     this.leave()
     this.error=text
-    this.onNotice(text);this.onChange()
+    if(!quiet)this.onNotice(text)
+    this.onChange()
   }
   leave() {
     clearTimeout(this.timeout);clearTimeout(this.retry)
-    const active=this.active
+    const socket=this.socket
+    if(socket)socket.onclose=null
     if(this.connected)this.send({type:'leave'})
-    this.socket?.close()
     this.socket=undefined
-    this.code=this.token=this.error=''
+    socket?.close()
+    this.offline()
+    this.common=false
+    this.quiet=false
+    this.initial=undefined
+    this.error=''
+    this.attempts=0
+    this.onChange()
+  }
+  private offline(){
+    const active=this.active
+    this.code=this.token=''
     this.setDriver()
-    this.host=this.id=this.attempts=0
+    this.host=this.id=this.online=this.ping=0
     this.prevPos=undefined
     this.members=[]
     this.friends.clear();this.targets.clear()
     this.status='off'
+    this.sessionReady=false
     this.pin=this.race=null
     if(active) {
       this.hero.taken=this.priorTaken
-      Object.assign(this.settings,this.prior)
-      this.traffic.reset(this.hero.motion)
+      if(!this.common)Object.assign(this.settings,this.prior)
+      if(this.hero.inMetro)this.clearTraffic()
+      else this.traffic.reset(this.hero.motion)
       this.onLeave()
     }
-    this.onChange()
   }
 
   private receive(u:Update,now:number) {
@@ -299,18 +375,24 @@ export class Online {
     }
     if(u.type==='welcome'){
       clearTimeout(this.timeout)
+      if(!!u.common!==this.common||this.common&&u.code!=='')return this.fail('Обнови страницу игры')
+      if(!this.active){
+        this.prior=this.weather
+        this.priorTaken=this.hero.taken
+      }
       this.code=u.code;this.token=u.token;this.id=u.id
-      this.resumed=u.resumed
+      this.resumed=u.resumed||this.common&&!this.quiet&&this.attempts>0
       this.inviteUrl=u.invite??''
       this.offset=u.time-now
       this.pin=u.pin
       this.race=u.race
       this.hero.taken=new Set(u.parked)
+      this.hero.invalidateCars()
       this.status='online'
       this.error=''
       this.sessionReady=false
       this.clearTraffic()
-      Object.assign(this.settings,u.weather)
+      if(!this.common)Object.assign(this.settings,u.weather)
       return
     }
     if(!this.active)return
@@ -318,25 +400,30 @@ export class Online {
       if(!this.driver&&!this.racing)this.hero.roomImpact(u)
       return
     }
-    if(u.type==='roster'){
-      if(this.sessionReady)for(const m of u.members){
+    if(u.type==='roster'||u.type==='frame'&&u.members){
+      const members=u.members!
+      if(!this.common&&this.sessionReady)for(const m of members){
         const prev=this.members.find(c=>c.id===m.id)
         if(m.id!==this.id&&m.online && !prev?.online)this.onNotice(m.name+' в комнате')
         if(!m.online&&prev?.online)this.onNotice(m.name+' переподключается')
       }
-      for(const m of this.members)if(!u.members.some(c=>c.id===m.id))this.onNotice(m.name+' вышел из комнаты')
+      if(!this.common)for(const m of this.members)if(!members.some(c=>c.id===m.id))this.onNotice(m.name+' вышел из комнаты')
       const rider=this.passengerOf(this.id),wasPassenger=!!this.driver
-      this.host=u.host;this.members=u.members
+      this.host=u.type==='roster'?u.host:0;this.members=members
       this.setDriver(this.members.find(m=>m.id===this.id)?.driver)
       if(wasPassenger&&!this.driver)this.transmit()
       const current=this.passengerOf(this.id)
       if(current?.id!==rider?.id)this.onNotice(current?'Пассажир · '+current.name:rider!.name+' больше не в машине')
       for(const id of this.friends.keys())if(!this.members.some(m=>m.id===id&&m.online&&!m.driver))this.friends.delete(id)
-      this.onChange()
-      return
+      if(u.type==='roster'){this.onChange();return}
     }
     if(u.type==='frame'){
       this.tick=u.tick
+      this.online=u.online??this.members.length
+      if(u.parked){
+        this.hero.taken=new Set(u.parked)
+        this.hero.invalidateCars()
+      }
       for(const [id,p] of u.poses) {
         if(id===this.id)continue
         const m=this.members.find(m=>m.id===id)
@@ -354,11 +441,13 @@ export class Online {
       }
       if(!this.sessionReady){
         this.sessionReady=true
+        this.quiet=false
         const resumed=this.resumed
         this.attempts=0
+        if(this.common)this.separateStart()
         this.onJoin(resumed)
         if(this.race)this.onRace(this.race)
-      }
+      }else if(u.members)this.onChange()
     }else if(u.type==='pong'){
       this.ping=Math.round(now-u.t)
       this.offset=mix(this.offset,u.time+this.ping*.5-now,.55)
@@ -392,8 +481,8 @@ export class Online {
       keep.add(id)
       const prev=entries.get(id)
       if(prev){target(prev.driver,frame,prev);continue}
-      const driver:Driver={id,x:x*.05,z:z*.05,y:y*.01,heading:h*.001,speed:s*.05,kind:netKinds[k],color,brake:!!(brake&1),dents:Math.floor(brake/2),
-        active:true,edge:0,from:0,done:0,lane:0,cruise:1,steer:0,stop:0,phase:0,patrol:false}
+      const driver:Driver={id,x:x*.05,z:z*.05,y:y*.01,heading:h*.001,speed:s*.05,kind:netKinds[k],color,brake:!!(brake&1),dents:(brake/2)>>>0,
+        active:true,edge:0,from:0,done:0,lane:0,cruise:1,steer:0,stop:0,phase:0,patrol:brake>=patrolSignal}
       entries.set(id,target(driver,frame))
     }
     this.traffic.cars.length=0
@@ -409,22 +498,28 @@ export class Online {
     // Смена места внутри рейса тоже помечается warp для друзей.
     // Убирать свой автобус или трамвай при этом нельзя.
     if((warp||this.prevPos&&jump)&&(!this.hero.riding||this.hero.inMetro))this.clearTraffic()
-    this.send({type:'move',pose,warp:warp||jump||undefined})
-    this.prevPos=pose
+    const wanted=this.common&&this.hero.wanted>0?true:undefined
+    if(this.send({type:'move',pose,warp:warp||jump||undefined,wanted}))this.prevPos=pose
   }
   update(now:number,dt:number,idle:boolean){
     if(!this.connected)return
-    const t=this.time-clamp(94+this.ping*.23,95,210)
+    const t=this.time-clamp((this.common?115:94)+this.ping*.23,95,210)
     for(const f of this.friends.values())f.sample(t)
     const car=this.friends.get(this.driver)
     if(car)this.hero.ride(car.pose,dt)
-    if(now-this.lastSend>=(idle?260:46)){
+    const interval=this.common?(idle&&!this.hero.riding?800:65):(idle?260:46)
+    if(now-this.lastSend>=interval){
       this.transmit(false,idle)
       this.lastSend=now
     }
     const pulse=this.pulse.tick(now,document.hidden)
     if(pulse==='ping')this.send({type:'ping',t:now})
-    if(pulse==='close')this.socket?.close(4008,'no response')
+    if(pulse==='close'){
+      const socket=this.socket
+      if(this.common)this.interrupted()
+      socket?.close(4008,'no response')
+      return
+    }
     const age=this.time-this.lastCars
     if(this.lastCars&&age>1000){
       // Когда все открыли меню, сервер приостанавливает движение и
@@ -444,7 +539,7 @@ export class Online {
       v.z=mix(v.z+z*dt,f[2]*.05+z*seconds,alpha)
       v.y=mix(v.y,f[3]*.01,alpha)
       v.heading+=angleDiff(v.heading,a)*alpha
-      v.speed=speed;v.brake=!!(f[8]&1);v.dents=Math.floor(f[8]/2)
+      v.speed=speed;v.brake=!!(f[8]&1);v.dents=(f[8]/2)>>>0;v.patrol=f[8]>=patrolSignal
       if(f[9]!==undefined)followDriverContact(v,x,z,spin)
     }
   }

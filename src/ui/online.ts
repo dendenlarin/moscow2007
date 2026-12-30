@@ -5,7 +5,7 @@ import {duration} from '../game/journey.ts'
 import type {Player} from '../game/player.ts'
 import {distance,formatDistance} from '../math.ts'
 import type {Online} from '../net/client.ts'
-import {bitAway,bitFoot,bitMetro,bitTransit,cleanCode,courses,nameLimit,peopleColors,roomSize} from '../net/protocol.ts'
+import {bitAway,bitFoot,bitMetro,bitTransit,cleanCode,courses,nameLimit,memberColor,roomSize} from '../net/protocol.ts'
 import type {Stage} from '../render/stage.ts'
 import {$,escapeText,icon,label,show} from './icon.ts'
 
@@ -20,15 +20,21 @@ function codeInput(net:Online){
     <p class="eyebrow">Версия для одного игрока</p><h1>Игра с друзьями</h1>
     <p>Открой игру по адресу общего сервера. Для игры в одной сети запусти на компьютере команду <b>npm run lan</b> в папке собранного проекта и открой адрес, который появится в терминале.</p>
     <button class="primary" data-do="resume">Вернуться в город</button>`
+  const wait=net.busy&&!net.common?'disabled':''
+  const invited=!!net.entry&&!net.connected
+  const city=`<button data-do="common" class="${invited?'plain':'primary'}" ${net.status==='connecting'?'disabled':''}>${icon('friends',18)} ${net.status==='reconnecting'?'Повторить сейчас':'В общую Москву'}</button>`
   return `
-    <p class="eyebrow">Сетевая игра &nbsp; / &nbsp; 2–4 игрока</p>
-    <h1>Едем вместе</h1>
-    <label class="room-field">Имя в игре<input type="text" id="room-name" placeholder="Водитель" autocomplete="off" maxlength="${nameLimit}" value="${escapeText(net.nickname)}"></label>
-    <button data-do="create" class="primary" ${net.busy?'disabled':''}>${icon('plus',18)} Создать комнату</button>
-    <span class="divider">или войди по коду</span>
+    <p class="eyebrow">${net.connected?'В сети':net.busy?'Подключение':'Одиночная поездка'}</p>
+    <h1>${invited?'По приглашению':'Общая Москва'}</h1>
+    ${net.connected?`<button data-do="resume" class="primary">${icon('play',18)} В город</button>`:invited?'':city}
+    ${net.active||net.busy?'<button data-do="leave" class="plain">Играть одному</button>':''}
+    <span class="divider">Частная поездка · 2–4 игрока</span>
+    <label class="room-field">Имя при входе<input type="text" id="room-name" placeholder="Водитель" autocomplete="off" maxlength="${nameLimit}" value="${escapeText(net.nickname)}"></label>
+    <button data-do="create" class="secondary" ${wait}>${icon('plus',18)} Создать комнату</button>
     <div class="join-row"><input aria-label="Код комнаты" placeholder="КОД" id="room-code" type="text" spellcheck="false" autocapitalize="characters" autocomplete="off" value="${escapeText(net.entry)}">
-    <button data-do="join" class="secondary" ${net.busy?'disabled':''}>Подключиться ${icon('go',16)}</button></div>
-    ${net.busy?'<button data-do="leave" class="plain">Отменить подключение</button>':''}`
+    <button data-do="join" class="${invited?'primary':'secondary'}" ${wait}>Войти по коду ${icon('go',16)}</button></div>
+    <p class="room-help">Для гонки или встречи по метке пригласи друзей в отдельную поездку.</p>
+    ${invited?city:''}`
 }
 function driverList(net:Online,hero:Player) {
   const race=net.race
@@ -38,12 +44,12 @@ function driverList(net:Online,hero:Player) {
     const driver=m.driver&&net.members.find(d=>d.id===m.driver)
     const result=race?.finish[m.id]
     const score=result?(i+1)+' место · '+lap(result):race?.phase==='result'&&race.participants.includes(m.id)?'Не финишировал':''
-    return `<div class="room-driver" style="--car:${peopleColors[m.slot]}">
+    return `<div class="room-driver" style="--car:${memberColor(m.slot)}">
       <span class="driver-mark">${icon(f&&(f.pose.f&bitFoot)?'walk':'wheel',21)}</span>
       <span class="driver-name">${escapeText(m.name)}${m.id===net.id?' · ты':''}
-        <small id="range-${m.id}">${!m.online?'Нет связи':driver?'Пассажир · '+escapeText(driver.name):score||(m.id===net.host?'Создатель':'В комнате')+(f?' · '+formatDistance(distance(f,hero.motion)):'')}</small>
+        <small id="range-${m.id}">${!m.online?'Нет связи':driver?'Пассажир · '+escapeText(driver.name):score||(net.common?'В городе':m.id===net.host?'Создатель':'В комнате')+(f?' · '+formatDistance(distance(f,hero.motion)):'')}</small>
       </span>
-      ${m.online&&m.id!==net.id&&!net.racing&&!m.driver&&!net.driver?`<button data-do="nearby" data-i="${m.id}" class="nearby">К игроку ${icon('go',15)}</button>`:''}
+      ${!net.common&&m.online&&m.id!==net.id&&!net.racing&&!m.driver&&!net.driver?`<button data-do="nearby" data-i="${m.id}" class="nearby">К игроку ${icon('go',15)}</button>`:''}
     </div>`
   }).join('')}</div>`
 }
@@ -65,18 +71,29 @@ function room(net:Online){
       <p class="room-help">${net.owner?
         canRace?'Первый старт на Тверской, второй у метро «Академическая» с финишем за путепроводом. Начало заезда завершит текущие заказы.':'Когда войдёт друг, можно будет устроить гонку.':
         'Заезд, время суток и погоду выбирает создатель комнаты.'}</p>`}
-    <button class="plain quit-room" data-do="leave">${icon('exit',16)} Выйти из комнаты</button>`
+    <button class="plain quit-room" data-do="common">${icon('friends',16)} В общую Москву</button>
+    <button class="plain quit-room" data-do="leave">${icon('exit',16)} Играть одному</button>`
 }
 
 export function drawLobby(net:Online,hero:Player){
+  // При смене соседей сохраняем фокус и незаконченный ввод приглашения.
+  if(net.common&&net.connected&&$('city-roster')){
+    $('city-roster').innerHTML=driverList(net,hero)
+    label('room-status',net.error)
+    return
+  }
   const scroll=$('lobby')?.scrollTop??0
   $('panel').innerHTML=`<div class="paper scroll" id="lobby"><div class="room-layout">
     <section class="room-main">
-      ${net.active?room(net):codeInput(net)}
-      <p class="room-error" role="status">${escapeText(net.error||(!net.active&&net.busy?'Подключаемся…':''))}</p>
+      ${net.code?room(net):codeInput(net)}
+      <p class="room-error" role="status" id="room-status">${escapeText(net.error||(!net.active&&net.busy?'Подключаемся…':''))}</p>
     </section>
     <section class="room-info">
-      ${net.active?`
+      ${net.common&&net.connected?`
+        <p class="eyebrow">В городе · <span id="city-online">${net.online}</span> <span id="latency"></span></p>
+        <h2>Игроки рядом</h2>
+        <p class="room-help">Чтобы ехать вместе, выйди из машины, подойди к остановившемуся водителю и нажми E или коснись подсказки. Выйти можно после остановки.</p>
+        <div id="city-roster" class="scroll">${driverList(net,hero)}</div>`:net.code?`
         <p class="eyebrow">${net.race?.phase==='result'?'Итоги спринта':'В комнате'} &nbsp; / &nbsp; ${net.members.length} из ${roomSize} <span id="latency"></span></p>
         ${driverList(net,hero)}
         ${net.racing?'':'<p class="room-help">Чтобы ехать вместе, выйди из своей машины, подойди к машине друга и нажми E или коснись подсказки. Выйти можно на остановке.</p>'}
@@ -87,9 +104,9 @@ export function drawLobby(net:Online,hero:Player){
         <p class="room-help">Пока ты в меню, другие игроки продолжают движение. Можешь подождать друзей здесь.</p>`:`
         <div class="room-art">${icon('friends',36)}</div>
         <h2>Одна Москва на всех</h2>
-        <p>Откройте игру по одному адресу. Создай комнату и передай друзьям шестизначный код или ссылку. После входа вы окажетесь рядом.</p>
-        <p>Назначайте встречи на карте, меняйте автомобили и гоняйте по Тверской до Большого театра. Цветные точки на мини-карте покажут, где друзья.</p>
-        <p class="room-help">В локальной сети оба устройства должны видеть один сервер. Для игры через интернет нужен доступный обоим адрес сервера.</p>`}
+        <p>Зайдите на один сервер и выберите одно место на карте. Ближайших игроков покажут цветные точки. Чтобы сесть к водителю, подойди к машине и нажми E.</p>
+        <p class="room-help">Если связь пропадёт, поездка продолжится в одиночном режиме. Вернуться в общую Москву можно здесь.</p>
+        <button data-do="resume" class="secondary">Продолжить поездку</button>`}
     </section>
   </div></div>`
   $('lobby').scrollTop=scroll
@@ -114,6 +131,7 @@ export function drawLobby(net:Online,hero:Player){
 export function lobbyTick(net:Online,hero:Player){
   if(!net.active||!$('latency'))return
   label('latency',net.connected?net.ping+' мс':'')
+  if($('city-online'))label('city-online',String(net.online))
   if(net.race)return
   for(const f of net.friends.values()){
     const mark='range-'+f.id

@@ -14,6 +14,9 @@ export function parkingSpot(key:string):Vec|undefined{
 export const version=9
 export const roomSize=4
 export const peopleColors=['#60dcef','#f285b0','#99de7b','#bbadff']
+export const memberColor=(slot:number)=>peopleColors[slot%peopleColors.length]
+// Модели видны до 185 м. Запас оставляет время на первый снимок.
+export const cityRange=220,cityNeighbors=10
 export const bitFoot=1,bitBrake=2,bitBoost=4,bitAway=8,bitSiren=16,bitMetro=32,bitTransit=64
 export const nameLimit=18
 export const cleanName=(s:string)=>s.replace(/[^\p{L}\p{M}\p{N}_ .-]/gu,'').trim().replace(/ +/g,' ').slice(0,nameLimit)
@@ -53,15 +56,16 @@ export type Race={
 }
 export type BusFrame=[id:number,centimetres:number,speed:number,doors:number]
 export type TramFrame=[id:number,centimetres:number,speed:number,doors:number]
-// В девятом числе младший бит — тормоз, остальные 32 бита — повреждения.
-export const carSignals=(brake:boolean,dents=0)=>dents*2+Number(brake)
+// В девятом числе младший бит — тормоз, следующие 32 — повреждения, затем патруль.
+export const patrolSignal=2**33
+export const carSignals=(brake:boolean,dents=0,patrol=false)=>dents*2+Number(brake)+(patrol?patrolSignal:0)
 // Только у машин в заносе в конце пакета есть обе компоненты скорости и вращение.
 export type TrafficFrame=[number,number,number,number,number,number,number,number,number,number?,number?,number?]
 export type Bump={type:'bump';id:number;dx:number;dz:number;h:number;vx:number;vz:number;yaw:number}
 export type Impact={type:'impact';k:CarKind;x:number;z:number;dx:number;dz:number;dvx:number;dvz:number;yaw:number;speed:number;contact:{x:number;z:number;nx:number;nz:number}}
 export type Message=
-  | {type:'hello';version:number;code:string;name:string;token?:string;pose:Pose;weather:Weather}
-  | {type:'move';pose:Pose;warp?:boolean}
+  | {type:'hello';version:number;common?:true;code:string;name:string;token?:string;pose:Pose;weather:Weather}
+  | {type:'move';pose:Pose;warp?:boolean;wanted?:true}
   | {type:'weather';weather:Weather}
   | {type:'pin';pin:(Vec&{y?:number})|null}
   | {type:'race';course?:Course}
@@ -73,9 +77,10 @@ export type Message=
   | {type:'ping';t:number}
 export type Update=
   | Impact
-  | {type:'welcome';invite?:string;code:string;id:number;token:string;resumed:boolean;pin:Destination|null;parked:string[];weather:Weather;time:number;race:Race|null}
+  | {type:'welcome';common?:true;invite?:string;code:string;id:number;token:string;resumed:boolean;pin:Destination|null;parked:string[];weather:Weather;time:number;race:Race|null}
   | {type:'roster';members:Member[];host:number}
-  | {type:'frame';poses:[number,Pose][];cars?:TrafficFrame[];trams?:TramFrame[];buses?:BusFrame[];time:number;tick:number}
+  | {type:'frame';poses:[number,Pose][];cars?:TrafficFrame[];trams?:TramFrame[];buses?:BusFrame[];time:number;tick:number;
+      online?:number;members?:Member[];parked?:string[]}
   | {type:'weather';weather:Weather}
   | {type:'pin';pin:Destination|null}
   | {type:'parked';key:string}

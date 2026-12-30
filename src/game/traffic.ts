@@ -8,7 +8,7 @@ import { Flow, MAX_STEP,signalRed } from './flow.ts'
 import { TramService } from './trams.ts'
 import type { Motion, Vehicle } from './physics.ts'
 
-export type Focus=Vec & {speed:number;heading:number;y:number;kind?:CarKind;riding?:boolean}
+export type Focus=Vec & {speed:number;heading:number;y:number;kind?:CarKind;riding?:boolean;wanted?:boolean}
 export interface Driver extends Vehicle {
   id:number
   edge:number;from:number;done:number;lane:number;speed:number;cruise:number
@@ -56,6 +56,7 @@ export class Traffic {
   private views:Vec[]=[]
   private pool:{edge:number;rank:number}[]=[]
   density=1
+  carBudget=Infinity
   transitOnly=false
   constructor(roads:Roads) {this.g=roads;this.buses=new BusService(roads)}
   reset(p:Vec){
@@ -147,8 +148,8 @@ export class Traffic {
     return d2
   }
 
-  private seed(p:Focus,heroes:Focus[],initial:boolean,patrol:boolean){
-    const g=this.g,pool=this.pool,limit=capacity(this.density)
+  private seed(p:Focus,heroes:Focus[],initial:boolean,patrol:boolean,limit=capacity(this.density)){
+    const g=this.g,pool=this.pool
     if(!limit)return
     let count=0,inner=0,visible=0
     for(const c of this.cars){
@@ -159,7 +160,7 @@ export class Traffic {
       if(d<TRAFFIC_VIEW**2)visible++
     }
     const add=initial?Math.ceil(limit*.75):Math.ceil(limit*.1)
-    const quota=Math.min(limit-count,add,limit*heroes.length-this.cars.length)
+    const quota=Math.min(limit-count,add,Math.min(this.carBudget,limit*heroes.length)-this.cars.length)
     if(quota<=0)return
     const safe=this.density<.65?38:this.density<.9?25:18
     const max=initial?entry:outer
@@ -223,17 +224,21 @@ export class Traffic {
       }
     }
     this.cars.length=kept
-    let patrol=false
-    if(wanted>0&&!this.cars.some(c=>c.patrol)){
-      // Видимая легковая машина не должна на глазах менять модель.
-      const police=this.cars.find(c=>c.kind==='police')
-      if(police)police.patrol=true
-      else patrol=true
-    }
-    for(let i=0;i<heroes.length;i++){
-      const h=heroes[i]
-      if(heroes.some((other,j)=>j<i&&dist2(h,other)<90**2))continue
-      this.seed(h,heroes,!this.observed(h),i===0&&patrol)
+    // Делим бюджет по районам, не по игрокам. Все водители по-прежнему
+    // участвуют в проверке габаритов. Видимые машины не удаляем при входе.
+    const areas=heroes.filter((h,i)=>!heroes.some((other,j)=>j<i&&dist2(h,other)<90**2))
+    const limit=Math.min(capacity(this.density),Math.floor(this.carBudget/areas.length))
+    const sought=heroes.filter((h,i)=>h.wanted||i===0&&wanted>0)
+    for(const c of this.cars)if(c.patrol&&!sought.some(h=>dist2(h,c)<release**2))c.patrol=false
+    for(const h of areas){
+      let patrol=false
+      if(sought.some(q=>dist2(q,h)<90**2)&&!this.cars.some(c=>c.patrol&&dist2(c,h)<release**2)){
+        // Розыск действует в районе игрока. Видимые машины не меняют модель.
+        const police=this.cars.find(c=>c.kind==='police'&&dist2(c,h)<release**2)
+        if(police)police.patrol=true
+        else patrol=true
+      }
+      this.seed(h,heroes,!this.observed(h),patrol,limit)
     }
     this.views=heroes.map(({x,z})=>({x,z}))
   }
@@ -402,6 +407,7 @@ export class Traffic {
     if(!this.cars.length||dt<=0)return
     // Обычному кадру и серверным 20 Гц хватает одного прохода.
     const n=Math.min(3,Math.ceil(dt/.05))
-    for(let k=0;k<n;k++)this.step(heroes,dt/n,time+k*dt/n,wanted)
+    const patrol=wanted||Number(heroes.some(h=>h.wanted))
+    for(let k=0;k<n;k++)this.step(heroes,dt/n,time+k*dt/n,patrol)
   }
 }

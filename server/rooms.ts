@@ -7,35 +7,42 @@ import {Relief,setRelief} from '../src/world/relief.ts'
 import {WebSocket,WebSocketServer} from 'ws'
 import {clamp,dist2,type Vec} from '../src/math.ts'
 import {chainContacts,hitPair,hitTraffic,trafficFrame} from './impacts.ts'
-import {Traffic,TRAFFIC_SNAPSHOT} from '../src/game/traffic.ts'
+import {Traffic,TRAFFIC_SNAPSHOT,type Driver} from '../src/game/traffic.ts'
 import {readDents} from '../src/game/car-damage.ts'
 import {colors,vehicles} from '../src/game/save.ts'
 import {paints} from '../src/models/cars/spec.ts'
 import {Roads} from '../src/world/roads.ts'
 import {findPlaces} from '../src/world/places.ts'
 import {Router} from '../src/world/route.ts'
-import {bitAway,bitFoot,bitMetro,bitTransit,cleanCode,cleanName,defaultPath,netKinds,parkingSpot,roomSize,seatDistance,seatRange,moving,version,
-  courses,type Course,type Destination,type Message,type Pose,type Race,type TrafficFrame,type Update,type Weather} from '../src/net/protocol.ts'
+import {bitAway,bitFoot,bitMetro,bitTransit,cityNeighbors,cityRange,cleanName,defaultPath,netKinds,parkingSpot,roomSize,seatDistance,seatRange,moving,version,
+  courses,type Course,type Destination,type Member,type Message,type Pose,type Race,type TrafficFrame,type Update,type Weather} from '../src/net/protocol.ts'
 
 type Peer={
   id:number;slot:number;name:string;token:string;socket?:WebSocket
   readyForImpact:number;bumpAt:number;previousDrive?:Pose
   pose:Pose;last:number;until:number;ready:boolean;gateAt:number;refresh:boolean;driver?:number
+  sentAt:number;credit:number;view?:string;visible?:number[];parkingAt?:Vec;travel:number;wanted?:boolean
 }
 type Packet=Extract<Message,{type:'hello'}>
 export type RoomOptions={file?:string;graceMs?:number;maxRooms?:number;maxClients?:number;origin?:string;invite?:string}
 const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const newCode=()=>Array.from({length:6},()=>chars[randomInt(chars.length)]).join('')
+const writable=(s?:WebSocket)=>s?.readyState===WebSocket.OPEN&&s.bufferedAmount<16*1024
 const send=(s:WebSocket|undefined,message:Update)=>{
-  if(s && s.readyState===WebSocket.OPEN && s.bufferedAmount<128*1024)s.send(JSON.stringify(message))
+  if(s&&writable(s))s.send(JSON.stringify(message))
 }
+const member=({id,slot,name,socket,driver}:Peer):Member=>({id,slot,name,online:!!socket,driver})
+const resting=(p:Peer,now:number)=>!!(p.pose.f&bitAway)||now-p.last>2500
+const visiblePose=(peer:Peer,now:number):[number,Pose]=>[peer.id,now-peer.last<600?peer.pose:{...peer.pose,f:peer.pose.f|bitAway}]
+const occupied='Сервер занят. Попробуй позже'
 const validPoint=(p:Vec)=>!!p && Number.isFinite(p.x) && Number.isFinite(p.z) &&
   p.x>=-32768 && p.x<=22528 && p.z>=-32768 && p.z<=28672
 function validPose(p:Pose){
   // Под Якиманкой глубина измеряется от рельефа над поездом, не от входа.
-  return validPoint(p) && Number.isFinite(p.y) && p.y>(p.f&bitMetro?-80:-42) && p.y<42 && Number.isFinite(p.h) && Math.abs(p.h)<7 &&
+  return validPoint(p) && Number.isInteger(p.f) && p.f>=0 && p.f<128 &&
+    Number.isFinite(p.y) && p.y>(p.f&bitMetro?-80:-42) && p.y<42 && Number.isFinite(p.h) && Math.abs(p.h)<7 &&
     Number.isFinite(p.vx) && Number.isFinite(p.vz) && Math.hypot(p.vx,p.vz)<96 &&
-    netKinds.includes(p.k) && Number.isInteger(p.f) && p.f>=0 && p.f<128 &&
+    netKinds.includes(p.k) &&
     (!(p.f&(bitMetro|bitTransit))||!!(p.f&bitFoot)) &&
     Number.isInteger(p.c) && p.c>=0 && p.c<=0xffffff
 }
@@ -82,7 +89,7 @@ function layout(g:Roads,course:Course):Layout{
 class Room {
   readonly code:string
   readonly members=new Map<number,Peer>()
-  readonly taken=new Set<string>()
+  readonly taken=new Map<string,Vec>()
   private traffic:Traffic
   private g:Roads
   private serial=0
@@ -97,11 +104,13 @@ class Room {
   pin:Destination|null=null
   host=0
   world:Weather
+  get common(){return this.code===''}
   constructor(code:string,g:Roads,w:Weather) {
     this.code=code
     this.g=g
     this.traffic=new Traffic(g)
     this.traffic.density=.79
+    if(this.common)this.traffic.carBudget=384
     this.world=weather(w)
   }
   broadcast(msg:Update){
@@ -115,7 +124,8 @@ class Room {
   roster(){
     for(const rider of this.members.values())if(rider.driver&&(!rider.socket||!this.members.get(rider.driver)?.socket))
       this.disembark(rider)
-    const members=[...this.members.values()].map(({id,slot,name,socket,driver})=>({id,slot,name,online:!!socket,driver}))
+    if(this.common)return // Состав окрестности идёт вместе с позами на следующем такте.
+    const members=[...this.members.values()].map(member)
     if(!this.members.has(this.host))this.host=members.find(p=>p.online)?.id??members[0]?.id??0
     this.broadcast({type:'roster',host:this.host,members})
   }
@@ -129,21 +139,24 @@ class Room {
       peer.last=now;peer.until=Infinity;peer.refresh=true;peer.readyForImpact=now+800
     }else{
       if(msg.token)return 'Время возврата истекло. Введи код ещё раз'
-      if(this.members.size>=roomSize)return 'В комнате уже четыре игрока'
+      if(!this.common&&this.members.size>=roomSize)return 'В комнате уже четыре игрока'
       if(this.race && this.race.phase!=='result')return 'Сейчас идёт заезд. Дождись финиша'
       const id=++this.serial
-      const slot=[0,1,2,3].find(k=>![...this.members.values()].some(p=>p.slot===k))!
+      const used=new Set([...this.members.values()].map(p=>p.slot))
+      let slot=0
+      while(used.has(slot))slot++
       const name=cleanName(msg.name)||'Водитель '+(slot+1)
-      peer={id,slot,name,token:randomBytes(24).toString('base64url'),socket,pose:pose(msg.pose),last:now,until:Infinity,
+      peer={id,slot,name,token:this.common?'':randomBytes(24).toString('base64url'),socket,pose:pose(msg.pose),last:now,until:Infinity,
+        sentAt:0,credit:16384,travel:16,
         ready:false,gateAt:0,refresh:true,readyForImpact:now+800,bumpAt:0}
       this.members.set(id,peer)
-      if(!this.host){
+      if(!this.common&&!this.host){
         this.host=id
         this.traffic.reset(peer.pose)
       }
     }
-    send(socket,{type:'welcome',invite,code:this.code,id:peer.id,token:peer.token,resumed,weather:this.world,
-      pin:this.pin,parked:[...this.taken],race:this.race,time:now})
+    send(socket,{type:'welcome',common:this.common||undefined,invite,code:this.code,id:peer.id,token:peer.token,resumed,weather:this.world,
+      pin:this.pin,parked:this.common?this.localParking(peer):[...this.taken.keys()],race:this.race,time:now})
     this.roster()
     return peer
   }
@@ -157,6 +170,15 @@ class Room {
     this.roster()
   }
   private syncRace(time:number){this.broadcast({type:'race',time,race:this.race})}
+
+  private localParking(peer:Peer){
+    if(peer.pose.f&bitMetro){peer.parkingAt=undefined;return []}
+    peer.parkingAt=peer.pose
+    const keys:string[]=[]
+    for(const [key,p] of this.taken)if(dist2(p,peer.pose)<=cityRange**2)keys.push(key)
+    if(keys.length>96)keys.sort((a,b)=>dist2(this.taken.get(a)!,peer.pose)-dist2(this.taken.get(b)!,peer.pose))
+    return keys.slice(0,96)
+  }
 
   private prepareRace(now:number,course:Course) {
     const {start,gates}=layout(this.g,course)
@@ -191,12 +213,18 @@ class Room {
   receive(peer:Peer,msg:Message,now:number){
     const fail=(text:string)=>send(peer.socket,{type:'error',text,fatal:false})
     if(msg.type==='ping'&&Number.isFinite(msg.t))return send(peer.socket,{type:'pong',t:msg.t,time:now})
+    // У общей Москвы нет организатора. Чужая метка или спринт не должны
+    // вмешиваться в заказы, маршруты и время суток остальных водителей.
+    if(this.common&&['pin','race','ready','cancel','weather'].includes(msg.type))
+      return fail('Это действие доступно в частной комнате')
     if(msg.type==='seat'){
+      if(!Number.isSafeInteger(msg.driver)||msg.driver<0)return
       if(this.race&&this.race.phase!=='result')return fail('Сначала завершите заезд')
       if(msg.driver===0){
         if(!peer.driver)return
         const car=this.members.get(peer.driver)?.pose
         if(car&&moving(car))return fail('Подожди остановки')
+        if(car)peer.pose=car
         this.disembark(peer)
       }else{
         const car=this.members.get(msg.driver)
@@ -218,16 +246,23 @@ class Room {
       const car=this.traffic.cars.find(c=>c.id===msg.id)
       if(car&&hitTraffic(peer.pose,car,msg,now-peer.last)){
         peer.bumpAt=now
-        this.syncAt=0
+        if(!this.common)this.syncAt=0
       }
       return
     }
     if(msg.type==='move'){
-      if(!validPose(msg.pose))return
+      if(!validPose(msg.pose)||msg.warp!==undefined&&typeof msg.warp!=='boolean'||
+         msg.wanted!==undefined&&msg.wanted!==true)return
       // Резкий перенос допускается при смене района. Зачёт всегда требует
       // пройти створы по порядку и выждать минимальное время пути.
-      const permitted=Math.max(.08,(now-peer.last)/1000)*94+5
-      if(!msg.warp && dist2(msg.pose,peer.pose)>permitted**2)return
+      const elapsed=Math.max(0,now-peer.last)*.001
+      const distance=Math.sqrt(dist2(msg.pose,peer.pose))
+      if(this.common){
+        // Запас на джиттер расходуется на весь поток, не на каждый пакет.
+        const available=Math.min(16,peer.travel)+elapsed*96
+        if(!msg.warp&&distance>available)return
+        peer.travel=msg.warp?16:Math.min(16,available-distance)
+      }else if(!msg.warp&&distance>Math.max(.08,elapsed)*94+5)return
       // При выходе, переносе или смене машины оставляем пассажира в последней общей точке.
       if(msg.warp||msg.pose.f&bitFoot||peer.pose.k!==msg.pose.k){
         for(const rider of this.members.values())if(rider.driver===peer.id){
@@ -238,6 +273,7 @@ class Room {
       }
       if(msg.warp||peer.pose.k!==msg.pose.k||(msg.pose.f^peer.pose.f)&bitFoot)peer.readyForImpact=now+800
       peer.pose=pose(msg.pose)
+      peer.wanted=this.common&&msg.wanted===true
       if(msg.warp)peer.refresh=true
       peer.last=now
       this.score(peer,now)
@@ -254,18 +290,28 @@ class Room {
       }else return
       this.broadcast({type:'pin',pin:this.pin})
     }
+    if(this.common&&(msg.type==='parked'||msg.type==='take')&&
+       (!(peer.pose.f&bitFoot)||peer.pose.f&(bitMetro|bitTransit)))return
     if(msg.type==='parked' && typeof msg.key==='string'){
       const point=parkingSpot(msg.key)
       // На клиенте можно сесть с расстояния до 4,8 м. Остальное —
       // запас на обмен позами, пока персонаж идёт к двери.
       if(!point||!validPoint(point)||dist2(point,peer.pose)>9**2||this.taken.has(msg.key))return
-      if(this.taken.size>=512)this.taken.delete(this.taken.values().next().value!)
-      this.taken.add(msg.key)
-      this.broadcast({type:'parked',key:msg.key})
+      let removed:Vec|undefined
+      if(this.taken.size>=512){
+        const first=this.taken.keys().next().value!
+        removed=this.taken.get(first)
+        this.taken.delete(first)
+      }
+      this.taken.set(msg.key,point)
+      if(this.common){
+        for(const p of this.members.values())if(dist2(point,p.pose)<=cityRange**2||removed&&dist2(removed,p.pose)<=cityRange**2)
+          p.parkingAt=undefined
+      }else this.broadcast({type:'parked',key:msg.key})
     }
     if(msg.type==='take'){
       const c=this.traffic.cars.find(c=>c.id===msg.id)
-      if(c&&c.active && dist2(c,peer.pose)<10**2)c.active=false
+      if(c&&c.active&&dist2(c,peer.pose)<10**2&&(!this.common||Math.abs(c.y-peer.pose.y)<2.5&&c.speed<7))c.active=false
     }
     if(msg.type==='ready'&&this.race?.phase==='loading'&&dist2(peer.pose,this.startSpot!)<30**2)peer.ready=true
     if(!['weather','race','cancel'].includes(msg.type))return
@@ -285,6 +331,69 @@ class Room {
     }else if(msg.type==='cancel'){
       this.race=null
       this.syncRace(now)
+    }
+  }
+
+  private neighborhood(peers:Peer[],movers:Peer[],now:number,idle:boolean){
+    const riders=new Map<number,Peer>()
+    for(const rider of peers)if(rider.driver)riders.set(rider.driver,rider)
+    const cars=new Map<Driver,TrafficFrame>()
+    for(const peer of peers){
+      const {socket,pose:p}=peer
+      const slow=idle||!peer.driver&&resting(peer,now)&&!(p.f&bitTransit)
+      const elapsed=now-peer.sentAt
+      if(!socket||!writable(socket)||elapsed<(slow?950:90))continue
+      // Один проход по небольшому списку водителей. Даже в толпе сохраняем
+      // свою машину у пассажира и рисуем её один раз у каждого наблюдателя.
+      const near=movers.filter(q=>q!==peer&&!((p.f^q.pose.f)&bitMetro)&&dist2(p,q.pose)<=cityRange**2)
+      if(near.length>cityNeighbors){
+        const rank=(q:Peer)=>q.id===peer.driver?-1:dist2(p,q.pose)
+        near.sort((a,b)=>rank(a)-rank(b)||a.id-b.id)
+        near.length=cityNeighbors
+        near.sort((a,b)=>a.id-b.id)
+      }
+      const poses=near.map(q=>visiblePose(q,now))
+      if(!peer.driver)near.push(peer)
+      const view=near.map(q=>q.id+'_'+(riders.get(q.id)?.id??0)).join(',')
+      const frame:Extract<Update,{type:'frame'}>={type:'frame',time:now,tick:this.seconds,poses,online:peers.length}
+      if(view!==peer.view){
+        frame.members=[]
+        for(const q of near){
+          frame.members.push(member(q))
+          const passenger=riders.get(q.id)
+          if(passenger)frame.members.push(member(passenger))
+        }
+      }
+      if(p.f&bitMetro)peer.parkingAt=undefined
+      else if(!peer.parkingAt||dist2(peer.parkingAt,p)>40**2)frame.parked=this.localParking(peer)
+      if(!slow&&!(p.f&bitMetro)){
+        const local=this.traffic.cars.filter(c=>c.active&&dist2(p,c)<=TRAFFIC_SNAPSHOT**2)
+        if(local.length>24){
+          local.sort((a,b)=>dist2(p,a)-dist2(p,b))
+          local.length=24
+        }
+        frame.cars=local.map(c=>{
+          let row=cars.get(c)
+          if(!row){row=trafficFrame(c);cars.set(c,row)}
+          return row
+        })
+        const trams=this.traffic.trams.snapshot(p),buses=this.traffic.buses.snapshot(p)
+        if(trams.length)frame.trams=trams
+        if(buses.length)frame.buses=buses
+      }
+      // 32 000 байт/с JSON на получателя. Пропущенный снимок не ставим
+      // в очередь. Изменения состава и стоянок повторим со свежими позами.
+      const data=JSON.stringify(frame),size=Buffer.byteLength(data)
+      const credit=Math.min(16384,peer.credit+elapsed*32)
+      if(size>credit){
+        if(frame.parked)peer.parkingAt=undefined
+        continue
+      }
+      socket.send(data)
+      if(frame.members)peer.visible=poses.map(([id])=>id)
+      peer.credit=credit-size
+      peer.view=view
+      peer.sentAt=now
     }
   }
 
@@ -315,7 +424,7 @@ class Room {
     }
     this.seconds+=dt
     if(this.world.automatic)this.world.minutes=(this.world.minutes+dt*.11)%1440
-    if(now-this.weatherAt>10000){
+    if(!this.common&&now-this.weatherAt>10000){
       this.broadcast({type:'weather',weather:this.world})
       this.weatherAt=now
     }
@@ -325,7 +434,7 @@ class Room {
     // У машины одна поза и одна область симуляции даже с пассажиром.
     const movers=peers.filter(p=>!p.driver)
     for(const peer of peers)if(peer.driver)peer.pose=this.members.get(peer.driver)!.pose
-    const idle=driving&&movers.every(p=>(p.pose.f&bitAway)!==0||now-p.last>2500)
+    const idle=driving&&movers.every(p=>resting(p,now))
     if(idle){
       if(now-this.idleAt<1000)return
       this.idleAt=now
@@ -333,7 +442,8 @@ class Room {
       this.idleAt=this.syncAt=0
     }
     if(driving&&!idle){
-      const centers=movers.filter(p=>!(p.pose.f&bitMetro)).map(({pose:p})=>({x:p.x,z:p.z,y:p.y,speed:p.vx*Math.sin(p.h)-p.vz*Math.cos(p.h),heading:p.h,kind:p.f&bitFoot?undefined:p.k,riding:!!(p.f&bitTransit)}))
+      const centers=movers.filter(p=>!(p.pose.f&bitMetro)&&(!this.common||!resting(p,now)||p.pose.f&bitTransit))
+        .map(({pose:p,wanted})=>({x:p.x,z:p.z,y:p.y,speed:p.vx*Math.sin(p.h)-p.vz*Math.cos(p.h),heading:p.h,kind:p.f&bitFoot?undefined:p.k,riding:!!(p.f&bitTransit),wanted}))
       if(centers.length){
         this.traffic.simulate(centers,dt,this.seconds)
         chainContacts(this.traffic.cars)
@@ -341,6 +451,9 @@ class Room {
       for(let i=0;i<movers.length;i++)for(let j=i+1;j<movers.length;j++){
         const a=movers[i],b=movers[j]
         if(now<a.readyForImpact||now<b.readyForImpact||now-a.last>420||now-b.last>420)continue
+        // За пределами взаимной видимости не должно быть невидимых ударов.
+        if(this.common&&(!a.visible?.includes(b.id)||!b.visible?.includes(a.id)||
+           !(a.pose.vx||a.pose.vz||b.pose.vx||b.pose.vz)))continue
         const hits=hitPair(a.pose,b.pose,a.previousDrive,b.previousDrive)
         if(!hits)continue
         send(a.socket,hits[0]);send(b.socket,hits[1])
@@ -348,12 +461,9 @@ class Room {
       }
       for(const driver of movers)driver.previousDrive=driver.pose
     }
-    const poses=movers.map((peer):[number,Pose]=>{
-      const p=peer.pose
-      // Задержка кадра замораживает положение. Для табло и проверки выхода
-      // сохраняем одну и ту же скорость до фактической остановки водителя.
-      return [peer.id,now-peer.last<600?p:{...p,f:p.f|bitAway}]
-    })
+    if(this.common)return this.neighborhood(peers,movers,now,idle)
+    // Задержка кадра замораживает положение. Скорость до остановки сохраняем.
+    const poses=movers.map(peer=>visiblePose(peer,now))
     // Снимок для комнаты на одном такте. После переноса в другой
     // район первый пакет приходит сразу, не смещая остальные.
     const sync=now-this.syncAt>90
@@ -376,26 +486,39 @@ class Room {
   }
 }
 
-export function attachRooms(server:Server,options:RoomOptions={}){
+function loadGraph(file:string){
+  const access=JSON.parse(gunzipSync(readFileSync(join(dirname(file),'access.bin'))).toString())
+  const graph=new Roads(gunzipSync(readFileSync(file)),access)
+  const relief=new Relief(gunzipSync(readFileSync(join(dirname(file),'relief.bin'))))
+  graph.applyRelief(relief)
+  setRelief(relief)
+  return graph
+}
+
+export function attachRooms(server:Server,options:RoomOptions={},load=loadGraph){
   const rooms=new Map<string,Room>()
   let graph:Roads|undefined
   const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false})
   const alive=new WeakSet<WebSocket>()
+  const waiting=new Map<WebSocket,number>()
+  let stopped=false
   server.on('upgrade',(req,socket,head)=>{
     if(req.url!==defaultPath)return
     const origin=req.headers.origin
-    let allowed=false
-    try {
-      allowed=!!origin&&(options.origin?origin===options.origin:new URL(origin).host===req.headers.host)
-    }catch{allowed=false}
-    if(!allowed||wss.clients.size>=(options.maxClients??512)){socket.destroy();return}
+    const allowed=!!origin&&(options.origin?origin===options.origin:
+      !!req.headers.host&&(origin==='http://'+req.headers.host||origin==='https://'+req.headers.host))
+    if(stopped||!allowed){socket.destroy();return}
+    if(wss.clients.size>=(options.maxClients??64)){
+      socket.end('HTTP/1.1 503 Service Unavailable\r\nRetry-After: 15\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
+      return
+    }
     wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws,req))
   })
   wss.on('connection',(socket,req:IncomingMessage)=>{
     const local=req.socket.remoteAddress==='127.0.0.1' && /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host??'')
     let room:Room|undefined,peer:Peer|undefined
-    let budget=65,stamp=Date.now()
-    const timeout=setTimeout(()=>{if(!peer)socket.close(4003,'timeout')},9000)
+    let budget=65,stamp=Date.now(),actions=8
+    waiting.set(socket,stamp+9000)
     const reject=(text:string)=>{
       send(socket,{type:'error',text,fatal:true})
       socket.close(4000,'entry')
@@ -404,9 +527,14 @@ export function attachRooms(server:Server,options:RoomOptions={}){
     socket.on('error',()=>socket.terminate())
     socket.on('pong',()=>alive.add(socket))
     socket.on('close',()=>{
-      clearTimeout(timeout)
+      waiting.delete(socket)
       if(peer?.socket===socket){
         peer.socket=undefined
+        if(room?.common){
+          room.leave(peer.id,Date.now())
+          if(!room.members.size)rooms.delete(room.code)
+          return
+        }
         peer.until=Date.now()+(options.graceMs??45000)
         room?.roster()
       }
@@ -414,73 +542,82 @@ export function attachRooms(server:Server,options:RoomOptions={}){
     socket.on('message',(data,binary)=>{
       if(socket.readyState!==WebSocket.OPEN)return
       const now=Date.now()
-      budget=Math.min(65,budget+(now-stamp)*.04)-1
+      const elapsed=Math.max(0,now-stamp)
+      const bytes=Buffer.isBuffer(data)?data.length:Infinity
+      budget=Math.min(65,budget+elapsed*.04)-Math.ceil(bytes/384)
+      actions=Math.min(8,actions+elapsed*.002)
       stamp=now
-      if(budget<0||binary)return socket.close(4001,'rate')
+      if(budget<0||binary||bytes>2048)return socket.close(4001,'rate')
       let msg:Message
       try{msg=JSON.parse(data.toString())}
       catch{return reject('Неверный формат')}
-      if(!msg||typeof msg!=='object')return reject('Неизвестный запрос')
+      if(!msg||typeof msg!=='object'||typeof msg.type!=='string')return reject('Неизвестный запрос')
       if(!room || !peer){
         if(msg.type!=='hello'||msg.version!==version)return reject('Обнови страницу игры')
-        if(!validPose(msg.pose)||typeof msg.code!=='string'||typeof msg.name!=='string')return reject('Проверь данные игрока')
+        if(!validPose(msg.pose)||typeof msg.code!=='string'||typeof msg.name!=='string'||msg.name.length>64||
+           msg.common!==undefined&&msg.common!==true||msg.common&&msg.code!=='')return reject('Проверь данные игрока')
+        if(msg.token!==undefined&&(!msg.code||typeof msg.token!=='string'||!/^[\w-]{32}$/.test(msg.token)))
+          return reject('Время возврата истекло. Введи код ещё раз')
         if(msg.code){
-          room=rooms.get(cleanCode(msg.code))
+          if(!/^[a-zA-Z0-9]{6}$/.test(msg.code))return reject('Проверь код комнаты')
+          room=rooms.get(msg.code.toUpperCase())
           if(!room)return reject('Комната не найдена. Проверь код')
-        }else{
-          if(msg.token || rooms.size>=(options.maxRooms??128))return reject('Сервер занят. Попробуй позже')
-          let code=newCode()
-          while(rooms.has(code))code=newCode()
-          try{
-            if(!graph){
-              const file=options.file??'public/map/roads.bin'
-              const access=JSON.parse(gunzipSync(readFileSync(join(dirname(file),'access.bin'))).toString())
-              const g=new Roads(gunzipSync(readFileSync(file)),access)
-              const relief=new Relief(gunzipSync(readFileSync(join(dirname(file),'relief.bin'))))
-              g.applyRelief(relief)
-              setRelief(relief)
-              graph=g
-            }
+        }else if(msg.common)room=rooms.get('')
+        if(!room){
+          if(rooms.size>=(options.maxRooms??128))return reject(occupied)
+          let code=''
+          if(!msg.common){
+            do{code=newCode()}while(rooms.has(code))
           }
+          try{graph??=load(options.file??'public/map/roads.bin')}
           catch{return reject('Карта на сервере недоступна')}
-          room=new Room(code,graph,msg.weather)
+          room=new Room(code,graph,msg.common?{minutes:1052,automatic:true,rain:false}:msg.weather)
           rooms.set(code,room)
         }
         const result=room.accept(socket,msg,now,local?options.invite:undefined)
         if(typeof result==='string')return reject(result)
         peer=result
-        clearTimeout(timeout)
+        waiting.delete(socket)
       }else if(peer.socket===socket) {
+        if(msg.type==='hello')return reject('Повторный вход')
+        // Перенос в другой район и смена места не могут идти с частотой поз.
+        if(room.common&&msg.type!=='leave'&&msg.type!=='bump'&&
+           (msg.type!=='move'||msg.warp)&&--actions<0)return socket.close(4001,'rate')
         if(msg.type==='leave'){
           room.leave(peer.id,now)
+          if(!room.members.size)rooms.delete(room.code)
           peer=undefined
           socket.close(1000)
         }else room.receive(peer,msg,now)
       }
     })
   })
-  let last=Date.now()
+  let last=Date.now(),heartbeat=last+15000
   const timer=setInterval(()=>{
     const now=Date.now(),dt=clamp((now-last)*.001,.001,.12)
     last=now
+    for(const [socket,until] of waiting)if(now>=until){
+      waiting.delete(socket)
+      socket.terminate()
+    }
+    if(now>=heartbeat){
+      heartbeat=now+15000
+      for(const socket of wss.clients){
+        if(!alive.has(socket)||socket.bufferedAmount>=128*1024)socket.terminate()
+        else if(socket.readyState===WebSocket.OPEN){alive.delete(socket);socket.ping()}
+      }
+    }
     for(const room of rooms.values()){
       room.update(now,dt)
       if(!room.members.size)rooms.delete(room.code)
     }
   },50)
-  const heartbeat=setInterval(()=>{
-    for(const socket of wss.clients){
-      if(!alive.has(socket))socket.terminate()
-      else {alive.delete(socket);socket.ping()}
-    }
-  },15000)
   timer.unref()
-  heartbeat.unref()
-  let stopped=false
   function stop(){
     if(stopped)return
     stopped=true
-    clearInterval(timer);clearInterval(heartbeat)
+    clearInterval(timer)
+    waiting.clear()
     for(const socket of wss.clients)socket.terminate()
     wss.close()
     rooms.clear()

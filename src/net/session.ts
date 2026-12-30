@@ -78,12 +78,12 @@ export function session(net:Online,hero:Player,traffic:Traffic,j:Journey,hud:Hud
     pendingStart=r
   }
   net.onJoin=resumed=>{
-    hero.wanted=0
+    if(!net.common)hero.wanted=0
     hero.invalidateCars()
     if(resumed){
       hud.message('Связь восстановлена')
       if(net.pin&&!net.racing)follow()
-    }else if(!net.owner && !net.racing){
+    }else if(!net.common&&!net.owner&&!net.racing){
       if(net.friends.has(net.host))void near(net.host).catch(fail)
       else {resume();follow()}
     }
@@ -106,7 +106,7 @@ export function session(net:Online,hero:Player,traffic:Traffic,j:Journey,hud:Hud
     }
   }
   net.onChange=()=>{
-    label('online-label',net.code||'Вместе')
+    label('online-label',net.code||(net.connected?'Москва':net.busy?'Связь…':'Один'))
     $('online-label').classList.toggle('connected',net.connected)
     $('online-label').classList.toggle('busy',net.busy)
     menu.lobby()
@@ -145,14 +145,20 @@ export function session(net:Online,hero:Player,traffic:Traffic,j:Journey,hud:Hud
     },
     action(type:string,id:number){
       switch(type){
+        case 'common':
+          net.leave()
+          if(location.hash.startsWith('#room='))history.replaceState(null,'',location.pathname+location.search)
+          net.connect(net.nickname,'',true)
+          return
         case 'create':net.connect(net.nickname,'');return
         case 'join':
           if(!net.entry){net.error='Введи шестизначный код комнаты';menu.lobby();$<HTMLInputElement>('room-code')?.focus();return}
           net.connect(net.nickname,net.entry);return
         case 'leave':net.leave();return
         case 'copy-code':case 'copy-link':void invite(net,type==='copy-link');return
-        case 'nearby':void near(id).catch(fail);return
+        case 'nearby':if(!net.common)void near(id).catch(fail);return
         case 'pin':{
+          if(!net.code||!net.connected)return
           const pt=menu.map?.selected?.target
           if(pt){
             const pin={x:pt.x,z:pt.z,y:pt.y}

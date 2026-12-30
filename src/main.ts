@@ -220,7 +220,7 @@ async function start(){
       trip.reset()
       hero.teleport(dest)
       if(h!==undefined)p.heading=h
-      if(job===4&&!net.active)s.minutes=22*60+17
+      if(job===4&&!net.code)s.minutes=22*60+17
       if(job!==-1)j.start(job)
       hero.wanted=0
       stage.daytime(s.minutes)
@@ -295,9 +295,9 @@ async function start(){
       return
     }
     const changeWeather=['time','rain','clock'].includes(type)
-    if(net.active&&(type==='traffic'||changeWeather&&!net.owner)){
+    if(net.active&&(type==='traffic'||changeWeather&&!net.common&&!net.owner)){
       if(menu.visible)screen('online')
-      else hud.message('Погоду и время выбирает создатель комнаты')
+      else hud.message(type==='traffic'?'Трафик общий для всех':'Погоду и время выбирает создатель комнаты')
       return
     }
     switch(type){
@@ -523,6 +523,9 @@ async function start(){
   }
   finishLoading()
   if(net.entry)screen('online')
+  // Прямые ссылки на посадку начинают с открытых дверей своего рейса.
+  else if(!invited&&!transitStart&&query.get('solo')!=='1')
+    net.start(!spawn&&!metroStart&&hero.road.id===center.id&&Math.abs(hero.road.t-center.t)<.001)
   const step=1/120
   function loop(now:number){
     const elapsed=(now-prev)*.001
@@ -580,7 +583,7 @@ async function start(){
         trip.update(dt,net.connected?net.time*.001:undefined)
         if(net.active){
           room.step()
-          hero.wanted=0
+          if(!net.common)hero.wanted=0
         }
         j.update(dt,net.racing||!!net.driver||hero.inMetro||hero.riding)
         sound.update(hero,traffic,!net.driver&&input.keys.has('KeyH'),stage.rain,stage.yaw+(input.keys.has('KeyV')?Math.PI:0),trip.ride,fleet.nearest)

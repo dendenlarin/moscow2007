@@ -19,6 +19,8 @@
 .room-address input {height:43px;font-weight:600;color:#c3cdd0;font-size:14px}
 .room-main .primary,.room-info .primary {margin-top:11px}
 .room-roster {margin:15px 0}
+#city-roster {max-height:36vh}
+.room-main .join-row {margin-top:10px}
 .room-driver {display:flex;align-items:center;min-height:65px;gap:12px;padding:8px 0;border-bottom:var(--thin)}
 .driver-mark {color:var(--car)}
 .driver-name {display:block;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:800}
