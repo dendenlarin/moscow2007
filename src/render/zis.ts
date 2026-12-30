@@ -7,7 +7,7 @@ import type {Decor} from './streets.ts'
 
 /** Памятник водителям у ворот бывшего автокомбината № 23, открыт
  * 5 ноября 1988 года. X направлен вперёд по ходу машины, поэтому
- * левый борт смотрит к улице. Вид взят со снимка 25 марта 2013 года. */
+ * левый борт смотрит к улице. Архивные виды и ограничения в docs/places/rio.md. */
 export const zis={x:-1238.5,z:6586.5,turn:.601}
 const green=0x3a3a2b,shade=0x25261d,rubber=0x1f1f1d,stone=0xa3a5a6,band=0x43474b,deck=2.62
 // База ЗиС-5 3,81 м. Передние колёса стоят у самого края постамента.
@@ -224,8 +224,6 @@ export function zisMonument(b:Batch,key:number,decor?:Decor,plates?:Address[]){
     }
     street.star(x-.07,1.69,d+.03,.045,metal)
     street.arc(x+.07,1.69,d+.03,.026,.011,metal,.026,-1.9,Math.PI*1.3,10);street.beam(x+.04,1.655,d+.034,x+.1,1.72,d+.034,.01,metal)
-    // Низкий цветник под доской. Что в нём росло, на снимке под снегом не видно.
-    street.box(x,-.3,1.4,1.6,.6,.62,0x8b8d8c);street.box(x,.28,1.4,1.46,.04,.48,0x3b3227)
   }
   const post=[1.35,2.5] as const
   lantern(street.at(...post))
