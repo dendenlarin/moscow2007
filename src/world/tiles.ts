@@ -4,6 +4,7 @@ import {profQuarterWalks} from './prof-quarter.ts'
 import {novoQuarter} from './cheryomushki-south-03.ts'
 import {cheryomushkiSouth} from './cheryomushki-south.ts'
 import {dubrovkaPlan} from './dubrovka-plan.ts'
+import {academicNorth} from './academic-north.ts'
 import {simonovskyHouses} from './simonovsky-val.ts'
 import {gagarinWalks} from './gagarin-block.ts'
 import {moskvaStoreProfile} from './moskva-store.ts'
@@ -66,6 +67,9 @@ export interface Feature {
   house?: House
   volumes?: Volume[]
   arcade?:Arcade
+  minLevel?:number
+  /** Для этого контура проверен объём. План не даёт мест дверей, витрин и табличек. */
+  planOnly?:boolean
   underpass?:boolean
   entrances?: number[]
   estimatedDoors?: number[]
@@ -222,6 +226,7 @@ export class CityData {
     const layers=raw.map(rows=>rows.map(row=>
       this.mapOnly&&row[0]!==HOUSE&&row[0]!==PATH ? undefined : decodeFeature(row,i*CHUNK,j*CHUNK)))
     if(housing)patchHouses(housing,layers,i*CHUNK,j*CHUNK)
+    if(file==='-2_2'||file==='-1_2'||file==='-2_3')academicNorth(file,layers)
     if(file==='-1_3')kotlovkaEast(layers)
     if(file==='1_1'){
       simonovskyHouses(layers[0])

@@ -3,6 +3,7 @@ import {southAddress} from './cheryomushki-south.ts'
 import {kotlovkaEastAddress} from './kotlovka-east.ts'
 import {moskvaStoreAddress} from './moskva-store.ts'
 import {dist2, type Vec} from '../math.ts'
+import {northRows,northStop} from './academic-north.ts'
 import {simonovskyAddress} from './simonovsky-val.ts'
 import {drivable, LINK, ONE, TUNNEL, type Roads} from './roads.ts'
 import {novoRows} from './cheryomushki-south-03.ts'
@@ -32,7 +33,7 @@ export function splitAddress(value:string){
 export class AddressBook {
   private entries:{street:string;raw:string;short:string;rows:AddressRow[]}[]
   constructor(data:Source){
-    this.entries=data.map(([street,rows])=>({street,rows:novoRows(street,rows),raw:cleanName(street),short:shortName(street)}))
+    this.entries=data.map(([street,rows])=>({street,rows:northRows(street,novoRows(street,rows)),raw:cleanName(street),short:shortName(street)}))
   }
   // Ссылка на корпус не должна незаметно открывать соседний дом.
   exact(query:string,near:Vec){
@@ -99,7 +100,7 @@ export function approach(g:Roads,info:AddressInfo){
   if(!p)return
   // У школы проход к крыльцу важнее расстояния до центра корпуса.
   // У остальных зданий сохраняем вид с улицы, если двор не ближе.
-  const yard=p.distance>33||info.flags&EDUCATION?g.courts?.address(info):null
+  const yard=g.courts&&(p.distance>33||info.flags&EDUCATION)?northStop(g.courts,info):null
   const target=yard&&(yard.byGate||p.distance>33&&dist2(info,yard)<(p.distance-6)**2)
     ?yard:g.point(p.id,p.t,g.attr[p.id]&ONE?0:g.width[p.id]*.24)
   return {title:info.street+', '+info.no,target,house:info}

@@ -1,5 +1,6 @@
 import {unpack} from '../assets.ts'
 import {gridKey} from '../math.ts'
+import {northHorizon} from './academic-north.ts'
 import {simonovskyHorizon} from './simonovsky-val.ts'
 
 /** Объём на горизонте занимает 8 байт. В памяти живут срезы исходного
@@ -19,7 +20,8 @@ export class Panorama {
       if(!n||i+8*n>arr.length)throw Error('Обрыв данных дальней карты')
       const bins=this.houses.get(key)??[]
       const records=arr.subarray(i,i+8*n)
-      bins.push(arr===sources[0]&&key===gridKey(5,5)?simonovskyHorizon(records):records)
+      bins.push(arr===sources[0]&&key===gridKey(5,5)?simonovskyHorizon(records):
+        arr===sources[1]&&key===gridKey(-5,12)?northHorizon(records):records)
       this.houses.set(key,bins)
       this.count+=n
       i+=8*n
