@@ -30,6 +30,6 @@
 
 ## Чего нет
 
-Жилые дома станции, пакгауз, будка централизации с автосервисом и памятник железнодорожным войскам не сделаны. Соседние дома остались обычными.
+Жилые дома станции, пакгауз и памятник железнодорожным войскам не сделаны. [Будка централизации с автосервисом](kanatchikovo-box.md) описана отдельно. Соседние дома остались обычными.
 
 [До, с путей](kanatchikovo-station/before.jpg), [после, с путей](kanatchikovo-station/after.jpg), [до, с проезда](kanatchikovo-station/street-before.jpg), [после, с проезда](kanatchikovo-station/street-after.jpg), [портал](kanatchikovo-station/portal.jpg), [выемка и сад](kanatchikovo-station/yard.jpg), [кирпич сарая до и после](kanatchikovo-station/barn.jpg).
