@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {city,roads} from './fixture.ts'
+import {city,json,roads} from './fixture.ts'
+import {AddressBook} from '../src/world/addresses.ts'
 import {gridKey,inside,segmentDistance2} from '../src/math.ts'
 import {HOUSE,LOT,PATH,PITCH,TREE,YARD,type CityData} from '../src/world/tiles.ts'
 import {CELL} from '../src/world/roads.ts'
@@ -20,6 +21,28 @@ function free(o:Block,x:number,z:number,r:number){
   const c=Math.cos(o.heading),s=Math.sin(o.heading),u=x-o.x,v=z-o.z
   return Math.abs(u*c+v*s)>o.w/2+r||Math.abs(v*c-u*s)>o.d/2+r
 }
+
+test('Двор Большой Черёмушкинской, 2 к5 не переносится на Автомоторную, 2 к46 с тем же seed',async()=>{
+  const w=city(),book=new AddressBook(json('map/addresses.bin'))
+  const find=async(query:string,x:number,z:number)=>{
+    const address=book.exact(query,{x,z})
+    assert.ok(address,query)
+    await w.load(address,50)
+    const f=w.at(address.x,address.z).find(o=>o.kind===HOUSE&&o.house?.street===address.street&&
+      o.house.no===address.no&&Math.hypot(o.x-x,o.z-z)<.1)
+    assert.ok(f,query)
+    return f
+  }
+  const target=await find('Большая Черёмушкинская 2 к5',-1405.05,6438.65)
+  const other=await find('Автомоторная 2 к46',-4660.05,-10820.8)
+  assert.ok(target.house&&other.house)
+  assert.equal(target.seed,other.seed)
+  assert.ok(houseCourt(target))
+  assert.equal(houseCourt(other),undefined)
+  // Проверяем каждую часть адреса отдельно, сохраняя ключ и положение.
+  assert.equal(houseCourt({...target,house:{...target.house,no:other.house.no}}),undefined)
+  assert.equal(houseCourt({...target,house:{...target.house,street:other.house.street}}),undefined)
+})
 
 test('Большая Черёмушкинская. Палисадники обходят подъезды, деревья, ограды и стоянки',async()=>{
   const w=city()
