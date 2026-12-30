@@ -1,3 +1,4 @@
+import {dubrovskayaFront} from './dubrovskaya.ts'
 import {schoolLaneHome} from './school-lane-yards.ts'
 import {approach,frontage} from './storefronts.ts'
 import {oldBalcony,porch,services} from './housing-details.ts'
@@ -230,6 +231,7 @@ export function apartments(b:Batch,f:Feature,plates?:Address[]) {
     }
   }
   eachWall(b,f.p,(a,w,i)=>{
+    if(f.seed===30382&&dubrovskayaFront(f,a,w,base,h,detail))return
     const small=w<1.51
     const end=w<15.2&&n>=5&&w>7.5&&Math.max(f.maxX-f.minX,f.maxZ-f.minZ)>w*1.72&&style!==wide&&
       (!district||betweenCorners(f.p,i))
