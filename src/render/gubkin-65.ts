@@ -4,7 +4,7 @@ import {STUDY} from '../world/houses.ts'
 import {CELL} from '../world/roads.ts'
 import type {Feature} from '../world/tiles.ts'
 import {Elevation} from './architecture.ts'
-import {ASPHALT,FELT,GRAIN,MASONRY,PANE,PLAIN,rgb,tint,type Batch,type P3} from './batch.ts'
+import {ASPHALT,FELT,GRAIN,MASONRY,OFFICE,PLAIN,rgb,tint,type Batch,type P3} from './batch.ts'
 import type {Address} from './plates.ts'
 import type {Decor} from './streets.ts'
 
@@ -38,24 +38,11 @@ function banner(a:Elevation){
   }
 }
 
-/** Рисунок полотна упрощён до крупных пятен: огонь, портрет и зал. */
+/** Рисунок полотна упрощён до огня и швов. Портрета и зала нет. */
 function artwork(a:Elevation){
   const h=upper-bannerFoot
   a.arc(1.9,10.6,.37,1.9,.2,0x7d5138,1.75,-.9,3.6,20)
   a.arc(1.9,10.5,.37,.95,.17,0x84573a,.9,-2.4,1.7,14)
-  // Свет падает на правую сторону лица, левая почти сливается с фоном.
-  const face=(p:[number,number][],c:number)=>{
-    for(let i=2;i<p.length;i++)a.b.triangle(a.pt(...p[0],.37),a.pt(...p[i-1],.37),a.pt(...p[i],.37),c)
-  }
-  face([[5.7,6.75],[9.6,6.75],[9.1,8.5],[8,9.4],[6.6,9.5],[5.6,8.4]],0x5f3a2c)
-  a.disk(7.6,10.55,.38,.82,0x8d6440,1.1,14)
-  a.disk(7.82,10.6,.39,.58,0xc09a5c,.94,14)
-  a.panel(8.1,8.1,.38,.62,1.05,0xc2a068)
-  // Полный зал справа читается россыпью светлых рядов.
-  for(let r=0;r<7;r++)for(let k=0;k<12;k++){
-    const q=(r*37+k*61)%17/17,x=10.7+k*.6+q*.3,y=6.9+r*.6+q*.26
-    if(x<17.7)a.panel(x,y,.37,.24+q*.16,.2+q*.12,tint(0xb08a5e,.62+q*.45))
-  }
   // Стыки вертикальных полос ткани.
   for(let x=-16.4;x<span;x+=1.62)a.panel(x,bannerFoot,.361,.022,h,0x6d4a48)
 }
@@ -91,13 +78,13 @@ function doors(a:Elevation,near:boolean){
   const l=-8.5,r=8.75,d=.04
   if(!near){
     a.panel((l+r)/2,rise,d,r-l,head-rise,brass)
-    a.glass((l+r)/2,rise+.1,d+.03,r-l-.2,head-rise-.2,11,2,glazing,PANE)
+    a.glass((l+r)/2,rise+.1,d+.03,r-l-.2,head-rise-.2,11,2,glazing,OFFICE)
     return
   }
   const pairs=[[-7.1,-5.15],[-.95,1.07],[5.32,7.3]]
   a.panel((l+r)/2,rise,d,r-l,head-rise,brass)
   const pane=(x0:number,x1:number,y0:number,y1:number)=>
-    a.glass((x0+x1)/2,rise+y0,d+.02,x1-x0,y1-y0,1,1,glazing,PANE)
+    a.glass((x0+x1)/2,rise+y0,d+.02,x1-x0,y1-y0,1,1,glazing,OFFICE)
   let from=l
   for(const [p,q] of [...pairs,[r,r]]){
     const n=Math.max(1,Math.round((p-from)/1.38)),w=(p-from)/n
@@ -110,8 +97,8 @@ function doors(a:Elevation,near:boolean){
       a.box(m,rise,d+.05,q-p+.06,2.2,.1,brass)
       for(const s of [-1,1]){
         const x=m+s*(q-p)/4,u=(q-p)/2-.2
-        a.glass(x,rise+.14,d+.115,u,.68,1,1,glazing,PANE)
-        a.glass(x,rise+.9,d+.115,u,1.18,1,1,glazing,PANE)
+        a.glass(x,rise+.14,d+.115,u,.68,1,1,glazing,OFFICE)
+        a.glass(x,rise+.9,d+.115,u,1.18,1,1,glazing,OFFICE)
         a.box(m+s*.12,rise+.85,d+.15,.04,.45,.06,dark)
       }
       pane(p+.03,q-.03,2.24,2.66)
@@ -163,14 +150,14 @@ export function gubkinHall(b:Batch,f:Feature,plates?:Address[]):Feature{
     const dx=p[j]-p[i],dz=p[j+1]-p[i+1],l=Math.hypot(dx,dz)
     new Elevation(b,p[i]+dx/2,p[i+1]+dz/2,Math.atan2(-dz,dx)).panel(0,-2,0,l,soffit+2,tint(tile,.72),GRAIN,l/6,3,0,0,tile)
   }
-  side(46,0);side(2,4)
+  side(0,46);side(4,2)
   const lf=frontPoint(-half-1.6,1.6),rf=frontPoint(half+1.6,1.6)
   const cap:Ring=[p[46],p[47],rf.x,rf.z,lf.x,lf.z,p[4],p[5]]
   b.walls(cap,soffit,roof-soffit,rim)
   b.walls(cap,roof-.06,.09,0x3b4144)
-  b.plane(cap,roof+.03,0x7f807d,FELT)
+  b.plane(cap,roof+.03,0xa5a5a0,FELT)
   const under=(i:number):P3=>[cap[i],soffit,cap[i+1]]
-  b.quad(under(2),under(0),under(6),under(4),0xa08f7b)
+  b.quad(under(0),under(2),under(4),under(6),0xb09f8b)
 
   // Первый этаж: светлая плитка, двери и козырёк с названием.
   a.panel(0,-.5,0,w,sill+.5,tint(tile,.8),near?MASONRY:GRAIN,w/1.26,8,0,0,tile)
@@ -179,7 +166,7 @@ export function gubkinHall(b:Batch,f:Feature,plates?:Address[]):Feature{
   a.box(0,lintel,.36,w+.68,.06,.86,dark)
 
   // Второй этаж целиком стеклянный, но почти весь закрыт полотном.
-  a.glass(0,lintel,.01,w,upper-lintel,23,4,0x8fa0a6,PANE)
+  a.panel(0,lintel,.01,w,upper-lintel,0xa3b2b4,PLAIN,1,1,0,0,0x6f8085)
   banner(a)
   a.ledge(0,upper,.25,w+.5,gutter-upper,.5,metal)
   a.panel(0,gutter,0,w,soffit-gutter,0x6d655b)
