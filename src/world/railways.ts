@@ -1,5 +1,5 @@
 import layout from './platforms.json'
-import {distance,mix,type Vec} from '../math.ts'
+import {distance,mix,segmentDistance2,type Vec} from '../math.ts'
 import {foundation} from './landmarks.ts'
 
 export type Yard=keyof typeof layout
@@ -80,3 +80,14 @@ function yard(id:Yard):Terminal{
 }
 
 export const stationsByRail=(Object.keys(layout) as Yard[]).map(yard)
+
+// Пути у перронов нарисованы моделью вокзала, без платформ.
+const yardLines=stationsByRail.map(({tracks,samples})=>{
+  const rows=tracks.filter(t=>!t.width).map(t=>samples.slice(t.start,t.start+t.count+1)),all=rows.flat()
+  return {rows,x0:Math.min(...all.map(p=>p.x)),x1:Math.max(...all.map(p=>p.x)),
+    z0:Math.min(...all.map(p=>p.z)),z1:Math.max(...all.map(p=>p.z))}
+})
+/** Ближе r метров к пути, который принадлежит модели вокзала. */
+export const nearYard=(x:number,z:number,r:number)=>yardLines.some(y=>
+  x>y.x0-r&&x<y.x1+r&&z>y.z0-r&&z<y.z1+r&&y.rows.some(row=>
+    row.some((p,i)=>i>0&&segmentDistance2(x,z,row[i-1].x,row[i-1].z,p.x,p.z)<r*r)))

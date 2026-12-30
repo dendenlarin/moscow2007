@@ -72,6 +72,9 @@ export function clearOfRoads(g: Roads,x:number,z:number,r:number,skip=-1) {
   return clear
 }
 
+/** Ширина тротуара или обочины по классу улицы. */
+export const sidewalk=(kind:number)=>kind<2?1.65:kind<=3?5.8:kind<7?3.1:1.04
+
 export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i: number) {
   const a=g.a[i],c=g.b[i],flags=g.attr[i],kind=roadClass(flags)
   const len=g.len[i], w=g.width[i],half=w*.5,lanes=laneCount(flags)
@@ -81,7 +84,7 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
   // Вдоль набережных остаётся минимум 2,35 м до воды. Своё
   // мощение на участке у перил дорисовывает профиль берега.
   const quay=g.name(i).includes('набережная')
-  const shoulder=quay?2.02:kind<2?1.65:kind<=3?5.8:kind<7?3.1:1.04
+  const shoulder=quay?2.02:sidewalk(kind)
   const x=g.x[a],z=g.z[a],toX=g.x[c],toZ=g.z[c]
   const u=(toX-x)/len,v=(toZ-z)/len, h=Math.atan2(u,-v)
   const off=(t:number,d:number):Vec=>({x:x+u*t-v*d,z:z+v*t+u*d})
