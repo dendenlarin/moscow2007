@@ -133,22 +133,72 @@ function base(b:Batch,l:Station,r:Station,wall:number,i:number,shop:boolean){
   }
 }
 
-/** Объёмные буквы на раме. Они читаются и со стороны улицы, и в дальнем плане. */
-function letters(a:Elevation,y:number,h:number){
-  const w=h*.62,t=h*.17,gap=h*.24
-  const line=(points:[number,number][],x:number)=>{
-    for(let i=1;i<points.length;i++)a.beam(x+points[i-1][0]*w,y+points[i-1][1]*h,0,x+points[i][0]*w,y+points[i][1]*h,0,t,red)
+type Stroke=[number,number][]
+const oval=(x:number,y:number,rx:number,ry:number):Stroke=>
+  Array.from({length:13},(_,i)=>[x+rx*Math.sin(i*Math.PI/6),y+ry*Math.cos(i*Math.PI/6)])
+function strokes(a:Elevation,lines:Stroke[],x:number,y:number,w:number,h:number,t:number,c:Paint,d=0){
+  for(const l of lines)for(let i=1;i<l.length;i++)
+    a.beam(x+l[i-1][0]*w,y+l[i-1][1]*h,d,x+l[i][0]*w,y+l[i][1]*h,d,t,c)
+}
+/** Опоры вывески стоят на крыше за буквами. */
+function frame(a:Elevation,x0:number,x1:number,h:number){
+  const n=Math.max(1,Math.round((x1-x0)/3))
+  for(let i=0;i<=n;i++){
+    const x=x0+(x1-x0)*i/n
+    a.beam(x,roof-.1,-.4,x,roof+h,-.35,.09,0x7d8385)
+    a.beam(x,roof-.1,-2,x,roof+h*.8,-.35,.07,0x7d8385)
   }
-  const left=-(w+gap)-w/2
-  line([[0,0],[0,1],[.6,1],[.95,.88],[.95,.62],[.6,.48],[0,.48]],left)
-  line([[0,1],[0,0],[1,1],[1,0]],-w/2)
-  line(Array.from({length:13},(_,i)=>[.5+.55*Math.sin(i*Math.PI/6),.5+.5*Math.cos(i*Math.PI/6)] as [number,number]),w/2+gap)
-  for(const x of [-1,0,1])for(const s of [-.3,.3]){
-    const u=x*(w+gap)+s*w
-    a.beam(u,y-1.9,-.42,u,y+h*.72,-.32,.1,0x555b5d)
-    a.beam(u,y-1.9,-2.1,u,y+h*.6,-.32,.08,0x555b5d)
+}
+/** «РИО» с синей волной. Цвета и рисунок взяты со снимка 24 мая 2006 года. */
+function rioSign(a:Elevation){
+  const y=roof+2.1,h=3.5,ochre=0xb59a4a
+  const letters:[Stroke[],number,number,number][]=[
+    [[[[.05,0],[.2,1]],[[0,.92],[.3,1.02],[.75,.95],[.8,.72],[.55,.52],[.17,.46]]],-3.4,2,0x47745a],
+    [[[[.12,1.02],[0,.06],[.85,.9],[.72,.02],[1,0]]],-1.1,2,0x6e7f45],
+    [[oval(.5,.46,.44,.48)],1.7,1.9,0x3d6b5c]]
+  for(const [lines,x,w,c] of letters){
+    strokes(a,lines,x+.09,y-.05,w,h,.42,ochre,-.12)
+    strokes(a,lines,x,y,w,h,.34,c)
   }
-  a.beam(left-.4,y-.18,-.34,w*1.5+gap+.4,y-.18,-.34,.13,0x555b5d)
+  const wave=(x0:number,x1:number,y0:number,rise:number,fall:number,t:number)=>{
+    const p=(k:number)=>[x0+(x1-x0)*k,y0+rise*Math.sin(Math.PI*Math.min(1,k*1.35))-fall*k*k] as const
+    for(let k=0;k<8;k++){const [x,v]=p(k/8),[u,w]=p((k+1)/8);a.beam(x,v,.05,u,w,.05,t*(1-Math.abs(k-3)/7),0x3560b5)}
+  }
+  wave(-3.7,3.8,roof+1.15,.75,.6,.62)
+  wave(-2.6,2.4,roof+.6,.5,.35,.42)
+  frame(a,-3,3,4.6)
+}
+// Рубленые буквы гипермаркета собраны из прямых линий.
+const block:Record<string,[number,Stroke[]]>={
+  Н:[1,[[[0,0],[0,1]],[[1,0],[1,1]],[[0,.5],[1,.5]]]],
+  А:[1,[[[0,0],[0,1],[1,1],[1,0]],[[0,.42],[1,.42]]]],
+  Ш:[1.25,[[[0,1],[0,0],[1,0],[1,1]],[[.5,0],[.5,1]]]],
+  Г:[.8,[[[0,0],[0,1],[1,1]]]],
+  И:[1,[[[0,1],[0,0],[1,1],[1,0]]]],
+  П:[1,[[[0,0],[0,1],[1,1],[1,0]]]],
+  Е:[.8,[[[1,1],[0,1],[0,0],[1,0]],[[0,.5],[.85,.5]]]],
+  Р:[.9,[[[0,0],[0,1],[1,1],[1,.42],[0,.42]]]],
+  М:[1.15,[[[0,0],[0,1],[1,1],[1,0]],[[.5,1],[.5,.1]]]],
+  К:[.85,[[[0,0],[0,1]],[[0,.5],[.45,.5],[1,1]],[[.45,.5],[1,0]]]],
+  Т:[.9,[[[0,1],[1,1]],[[.5,1],[.5,0]]]]
+}
+function wordSign(a:Elevation,text:string,x0:number,width:number,y:number,h:number,t:number){
+  const total=[...text].reduce((q,c)=>q+block[c][0],0),gap=.5,k=(width-t)/(total+gap*(text.length-1))
+  let x=x0+t/2
+  for(const c of text){strokes(a,block[c][1],x,y+t/2,block[c][0]*k,h-t,t,red);x+=(block[c][0]+gap)*k}
+}
+/** Вывески на носу. Места найдены по снимку от путей, 24 мая 2006 года. */
+function noseSigns(b:Batch){
+  // Стена к крыше выступает на 3 м, буквы стоят у самой кромки.
+  const line=(x:number,z:number,u:number,v:number,out:number)=>new Elevation(b,x,z,Math.atan2(-(v-z),u-x)).at(0,out)
+  const shop=line(-1177.3,6598.4,-1196.4,6603.6,3.2)
+  wordSign(shop,'НАШ',0,14,roof+1.9,2.3,.5)
+  wordSign(shop,'ГИПЕРМАРКЕТ',0,20,roof+.35,1.2,.24)
+  frame(shop,.5,19.5,1.6)
+  rioSign(line(-1198.6,6606,-1202,6612.8,2.6).at(3.8,0))
+  const m=line(-1169.4,6598.2,-1172.2,6597.9,3)
+  strokes(m,[[[0,0],[.06,.6],[.25,1],[.43,.62],[.5,.12],[.57,.62],[.75,1],[.94,.6],[1,0]]],0,roof+.3,2.6,2.2,.4,0xe2b730)
+  frame(m,.4,2.2,1.6)
 }
 
 function skylight(b:Batch,x:number,z:number,ux:number,uz:number,length:number,r:number,y:number,near:boolean){
@@ -179,7 +229,7 @@ function dome(b:Batch,x:number,z:number,r:number,y:number,near:boolean){
 }
 
 /** Основной вход в скруглённом торце. Козырёк держат тяги. */
-function entrance(a:Elevation,width:number,title:string,plates?:Address[],canopy=true){
+function entrance(a:Elevation,width:number,near:boolean,canopy=true){
   const y=ground(a.x,a.z)
   a.panel(0,y-.3,.16,width+1.1,storey,brown)
   const n=Math.round(width/1.9)
@@ -187,17 +237,15 @@ function entrance(a:Elevation,width:number,title:string,plates?:Address[],canopy
     const x=width*((i+.5)/n-.5)
     a.glass(x,y+.1,.2,width/n-.16,2.42,1,1,0x4c4742,OFFICE)
     a.glass(x,y+2.64,.2,width/n-.16,.96,1,1,0x4c4742,OFFICE)
-    if(plates)a.box(x+(i%2?-.62:.62),y+1.02,.3,.05,.6,.08,0xc9c6bd)
+    if(near)a.box(x+(i%2?-.62:.62),y+1.02,.3,.05,.6,.08,0xc9c6bd)
   }
   if(!canopy){
     for(const s of [-1,1])a.box(s*(width/2+.35),y-.3,.3,.7,storey+.3,.6,stone)
-    if(plates)a.sign(plates,0,y+4.5,.5,Math.min(7.2,width*.72),.8,title,'','#2b2622','bold 34px Arial')
     return
   }
   a.ledge(0,y+3.72,1.7,width+2.2,.2,3.3,0xa9adac)
-  if(!plates)return
+  if(!near)return
   for(let x=-width/2;x<=width/2+.1;x+=width/4)a.beam(x,y+3.9,3.2,x,y+7.1,.35,.055,0x757a7a)
-  a.sign(plates,0,y+4.38,3.38,Math.min(7.2,width*.72),.74,title,'','#fff2cf','bold 34px Arial')
 }
 
 export function rioMall(b:Batch,f:Feature,plates?:Address[]){
@@ -240,27 +288,34 @@ export function rioMall(b:Batch,f:Feature,plates?:Address[]){
     const shop=facade>0||Math.hypot(l.x-nose.x,l.z-nose.z)<19
     // Лента окон обходит нос и заходит на обе стороны, дальше отдельные группы.
     const distance=Math.hypot((l.x+r.x)/2-nose.x,(l.z+r.z)/2-nose.z)
-    const ribbon=distance<56,group=facade>66&&facade<79
-    // Ниже ленты у носа есть ещё короткие окна.
-    const slot=distance<24&&distance>13&&facade>0
+    // Со стороны путей лента кончается за углом, последние метры вдвое ниже.
+    const rail=(l.nx+r.nx)/2>.3,full=distance<(rail?31:56),ribbon=full||rail&&distance<41
+    const group=facade>66&&facade<79
+    // Ниже ленты у носа есть ещё короткие окна, на снимке 2006 года они у путей.
+    const slot=distance<24&&distance>13&&facade>0||!rail&&l.nz<-.8&&distance>9&&distance<21
+    // Одиночное окно за концом ленты.
+    const single=rail&&distance>50&&distance<52.5
     if(!near){
       b.quad([l.x,a-1.2,l.z],[r.x,c-1.2,r.z],[r.x,c+storey+.1,r.z],[l.x,a+storey+.1,l.z],shop?brown:stone,GRAIN,wall/5,1)
       b.quad(on(l,a+storey),on(r,c+storey),on(r,roof),on(l,roof),tint(gold,.86),undefined,1,1,0,0,tint(gold,1.06))
       if(shop)b.quad([l.x+l.nx*.06,a+.45,l.z+l.nz*.06],[r.x+r.nx*.06,c+.45,r.z+r.nz*.06],
         [r.x+r.nx*.06,c+storey-.2,r.z+r.nz*.06],[l.x+l.nx*.06,a+storey-.2,l.z+l.nz*.06],0x59605d,OFFICE,2,1,i,0)
       if(ribbon||group){
-        const y=ribbon?18.9:17.4
-        b.quad(on(l,y,.05),on(r,y,.05),on(r,y+2.3,.05),on(l,y+2.3,.05),dark,OFFICE,4,1,i*3,2)
+        const y=ribbon?18.4:17.4
+        b.quad(on(l,y,.05),on(r,y,.05),on(r,y+(ribbon?3:2.3),.05),on(l,y+(ribbon?3:2.3),.05),dark,OFFICE,4,1,i*3,2)
       }
       continue
     }
     base(b,l,r,wall,i,shop)
     const bands:[number,number][]=slot?[[12.6,14]]:[]
-    if(ribbon)bands.push([18.9,21.2])
+    if(ribbon)bands.push([full?18.1:19.7,21.4])
+    else if(single)bands.push([19.8,21.3])
     else if(group)bands.push([17.4,19.7])
     let from=0
-    if(!bands.length&&open)cheek(b,l,open,true)
-    if(bands.length&&!open)cheek(b,l,bands,false)
+    if(String(bands)!==String(open??'')){
+      if(open)cheek(b,l,open,true)
+      if(bands.length)cheek(b,l,bands,false)
+    }
     open=bands.length?bands:undefined
     for(const [y0,y1] of bands){
       cassettes(b,l,r,i,from,y0)
@@ -273,12 +328,13 @@ export function rioMall(b:Batch,f:Feature,plates?:Address[]){
     .flatMap(p=>{const [x,,z]=on(p,level);return [x,z]})
   b.plane(top(roof),roof-.05,0xc4c3ba,FELT)
   const lx=front.c,lz=front.s
-  dome(b,nose.x+8*lx,nose.z+8*lz,9.5,roof-.05,near)
-  skylight(b,nose.x+23*lx,nose.z+23*lz,lx,lz,96,5.6,roof-.05,near)
+  // От путей купол за вывесками не виден, поэтому он стоит дальше от кромки.
+  dome(b,nose.x+15*lx,nose.z+15*lz,9.5,roof-.05,near)
+  skylight(b,nose.x+25*lx,nose.z+25*lz,lx,lz,94,5.6,roof-.05,near)
 
-  // Между куполом и фонарём стоит золотистая надстройка, дальше вентиляция.
+  // Золотистая надстройка на снимке 2006 года левее вывесок, ближе к путям.
   const plant=new Elevation(b,nose.x+20*lx,nose.z+20*lz,Math.atan2(-lz,lx))
-  plant.box(0,roof-.1,0,4.4,2.7,12,gold,0x85857e)
+  plant.box(20,roof-.1,-17,8.8,3.2,7,gold,0x85857e)
   if(near)for(const [x,d,w,h,l,c] of [[104,-9,5,2.4,4,0x8b9092],[110,-7,3,1.7,3,0x6d7375],[96,-10,2.4,1.3,2.4,0xa4a8a6],[58,-13,3.2,1.6,2.6,0x8b9092]]){
     plant.box(x,roof-.1,d,w,h,l,c)
     for(let k=1;k<6;k++)plant.box(x,roof+h*k/6-.1,d,w+.05,.05,l+.05,tint(c,.6))
@@ -311,12 +367,7 @@ export function rioMall(b:Batch,f:Feature,plates?:Address[]){
     if(parking){
       // Знак оси зависит от направления обхода. Вход остаётся у внутреннего угла.
       const end=Math.sign((K[0]-a.x)*Math.cos(a.turn)-(K[1]-a.z)*Math.sin(a.turn))
-      entrance(a.at(end*(l/2-13),0),9.4,'НАШ ГИПЕРМАРКЕТ',plates)
-      if(plates){
-        const plate=a.at(end*(l/2-48),0)
-        plate.box(0,wingRoof+.44,-.35,17,2.8,.24,0x24544a)
-        plate.sign(plates,0,wingRoof+1.84,-.2,16.4,2.1,'НАШ ГИПЕРМАРКЕТ','#24544a','#fff4d0','bold 34px Arial')
-      }
+      entrance(a.at(end*(l/2-13),0),9.4,near)
     }
   }
   b.plane(w,wingRoof-.1,0xbfc1ba,FELT)
@@ -327,18 +378,12 @@ export function rioMall(b:Batch,f:Feature,plates?:Address[]){
     return score(p)>score(best)?p:best
   },outer[0])
   const door=new Elevation(b,bow.x,bow.z,Math.atan2(bow.nx,bow.nz))
-  entrance(door,8.6,'ВХОД',plates,false)
-  letters(door.at(0,-1.4),roof+1.9,4.6)
+  entrance(door,8.6,near,false)
+  noseSigns(b)
   const facade=new Elevation(b,front.x+lx*60,front.z+lz*60,Math.atan2(-lz,lx))
-  letters(facade.at(22,-2.2),roof+1.9,4.6)
-  entrance(facade.at(-22,0),9.4,'РИО',plates)
-  if(plates){
-    const names:[number,number,number,string,string][]=[[8,15.1,11,'М.ВИДЕО','#b2221f'],[8,12.9,13,'ДЕТСКИЙ МИР','#214f86'],
-      [33,15.1,13,'СИНЕМА СТАР','#473068'],[33,12.9,11,'НАШ ДОМ','#386346']]
-    for(const [x,y,w] of names)for(const h of [.42,1.05])
-      facade.beam(x-w/2-.4,y+h,1.32,x+w/2+.4,y+h,1.32,.05,0x7d6330)
-    for(const [x,y,w,title,ink] of names)facade.sign(plates,x,y,1.45,w,1.45,title,'',ink,'bold 34px Arial')
-  }
+  // Изнанка второй такой же вывески видна на том же снимке над надстройкой.
+  rioSign(facade.at(22,-2.2))
+  entrance(facade.at(-22,0),9.4,near)
   b.level=null
   return true
 }
@@ -500,12 +545,4 @@ export function rioParking(b:Batch,key:number,detail?:Detail){
   walk(48,1.5,78,1.5,6)
   walk(35.8,8,35.8,34,2)
   walk(40.2,50,40.2,12,5)
-  // Бесплатный автобус к метро упомянут в сообщении об открытии 2005 года.
-  // Место указателя выбрано у прохода, точных данных о посадке нет.
-  const stop=atFront(-1.5,6.5)
-  if(own(stop)&&!world.blocked(stop.x,stop.z,.6)&&clearOfRoads(g,stop.x,stop.z,.6)){
-    d.props.push({...stop,kind:'busSign',heading:heading-Math.PI/2,y:-.03})
-    const e=new Elevation(b,stop.x,stop.z,Math.atan2(-front.s,front.c))
-    e.sign(plates,0,ground(stop.x,stop.z)+1.62,.09,1.16,.42,'РИО — м. Академическая','#f2ead2','#7b2721')
-  }
 }
