@@ -1,4 +1,5 @@
 import type {MetroRide} from '../world/metro.ts'
+import {metroDwell} from '../world/metro-time.ts'
 import type {StopPin} from '../world/transit-map.ts'
 
 /** Абсолютная высота ног или основания кузова. Оси и heading совпадают с Motion. */
@@ -15,7 +16,10 @@ export type TransitFrame=TransitPose & {
   curbBoarding?:boolean
   through?:boolean
   vehicles?:readonly TransitVehicle[]
-  metro?:{board(x:number,z:number):MetroRide|undefined}
+  metro?:{
+    board(x:number,z:number):MetroRide|undefined
+    departure(ride:MetroRide):number|undefined
+  }
   /** Вернуть абсолютный Y только для свободной пешеходной поверхности этого уровня. */
   sidewalk?:(x:number,z:number,nearY:number)=>number|undefined
 }
@@ -191,13 +195,13 @@ export class TransitRide{
       const r=this.metroRide
       if(!p.metro){this.reset();return true}
       this.elapsed+=dt
-      if(this.elapsed>=r.duration){
+      if(this.elapsed>=r.duration-1e-8){
         // На промежуточной станции берём ту же дверь поезда у того же края.
         const next=p.through?p.metro.board(r.arrival.x,r.arrival.z):undefined
         if(next&&next.from===r.to&&next.to!==r.from){
           this.metroRide=next
-          this.elapsed=-3
-          this.pose=next.pose(0)
+          this.elapsed-=r.duration+metroDwell
+          this.pose=next.pose(this.elapsed)
           return true
         }
         return this.finish(r.arrival,'Станция «'+r.name+'»')
@@ -218,9 +222,15 @@ export class TransitRide{
       if(!r||!valid(r.departure)||!valid(r.arrival)||Math.abs(r.departure.y-p.y)>.35||
         !Number.isFinite(r.duration)||r.duration<=0)return false
       this.hint='Метро до станции «'+r.name+'»'
-      if(!press){this.boarding=r;this.action='Сесть';return true}
-      const pose=r.pose(0)
+      const elapsed=p.metro.departure(r)
+      if(!press||elapsed===undefined){
+        this.boarding=r
+        if(elapsed!==undefined)this.action='Сесть'
+        return true
+      }
+      const pose=r.pose(elapsed)
       if(!valid(pose)){this.hint='Поезд недоступен';return true}
+      this.elapsed=elapsed
       this.metroRide=r
       this.pose=pose
       return true

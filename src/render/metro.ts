@@ -502,7 +502,7 @@ export class MetroView{
     root.clear()
   }
 
-  update(x:number,z:number,lowDetail=false,ride?:MetroRide,elapsed=0,street=false){
+  update(x:number,z:number,lowDetail=false,ride?:MetroRide,elapsed=0,street=false,now=0){
     const range=lowDetail?105:164
     this.fog.near=range*.42;this.fog.far=range
     const station=this.metro.stations.find(s=>(x-s.x)**2+(z-s.z)**2<(range+metroExtent(s))**2)
@@ -546,7 +546,7 @@ export class MetroView{
         this.tracks.add(chunk.mesh)
       }
     }
-    this.train.update(this.metro,station,x,z,lowDetail,ride,elapsed)
+    this.train.update(this.metro,station,x,z,lowDetail,ride,elapsed,now)
   }
 
   dispose(){

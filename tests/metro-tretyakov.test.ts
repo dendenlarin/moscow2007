@@ -134,7 +134,7 @@ function walk(trip:Commute,...path:Vec[]){
 test('Октябрьская → южный зал → пешком в оба зала → город → северный зал → Октябрьская',()=>{
   const {hero}=fixture(),trip=new Commute(hero),m=hero.motion
   assert.ok(trip.start(ok.id,tr.id,0)&&trip.interact())
-  trip.update(trip.ride.metroRide!.duration+.02)
+  trip.update(trip.ride.metroRide!.duration-trip.ride.elapsed+.02)
   assert.equal(trip.station?.id,tr.id)
   assert.equal(trip.nextAction,'')
   close(local(m).x,hallSouth+islandHalf-.87)
@@ -150,9 +150,11 @@ test('Октябрьская → южный зал → пешком в оба з
   assert.ok(!hero.inMetro&&trip.entrance===e&&trip.interact())
   walk(trip,...street.reverse(),point(0,130),point(-22.6,130),point(-22.6,127),
     point(hallNorth,118.6),point(hallNorth,1.6),point(-offset(tr)-2.34,1.6),point(-offset(tr)-2.34,2.76))
+  const train=trip.ride.boarding!.train
+  trip.update(trip.time.at(train.from,train.side,trip.now)!.wait)
   assert.ok(trip.hint.includes('Октябрьская')&&trip.interact())
   assert.equal(trip.ride.metroRide?.to,ok.id)
-  trip.update(trip.ride.metroRide!.duration+.02)
+  trip.update(trip.ride.metroRide!.duration-trip.ride.elapsed+.02)
   assert.ok(!hero.riding&&hero.inMetro)
   assert.equal(trip.station?.id,ok.id)
   assert.equal(trip.floor?.zone,'platform')

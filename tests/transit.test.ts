@@ -212,7 +212,7 @@ function platform(){
   const trip={id:'a-b-0-1',from:'akademicheskaya',to:'profsoyuznaya',name:'Профсоюзная',
     duration:5,departure,arrival,pose(t:number){times.push(t);return t===0?carriage:tunnel}
   } as NonNullable<TransitRide['metroRide']>
-  const p=frame({...departure,metro:{board(x,z){return x===21&&z===4?trip:undefined}}})
+  const p=frame({...departure,metro:{departure:()=>0,board(x,z){return x===21&&z===4?trip:undefined}}})
   return {trip,p,carriage,tunnel,times}
 }
 
@@ -229,7 +229,7 @@ test('Метро выбирает поезд у двери на своём ур�
   assert.equal(r.metroRide,trip)
   assert.deepEqual(r.pose,carriage)
   assert.equal(r.elapsed,0)
-  const inside={...p,metro:{board(){throw Error('Повторный поиск во время поездки')}}}
+  const inside={...p,metro:{departure:()=>0,board(){throw Error('Повторный поиск во время поездки')}}}
   assert.deepEqual(r.update(1.25,inside),tunnel)
   assert.equal(r.elapsed,1.25)
   assert.ok(r.interact(inside))
