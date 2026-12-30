@@ -219,7 +219,6 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   const flags=f.house?.flags??0
   if(flags&CURRENT&&f.house){
     if(kiosk(b,f,plates))return true
-    if(novo57(b,f,plates))return true
     const site=academicSites.get(f.seed)
     if(site&&site[0]===f.house.street&&site[1]===f.house.no){
       site[2](b,f,plates)
@@ -230,6 +229,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(schoolLaneHall(b,f,!!plates))return true
   if(novoBuilding(b,f,plates))return true
   if(flags&GARAGE)garageRows(b,f,plates,world)
+  else if(novo57(b,f,plates))return true
   else if(flags&EDUCATION){
     const label=flags&COLLEGE?(f.house?.street==='Профсоюзная улица'?'ИНСТИТУТ':'КОЛЛЕДЖ'):
       f.height<5||!f.house?.no&&f.height<10?'':undefined
