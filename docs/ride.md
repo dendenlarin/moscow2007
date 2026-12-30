@@ -117,6 +117,7 @@ npm start
 ```sh
 node scripts/quick-check.mjs Moscow-09.html
 node scripts/worker-check.mjs Moscow-09.html
+node scripts/context-check.mjs http://127.0.0.1:5173/
 node scripts/room-check.mjs http://127.0.0.1:5180/
 node scripts/touch-check.mjs http://127.0.0.1:5180/
 node scripts/drive-check.mjs http://127.0.0.1:5173/

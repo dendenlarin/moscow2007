@@ -15,6 +15,7 @@ const seats=[[1,4.32],[-1,-.38],[-1,5.2],[1,-4.76],[-1,-8.14],[1,8.35]]
 /** Один WebGL-контекст. Уличный кадр и подготовка кварталов под землёй остановлены. */
 export class MetroActors {
   private view?:MetroView
+  get scene(){return this.view?.scene}
   private body=makePerson(0)
   private friends:{body:T.Group;steps:number}[]=[]
   private waiting:T.Group[]=[]
