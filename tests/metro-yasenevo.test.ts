@@ -1,3 +1,4 @@
+import {metroDwell} from '../src/world/metro-time.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {city,fixture,json,model,roads} from './fixture.ts'
@@ -137,7 +138,7 @@ test('Коньково — Тёплый Стан — Ясенево и обра�
     assert.equal(rides.length,32)
     const onward=new Set<string>()
     for(const r of rides){
-      const trip=new TransitRide(),frame={...r.departure,walking:true,metro,through:true}
+      const trip=new TransitRide(),frame={...r.departure,walking:true,metro:{board:metro.board,departure:()=>0},through:true}
       assert.equal(metro.board(r.departure.x,r.departure.z),r)
       assert.ok(trip.interact(frame))
       trip.update(r.duration,frame)
@@ -147,10 +148,10 @@ test('Коньково — Тёплый Стан — Ясенево и обра�
       assert.equal(next.car,r.car)
       assert.equal(metro.board(r.arrival.x,r.arrival.z),next)
       onward.add(next.id)
-      close(trip.elapsed,-3)
+      close(trip.elapsed,-metroDwell)
       close(distance(r.pose(r.duration),next.pose(0)),0)
       close(r.pose(r.duration).y,next.pose(0).y)
-      trip.update(3+next.duration+.01,{...frame,through:false})
+      trip.update(metroDwell+next.duration+.01,{...frame,through:false})
       assert.ok(!trip.active)
       close(distance(trip.pose!,next.arrival),0)
       assert.equal(metro.floor(trip.pose!.x,trip.pose!.z)?.station,to.id)
@@ -167,11 +168,11 @@ test('Ссылка на два перегона останавливает по�
     assert.ok(trip.interact())
     const first=trip.ride.metroRide!
     assert.equal(first.to,ts.id)
-    trip.update(first.duration)
+    trip.update(first.duration-trip.ride.elapsed)
     const next=trip.ride.metroRide!
     assert.equal(next.to,to.id)
     assert.equal(trip.nextAction,'Выйти здесь')
-    trip.update(3+next.duration+.01)
+    trip.update(metroDwell+next.duration+.01)
     assert.ok(!trip.ride.active&&trip.hero.inMetro)
     assert.equal(trip.station?.id,to.id)
     assert.equal(trip.floor?.zone,'platform')

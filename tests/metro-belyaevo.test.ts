@@ -1,3 +1,4 @@
+import {metroDwell} from '../src/world/metro-time.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {city,json,model,roads} from './fixture.ts'
@@ -161,15 +162,15 @@ test('Калужская — Беляево — Коньково. Оба пут�
         assert.equal(metro.floor(r.arrival.x,r.arrival.z)?.station,r.to)
         close(distance(r.pose(r.duration),r.arrival),2.34)
         if(r.to!==be.id)continue
-        const ride=new TransitRide(),frame={...r.departure,walking:true,metro,through:true}
+        const ride=new TransitRide(),frame={...r.departure,walking:true,metro:{board:metro.board,departure:()=>0},through:true}
         assert.ok(ride.interact(frame))
         ride.update(r.duration,frame)
         const onward=ride.metroRide!
         assert.equal(onward.to,t.side<0?ko.id:ka.id)
         assert.equal(onward.car,r.car)
         close(distance(r.pose(r.duration),onward.pose(0)),0)
-        close(ride.elapsed,-3)
-        ride.update(3+onward.duration+.01,{...frame,through:false})
+        close(ride.elapsed,-metroDwell)
+        ride.update(metroDwell+onward.duration+.01,{...frame,through:false})
         assert.equal(ride.active,false)
         close(distance(ride.pose!,onward.arrival),0)
       }
