@@ -2,6 +2,7 @@ import {eachWall} from './architecture.ts'
 import {profQuarterBuilding} from './prof-quarter.ts'
 import {kanatchikovoStoreHouse} from './kanatchikovo-store.ts'
 import {profSquare} from './prof-square.ts'
+import {temple} from './hram-troitsy.ts'
 import {metroPavilion} from './metro-pavilions.ts'
 import {gagarinBuilding} from './gagarin-houses.ts'
 import {kanatchikovoBox} from './kanatchikovo-box.ts'
@@ -197,6 +198,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   }
   if(dubrovkaThree(b,f,plates))return true
   if(babushkinaHouse(b,f,plates))return true
+  if(temple(b,f,plates))return true
   if(dietBlock(b,f,plates))return true
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
