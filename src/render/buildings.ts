@@ -44,7 +44,7 @@ import { area, clamp, inside, randomSequence, type Ring } from '../math.ts'
 import {drivable,type Roads} from '../world/roads.ts'
 import type {Address} from './plates.ts'
 import type { Feature,CityData } from '../world/tiles.ts'
-import { Batch, EMPIRE, STALIN, BRICK, PANEL, WINDOWS, METAL, GLASS, SHOPS, GRAIN, FELT, BANNER, rgb, tint, white, type P3 } from './batch.ts'
+import { Batch, EMPIRE, STALIN, BRICK, PANEL, WINDOWS, BRICK_WINDOWS, METAL, GLASS, SHOPS, GRAIN, FELT, BANNER, rgb, tint, white, type P3 } from './batch.ts'
 
 const ivory=0xefe3c9
 const walls=[EMPIRE,STALIN,BRICK,PANEL,BRICK,PANEL,GLASS,METAL]
@@ -190,12 +190,14 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
   if(leninskyQuarter(b,f,plates))return true
   if(moskvaStore(b,f,plates))return true
-  // У низких контуров без этажности не рисуем квартирные балконы и оборудование крыши.
-  if(f.planOnly&&!f.house?.levels&&f.height<5&&f.style!==7){
+  // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
+  const brick=f.house?.material===1
+  if(f.planOnly&&f.style!==7&&!f.volumes&&!f.holes&&
+    ((!f.house?.levels&&f.height<5)||(brick&&f.house?.levels===2))){
     const {p,height:h}=f,c=paint(f)
     b.walls(p,-.12,.54,0x897e70,GRAIN)
     eachWall(b,p,(a,w)=>a.panel(0,.42,0,w,h-.61,tint(c,.73),
-      w<1.8?GRAIN:WINDOWS,Math.max(1,Math.round(w/3.15)),1,0,0,c))
+      w<1.8?GRAIN:brick?BRICK_WINDOWS:WINDOWS,Math.max(1,Math.round(w/3.15)),f.house?.levels||1,0,0,c))
     b.walls(p,h-.19,.19,0xa69e90,METAL)
     b.plane(p,h,0x908e88,FELT)
     return true

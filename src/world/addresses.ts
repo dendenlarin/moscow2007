@@ -1,5 +1,6 @@
 import {readData} from '../assets.ts'
 import {academicEastRows,vinokurovaNumber} from './academic-east.ts'
+import {southeastRows} from './academic-southeast.ts'
 import {academicWestAddress} from './academic-west.ts'
 import {southAddress} from './cheryomushki-south.ts'
 import {kotlovkaEastAddress} from './kotlovka-east.ts'
@@ -35,10 +36,13 @@ export function splitAddress(value:string){
 export class AddressBook {
   private entries:{street:string;raw:string;short:string;rows:AddressRow[]}[]
   constructor(data:Source){
-    this.entries=data.map(([street,rows])=>({
-      street,rows:academicEastRows(street,northRows(street,novoRows(street,rows))),
-      raw:cleanName(street),short:shortName(street)
-    }))
+    this.entries=data.map(([street,rows])=>{
+      rows=novoRows(street,rows)
+      rows=northRows(street,rows)
+      rows=academicEastRows(street,rows)
+      rows=southeastRows(street,rows)
+      return {street,rows,raw:cleanName(street),short:shortName(street)}
+    })
   }
   // Ссылка на корпус не должна незаметно открывать соседний дом.
   exact(query:string,near:Vec){

@@ -98,6 +98,13 @@ if __name__ == '__main__':
     data = [orjson.loads(gzip.decompress(p.read_bytes())) for p in files]
     before, length = total(data[0])
     moved = west(*data)
+    # К детсаду в 36А на Большой Черёмушкинской привязан поздний маршрут.
+    # Снимаем только его адресную цель, сам проезд нужен соседям.
+    stops = data[1]['houses']
+    late = [-2458, 7841, -24450, 78152, 1]
+    if late in stops:
+        stops.remove(late)
+        moved = True
     if restore(*data) or moved:
         after, metres = total(data[0])
         index = OUT / 'catalog.json'
