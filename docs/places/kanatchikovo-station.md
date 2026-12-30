@@ -22,6 +22,8 @@
 - Цвет сарая под откосом. На снимке с меткой «2011» он уже светлый, вместе с вокзалом. Для 2004–2007 годов взят красный с белыми лопатками.
 - Перила вдоль откоса видны на снимке, их длина и шаг стоек подобраны.
 
+Южнее вокзала собрано [синее служебное здание](kanatchikovo-office.md).
+
 ## Рельеф
 
 Вокзал стоит на двух уровнях: с проезда виден один этаж, с путей два. Общая сетка высот с шагом 32 м этот уступ сглаживала, и дом стоял на ровном месте. Теперь выемку добавляет [scripts/station_cut.py](../../scripts/station_cut.py) клетками с шагом 4 м.
@@ -35,5 +37,7 @@
 Убраны две трубы на крыше, ни на одном снимке их нет. Не показан синий световой короб на столбе у южного угла, на снимке 2007 года виден только его торец.
 
 Жилые дома станции, пакгауз и памятник железнодорожным войскам не сделаны. [Будка централизации с автосервисом](kanatchikovo-box.md) описана отдельно. Соседние дома остались обычными.
+
+Из жилых домов станции отдельно собран [дом 7](kanatchikovo-homes.md).
 
 [До, с путей](kanatchikovo-station/before.jpg), [после, с путей](kanatchikovo-station/after.jpg), [до, с проезда](kanatchikovo-station/street-before.jpg), [после, с проезда](kanatchikovo-station/street-after.jpg), [портал](kanatchikovo-station/portal.jpg), [выемка и сад](kanatchikovo-station/yard.jpg), [сарай](kanatchikovo-station/barn.jpg), [с юга до](kanatchikovo-station/south-before.jpg), [с юга после](kanatchikovo-station/south.jpg), [площадка до](kanatchikovo-station/portal-before.jpg), [перрон](kanatchikovo-station/platform.jpg).
