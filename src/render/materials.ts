@@ -488,7 +488,8 @@ export class Materials {
           color+=glass*(.83-.65*night);
           outgoingLight=color+outgoingLight*.84;
         }
-        if(asphalt && rain>.0) outgoingLight+=vec3(.11,.14,.18)*rain*wetRoad*pow(1.-abs(normal.z),2.);
+        // Плёнка воды отражает небо, поэтому в темноте отблеск гаснет вместе с ним.
+        if(asphalt && rain>.0) outgoingLight+=vec3(.11,.14,.18)*rain*wetRoad*pow(1.-abs(normal.z),2.)*(1.-.88*night);
         #include <opaque_fragment>
       `)
     }
