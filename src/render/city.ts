@@ -9,6 +9,7 @@ import {kapitolyStreet} from './kapitoly.ts'
 import {terminus} from './petro-square.ts'
 import {academicSquare} from './academic-square.ts'
 import {rioParking} from './rio.ts'
+import {hospitalYard} from './kanatchikova.ts'
 import {zisMonument} from './zis.ts'
 import {atStation} from '../world/academic-fuel.ts'
 import {inSquare,nearExit} from '../world/academic.ts'
@@ -200,6 +201,7 @@ export class City {
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
     zisMonument(b,key,patch)
+    hospitalYard(b,key,{decor:patch,roads:this.roads})
     rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     this.park.decorate(patch,key)
