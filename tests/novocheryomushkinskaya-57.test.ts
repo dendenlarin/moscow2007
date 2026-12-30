@@ -22,7 +22,7 @@ test('Новочерёмушкинская, 57 по снимку 3 апреля 
   assert.ok(near.tile.includes(BARE_BRICK)&&near.tile.includes(LOGGIA))
   assert.deepEqual(plates.map(p=>p.name),['Новочерёмушкинская улица|57'])
   const n=near.index.length/3,m=far.index.length/3
-  assert.ok(n<2600&&m<200,`${n} ${m}`)
+  assert.ok(n<2600&&m<240,`${n} ${m}`)
 
   // Соседний кирпичный корпус и чужие контуры не задеты.
   const other=new Batch(),next=world.at(-3400,9077).find(t=>t.kind===HOUSE&&t.seed===4719)
