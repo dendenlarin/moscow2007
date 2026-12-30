@@ -40,7 +40,7 @@ export const hospitalPlan=(f:Feature)=>{
 }
 
 // До реставрации 2017–2020 годов кирпич был закрашен, белым выделяли декор.
-const brick=0x94483a,white=0xe8e2d5,roof=0x7fa38e,plinth=0x8b8d86,dark=0x2b2a2a,pipe=0x9b9f9e
+const brick=0x8b4539,white=0xe8e2d5,roof=0x7fa38e,plinth=0x8b8d86,dark=0x2b2a2a,pipe=0x9b9f9e
 type Face={a:Elevation;w:number;at:(t:number)=>[number,number]}
 function faces(a:Elevation,[x0,x1,d0,d1]:Block):Face[]{
   const x=(x0+x1)/2,d=(d0+d1)/2,out=.35
@@ -91,17 +91,94 @@ function hip(a:Elevation,[x0,x1,d0,d1,h]:Block,near:boolean){
 }
 
 /** Белые кирпичики под карнизом. Плоские, рельеф читается по цвету. */
+/** Ромб в тёмном углублении посреди белого квадрата. */
+function rhomb(a:Elevation,x:number,y:number,d:number,s:number){
+  a.panel(x,y-s*.33,d,s*.66,s*.66,tint(brick,.42))
+  a.disk(x,y,d+.012,s*.25,white,s*.25,4)
+}
 function dentils(a:Elevation,l:number,r:number,y:number,h:number,step:number){
   const n=Math.max(1,Math.round((r-l)/step)),s=(r-l)/n
   for(let i=0;i<n;i++)a.panel(l+s*(i+.5),y,.075,s*.55,h,white)
 }
+/** Килевидный наличник из белёного кирпича, выступает из стены. */
 function hood(a:Elevation,x:number,y:number,r:number,keel:boolean){
-  a.arc(x,y,.13,r,.16,white,r*.86,0,Math.PI,10)
-  if(keel)a.b.triangle(a.pt(x-.27,y+r*.86+.1,.13),a.pt(x+.27,y+r*.86+.1,.13),a.pt(x,y+r*.86+.52,.13),white)
-  for(const s of [-1,1])a.box(x+s*(r+.08),y-.34,.1,.32,.34,.2,white)
+  const n=12,p=(i:number)=>{const t=Math.PI*i/n;return [x+Math.cos(t)*r,y+Math.sin(t)*r*.86] as const}
+  for(let i=0;i<n;i++){
+    const [u,v]=p(i),[m,k]=p(i+1)
+    a.beam(u,v,.1,m,k,.1,.19,i%2?white:tint(white,.94))
+  }
+  if(keel){
+    const h=y+r*.86
+    for(const s of [-1,1])a.beam(x+s*.34,h+.02,.1,x,h+.42,.1,.17,white)
+    a.b.triangle(a.pt(x-.3,h+.04,.13),a.pt(x+.3,h+.04,.13),a.pt(x,h+.4,.13),tint(white,.9))
+  }
+  for(const s of [-1,1]){a.box(x+s*r,y-.36,.1,.24,.36,.2,white);a.box(x+s*r,y-.5,.08,.17,.15,.15,tint(white,.88))}
 }
-function sill(a:Elevation,x:number,y:number,w:number){
-  for(let i=0;i<4;i++)a.panel(x+w*(i/3-.5),y-.52,.08,.17,.28,white)
+/** Железный отлив, под ним два белых кронштейна и три кирпичика. */
+function sill(a:Elevation,x:number,y:number,w:number,fine:boolean){
+  a.box(x,y-.12,.1,w+.5,.07,.24,0x9b9e9a)
+  if(!fine){
+    for(const s of [-1,1])a.panel(x+s*w*.46,y-.46,.03,.24,.3,white)
+    a.panel(x,y-.36,.012,.3,.07,white)
+    return
+  }
+  a.box(x,y-.22,.05,w+.4,.1,.12,tint(brick,.82))
+  for(const s of [-1,1]){a.box(x+s*w*.46,y-.42,.06,.26,.2,.12,white);a.box(x+s*w*.46,y-.52,.05,.13,.1,.1,tint(white,.88))}
+  for(const s of [-1,0,1])a.panel(x+s*.12,y-.36,.012,.075,.075,white)
+}
+
+type Hole={x:number;y:number;w:number;h:number;arc:number}
+/** Кирпич в размер: 26 см по длине и 7,7 см по высоте. */
+const bu=3.12,bv=2.77
+/** Стена с проёмами. Ряды режутся по высоте окон, верх проёма слегка дугой. */
+function masonry(a:Elevation,w:number,h:number,holes:Hole[],fine:boolean){
+  const ys=[...new Set([-.12,h,...holes.flatMap(o=>[o.y,o.y+o.h,o.y+o.h+o.arc])])].filter(y=>y<=h).sort((p,q)=>p-q)
+  const c=(y:number)=>tint(brick,.84+.16*Math.min(1,Math.max(0,y)/2.4)-.14*Math.max(0,1-(h-y)/1.4))
+  const part=(l:number,r:number,y0:number,y1:number)=>{
+    if(r-l>.01&&y1-y0>.01)a.panel((l+r)/2,y0,0,r-l,y1-y0,c(y0),BARE_BRICK,(r-l)/bu,(y1-y0)/bv,l/bu+20,y0/bv+1,c(y1))
+  }
+  for(let i=1;i<ys.length;i++){
+    const y0=ys[i-1],y1=ys[i],mid=(y0+y1)/2
+    let x=-w/2
+    for(const o of holes.filter(o=>o.y<mid&&o.y+o.h+o.arc>mid).sort((p,q)=>p.x-q.x)){
+      part(x,o.x-o.w/2,y0,y1)
+      x=o.x+o.w/2
+    }
+    part(x,w/2,y0,y1)
+  }
+  for(const o of holes)recess(a,o,c,fine)
+}
+const curve=(o:Hole,x:number)=>o.y+o.h+o.arc*Math.sqrt(Math.max(0,1-(2*(x-o.x)/o.w)**2))
+function recess(a:Elevation,o:Hole,c:(y:number)=>Paint,fine:boolean){
+  const l=o.x-o.w/2,r=o.x+o.w/2,top=o.y+o.h,D=.24,n=fine?8:4,side=tint(brick,.62)
+  a.b.quad(a.pt(l,o.y,0),a.pt(l,o.y,-D),a.pt(l,top,-D),a.pt(l,top,0),side)
+  a.b.quad(a.pt(r,o.y,-D),a.pt(r,o.y,0),a.pt(r,top,0),a.pt(r,top,-D),side)
+  a.b.quad(a.pt(l,o.y,0),a.pt(r,o.y,0),a.pt(r,o.y,-D),a.pt(l,o.y,-D),0x9b9e9a)
+  for(let i=0;i<n;i++){
+    const u=l+o.w*i/n,v=l+o.w*(i+1)/n,p=curve(o,u),q=curve(o,v)
+    a.b.quad(a.pt(u,p,0),a.pt(v,q,0),a.pt(v,top+o.arc,0),a.pt(u,top+o.arc,0),c(top),BARE_BRICK,o.w/n/bu,o.arc/bv,u/bu+20,top/bv+1)
+    a.b.quad(a.pt(u,p,-D),a.pt(v,q,-D),a.pt(v,q,0),a.pt(u,p,0),tint(brick,.4))
+    // Белая коробка окна повторяет дугу проёма.
+    a.b.quad(a.pt(u,p-.1,-D+.07),a.pt(v,q-.1,-D+.07),a.pt(v,q,-D+.07),a.pt(u,p,-D+.07),white)
+    if(o.arc>.2)a.b.quad(a.pt(u,top,-D+.004),a.pt(v,top,-D+.004),a.pt(v,q,-D+.004),a.pt(u,p,-D+.004),0x39444a)
+    else a.b.quad(a.pt(u,top-.02,-D+.03),a.pt(v,top-.02,-D+.03),a.pt(v,q,-D+.03),a.pt(u,p,-D+.03),white)
+  }
+  a.glass(o.x,o.y,-D,o.w,o.h)
+  const k=o.y+o.h*.64
+  for(const s of [-1,1])a.box(o.x+s*(o.w/2-.045),o.y,-D+.04,.09,o.h,.08,white)
+  a.box(o.x,o.y,-D+.05,.11,o.h+o.arc*.9,.09,white)
+  a.box(o.x,o.y,-D+.04,o.w,.1,.08,white);a.box(o.x,k,-D+.05,o.w,.11,.09,white)
+}
+/** Перемычка из поставленных на ребро кирпичей. */
+function lintel(a:Elevation,o:Hole,fine:boolean){
+  // У боковых корпусов перемычка одним рядом, их стены видны издалека.
+  if(!fine)return a.panel(o.x,o.y+o.h+o.arc,.02,o.w+.34,.24,tint(brick,.84),BARE_BRICK,.9,.09)
+  const n=11
+  for(let i=0;i<n;i++){
+    const t=(i+.5)/n,x=o.x+(t-.5)*(o.w+.34),y=o.y+o.h+o.arc*Math.sin(Math.PI*t)+.03
+    a.box(x,y,.03,.09,.27,.07,tint(brick,i%2?.96:.84))
+  }
+  for(const s of [-1,1])a.box(o.x+s*(o.w/2+.2),o.y+o.h-.12,.04,.2,.13,.09,tint(brick,.88))
 }
 
 function wall(face:Face,block:Block,blocks:Block[],near:boolean,main:boolean){
@@ -109,7 +186,8 @@ function wall(face:Face,block:Block,blocks:Block[],near:boolean,main:boolean){
   const two=h>7,flat=h===5.9
   const visible=open(face,others,h-.8)
   if(!visible.length&&!open(face,others,1).length)return
-  a.panel(0,-.12,0,face.w,h+.12,tint(brick,.86),BARE_BRICK,face.w/12.48,h/12.48,0,0,brick)
+  const holes:Hole[]=[]
+  if(!near)a.panel(0,-.12,0,face.w,h+.12,tint(brick,.86),BARE_BRICK,face.w/bu,h/bv,0,0,brick)
   const levels=main&&two?[[1.3,2.1],[5.85,1.85]]:two?[[1.15,1.75],[4.45,1.65]]:[[1.2,h>5?2.15:1.8]]
   for(const [i,[y,height]] of levels.entries()){
     for(const [l,r] of open(face,others,y+.5)){
@@ -126,15 +204,17 @@ function wall(face:Face,block:Block,blocks:Block[],near:boolean,main:boolean){
           a.panel(x,y,.06,1.08,height+(arched?.4:0),0x39444a)
           continue
         }
-        a.window(x,y,.03,1.08,height,white,arched)
-        a.beam(x,y,.1,x,y+height,.1,.07,white)
-        a.panel(x,y+height*.64,.1,1,.07,white)
-        if(arched)hood(a,x,y+height+.02,.95,len/n>2.2)
-        else for(let q=-2;q<=2;q++)a.panel(x+q*.28,y+height+.2-Math.abs(q)*.03,.06,.15,.22,white)
-        sill(a,x,y,1.1)
+        const o={x,y,w:1.12,h:height-(arched?.16:.06),arc:arched?.5:.14}
+        holes.push(o)
+        if(arched)hood(a,x,y+height-.02,.98,len/n>2.2)
+        else lintel(a,o,main)
+        if(entrance&&arched)for(const s of [-1,1])for(let q=0;q<7;q++)
+          a.box(x+s*.68,y+.02+q*height/7,.05,q%2?.16:.1,height/7,q%2?.13:.09,q%2?white:tint(white,.88))
+        sill(a,x,y,1.12,main)
       }
     }
   }
+  if(near)masonry(a,face.w,h,holes,main)
   for(const [l,r] of open(face,others,.4)){
     const w=r-l
     a.box((l+r)/2,-.3,.03,w,main?1.05:.8,.14,main?plinth:tint(brick,.72))
@@ -156,7 +236,7 @@ function wall(face:Face,block:Block,blocks:Block[],near:boolean,main:boolean){
         const n=Math.max(1,Math.round(w/.7))
         for(let i=0;i<n;i++){
           a.panel(l+w*(i+.5)/n,5.24,.06,.4,.4,white)
-          a.panel(l+w*(i+.5)/n,5.36,.075,.17,.17,tint(brick,.6))
+          rhomb(a,l+w*(i+.5)/n,5.44,.07,.4)
         }
       }
       continue
@@ -166,9 +246,21 @@ function wall(face:Face,block:Block,blocks:Block[],near:boolean,main:boolean){
     if(near)dentils(a,l,r,y,.42,.62)
     else a.panel(x,y+.1,.06,w,.2,tint(white,.85))
     if(!near)continue
-    a.box(x,h-.62,.07,w,.2,.3,tint(brick,.9))
-    a.box(x,h-.32,.13,w,.32,.5,tint(brick,.8))
-    if(w>4)for(const s of [l+.2,r-.2])a.beam(s,.4,.2,s,h-.2,.3,.13,pipe)
+    // Кирпичный карниз расширяется ступенями, между ними идут сухарики.
+    const steps=main&&two?6:3,from=y+.56,rise=(h-from)/steps
+    for(let i=0;i<steps;i++){
+      const out=.07+i*(main&&two?.075:.1)
+      a.box(x,from+i*rise,out/2,w+out,rise*(i%2?1:.6),out+.04,tint(brick,.96-i*.035))
+      if(i%2===0){
+        const m=Math.round(w/(main?.24:.5))
+        for(let k=0;k<m;k++)a.panel(l+w*(k+.5)/m,from+(i+.6)*rise,out+.05,main?.12:.25,rise*.4,tint(brick,.8))
+      }
+    }
+    if(w>4)for(const s of [l+.2,r-.2]){
+      a.beam(s,h-.12,.72,s,h-.9,.22,.13,pipe);a.beam(s,h-.9,.22,s,.4,.2,.13,pipe);a.beam(s,.4,.2,s,.2,.42,.13,pipe)
+      a.box(s,h-.24,.72,.28,.22,.28,pipe)
+      for(let v=1.4;v<h-1.5;v+=2.1)a.box(s,v,.2,.19,.05,.19,tint(pipe,.7))
+    }
   }
 }
 
@@ -195,7 +287,8 @@ function portal(a:Elevation){
     for(let i=0;i<4;i++){
       const y=.95+i*.84
       a.panel(x,y,.86,.5,.5,white)
-      a.panel(x,y+.13,.875,.24,.24,dark)
+      rhomb(a,x,y+.25,.87,.5)
+      for(const k of [-1,1])a.box(x+k*.45,y+.12,.6,.1,.22,.2,white)
       a.box(x,y+.58,.43,.98,.13,.94,tint(brick,.86))
     }
   }
@@ -205,11 +298,15 @@ function portal(a:Elevation){
   a.box(0,5.22,.42,4.3,.86,.84,tint(brick,.93))
   for(let i=-2;i<=2;i++){
     a.panel(i*.62,5.42,.86,.44,.44,white)
-    a.panel(i*.62,5.54,.875,.2,.2,dark)
+    rhomb(a,i*.62,5.64,.87,.44)
   }
   for(const s of [-1,1])a.b.triangle(a.pt(s*1.75-.42,6.08,.85),a.pt(s*1.75+.42,6.08,.85),a.pt(s*1.75,6.6,.85),white)
   a.panel(0,-.1,.04,2.4,4.2,tint(brick,.7))
-  a.panel(0,.1,.07,1.6,2.5,0x3a2620)
+  for(const s of [-1,1]){
+    a.panel(s*.4,.1,.07,.79,2.5,0x35221c)
+    for(const [y,h] of [[.25,.7],[1.1,1.3]]){a.panel(s*.4,y,.08,.56,h,0x241612);a.panel(s*.4,y+.06,.085,.44,h-.12,0x3f2a22)}
+    a.box(s*.09,1.05,.12,.04,.3,.06,0xa79a72)
+  }
   a.panel(0,.1,.09,.05,2.5,dark)
   a.glass(0,2.75,.08,1.6,.75)
   a.box(0,-.4,.75,3.4,.5,1.7,0x9a9890)
@@ -277,6 +374,12 @@ export function hospital(b:Batch,f:Feature,plates?:Address[]){
   dormer(a.at(16.45,-11.2,Math.PI/2),0,-1.6,12,.8)
   flue(a,5.4,.8,13)
   flue(a,9,-9.6,12.6)
+  for(const s of [-1,1]){
+    const x=middle+s*4.75
+    a.beam(x,3.75,23,x,3.75,23.55,.05,dark);a.beam(x,3.15,23,x,3.5,23.45,.04,dark)
+    a.box(x,3.06,23.55,.24,.44,.24,0xb3ac90);a.box(x,3.5,23.55,.34,.07,.34,dark);a.box(x,3.57,23.55,.2,.14,.2,dark);a.box(x,3,23.55,.28,.06,.28,dark)
+    for(const u of [-.12,.12])for(const v of [-.12,.12])a.box(x+u,3.06,23.55+v,.03,.44,.03,dark)
+  }
   a.box(middle-5.05,2.35,23.06,1.25,.42,.06,0x7a2622)
   a.sign(plates,middle-5.05,2.56,23.12,1.2,.38,'БОЛЬНИЦА № 1','#762420','#f0dfb8','bold 34px Arial')
   a.box(middle-5.05,1.5,23.06,.8,.66,.06,0x2c4d92)
@@ -311,8 +414,19 @@ export function hospitalYard(b:Batch,key:number,{decor,roads:g}:{decor:Decor;roa
     const p=place(x,d)
     if(!p)continue
     b.level=ground(p.x,p.z)
-    b.box(p.x,0,p.z,1.15,.45,1.15,0xc3c1b8,-mainPlan.turn,0x4b5a35)
-    b.box(p.x,.45,p.z,.8,.22,.8,[0xb8413c,0xd8b13e,0xb8413c,0xc9708f][i],-mainPlan.turn)
+    // Круглая бетонная чаша, внутри земля и цветы.
+    const q=(k:number,y:number,r:number):P3=>[p.x+Math.cos(k*Math.PI/8)*r,y,p.z+Math.sin(k*Math.PI/8)*r]
+    for(let k=0;k<16;k++){
+      for(const [y,v,m,o,c] of [[-.05,.1,.42,.42,.8],[.1,.4,.42,.7,.92],[.4,.5,.74,.74,1.04]] as const)
+        b.quad(q(k+1,y,m),q(k,y,m),q(k,v,o),q(k+1,v,o),tint(0xbdbbb2,c),GRAIN,.2,.3)
+      b.quad(q(k+1,.5,.74),q(k,.5,.74),q(k,.5,.62),q(k+1,.5,.62),0xc9c7be)
+      b.triangle([p.x,.46,p.z],q(k+1,.5,.62),q(k,.5,.62),0x3f3427)
+    }
+    const flower=[0xb8413c,0xd8b13e,0xb8413c,0xc9708f][i]
+    for(let k=0;k<20;k++){
+      const t=k*2.4,r=.08+(k*.37%1)*.48,x=p.x+Math.cos(t)*r,z=p.z+Math.sin(t)*r
+      b.box(x,.46,z,.15,.13+(k%3)*.04,.15,k%2?0x4b6a35:0x3d5a2c,t);b.box(x,.6+(k%3)*.04,z,.09,.07,.09,k%5?flower:0xe6e0d2,t)
+    }
     b.level=null
     decor.obstacles.push({...p,w:1.15,d:1.15,heading:-mainPlan.turn})
   }
