@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {gridKey} from '../src/math'
 import {Batch} from '../src/render/batch'
-import {atHospital,hospital,hospitalPlan,hospitalYard} from '../src/render/kanatchikova'
+import {atHospital,gate,hospital,hospitalPlan,hospitalYard} from '../src/render/kanatchikova'
 import type {Decor} from '../src/render/streets'
 import {ground} from '../src/world/relief'
 import {CELL} from '../src/world/roads'
@@ -50,15 +50,25 @@ test('Главный вход обращён к свободному двору'
   const all:Decor={props:[],cars:[],walks:[],plants:[],obstacles:[]},keys=new Set<number>()
   for(let x=-1060;x<-780;x+=32)for(let z=5600;z<5900;z+=32)keys.add(gridKey(Math.floor(x/CELL),Math.floor(z/CELL)))
   for(const key of keys)hospitalYard(new Batch(),key,{decor:all,roads})
-  assert.equal(all.obstacles.length,4)
+  // Семь вазонов, две чаши, таксофон и два устоя арки.
+  assert.equal(all.obstacles.length,12)
   assert.equal(all.walks.length,2)
-  assert.ok(all.plants.length>=6)
-  for(const p of [...all.obstacles,...all.plants])assert.ok(!w.blocked(p.x,p.z,.5),p.x+' '+p.z)
+  // На снимках 2006–2007 годов сосна и две ели, других деревьев не добавлять.
+  assert.deepEqual(all.plants.map(p=>p.type).sort(),[4,4,7])
+  const piers=all.obstacles.filter(o=>o.d===gate.depth)
+  assert.equal(piers.length,2)
+  for(const p of [...all.obstacles.filter(o=>!piers.includes(o)),...all.plants])assert.ok(!w.blocked(p.x,p.z,.3),p.x+' '+p.z)
+  // Через арку с иконой можно пройти насквозь.
+  for(let d=gate.d-gate.depth-2;d<=gate.d+2;d+=.5){
+    const p=atHospital(gate.x,d)
+    assert.ok(!w.blocked(p.x,p.z,.4),'дорожка под аркой '+d)
+    assert.ok(all.plants.every(q=>Math.hypot(q.x-p.x,q.z-p.z)>2))
+  }
   // По подъезду можно доехать от дороги до площадки.
   for(let t=0;t<=1;t+=.05){
-    const p=atHospital(-49.4+36.4*t,52.1-20.9*t)
+    const p=atHospital(-49.4+27.4*t,52.1-9.1*t)
     assert.ok(!w.blocked(p.x,p.z,1.2))
-    assert.ok(all.plants.every(q=>Math.hypot(q.x-p.x,q.z-p.z)>3.4))
+    assert.ok([...all.plants,...all.obstacles].every(q=>Math.hypot(q.x-p.x,q.z-p.z)>3.4))
   }
   const start=places.kanatchikova.target,door=atHospital(3.8,23)
   assert.ok(Math.hypot(start.x-door.x,start.z-door.z)<90)
