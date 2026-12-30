@@ -19,7 +19,7 @@ test('«Ферро» на Кржижановского, 14 к3 и круглый
     farBuilding(far,f,world)
     for(const b of [near,far])assert.ok(b.level===null&&b.size&&b.pos.every(Number.isFinite))
     assert.ok(far.index.length*2<near.index.length)
-    assert.ok(near.index.length/3<6500,'ближняя модель '+near.index.length/3)
+    assert.ok(near.index.length/3<5000,'ближняя модель '+near.index.length/3)
     return plates
   }
   const signs=build(red)

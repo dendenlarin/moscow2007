@@ -46,7 +46,7 @@ function brickwork(a:Elevation,w:number,axes:number[],near:boolean,front:boolean
     const d=front&&i===3?.05:.02
     a.panel(x,y-.04,d,1.24,h+.08,frame)
     a.glass(x,y+.04,d+.02,1.08,h-.08,1,1,glass,OFFICE)
-    a.ledge(x,y-.1,.06,1.32,.07,.14,0xc9cdcc)
+    a.panel(x,y-.13,d+.03,1.36,.1,0xd3d7d6)
   }))
 }
 
