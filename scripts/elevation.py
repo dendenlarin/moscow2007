@@ -248,6 +248,8 @@ def output(h,levels,network):
     surface=q.astype(float)*.1
     meta['rail'],meta['abutments']=rail_beds(*network,levels,lambda p:samples(surface,p,[LEFT,TOP],STEP))
     pack(binfile,with_header(meta,code.astype('uint8').tobytes(),(code>>8).astype('uint8').tobytes()))
+    from station_cut import cut
+    cut(binfile)
     print('Сетка',cols,rows,round(float(h.min()),1),round(float(h.max()),1),binfile.stat().st_size,'байт')
 
 

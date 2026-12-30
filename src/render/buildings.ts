@@ -184,7 +184,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
       return true
     }
   }
-  if(schoolLaneHall(b,f,!!plates)||kanatchikovoStation(b,f,plates))return true
+  if(schoolLaneHall(b,f,!!plates))return true
   if(flags&GARAGE)garageRows(b,f,plates,world)
   else if(flags&EDUCATION){
     const label=flags&COLLEGE?(f.house?.street==='Профсоюзная улица'?'ИНСТИТУТ':'КОЛЛЕДЖ'):
@@ -213,7 +213,7 @@ export function farBuilding(b:Batch,f:Feature,world?:CityData) {
   if(custom(f)||kapitoly(b,f))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f)
-  if(cheryomushkiBuilding(b,f)||rioMall(b,f))return
+  if(cheryomushkiBuilding(b,f)||rioMall(b,f)||kanatchikovoStation(b,f))return
   const first=b.index.length
   foundation(b,f)
   if(!purpose(b,f,world))skyline(b,f)
@@ -236,7 +236,7 @@ export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?
   if(custom(f)||kapitoly(b,f,plates))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f,plates)
-  if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates))return
+  if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates)||kanatchikovoStation(b,f,plates))return
   const offset=plates.length,first=b.index.length
   const y=foundation(b,f)
   if(!purpose(b,f,world,plates)){
