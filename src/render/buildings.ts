@@ -242,6 +242,13 @@ export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?
   for(let i=offset;i<plates.length;i++)plates[i].y+=y
   b.level=null
 }
+/** Пол первого этажа совпадает с тротуаром. На крутом склоне вход
+ * оказался бы на высоком цоколе или под землёй. */
+function atStreet(b:Batch,x:number,z:number,dx:number,dz:number){
+  const level=b.level??ground(x,z)
+  for(const side of [-1,0,1])if(Math.abs(level-ground(x+dx*side,z+dz*side))>1.5)return false
+  return true
+}
 function details(b: Batch,f: Feature,roads:Roads,plates:Address[],retail:boolean) {
   if(academicBuilding(b,f,plates)||petroBuilding(b,f,plates))return
   if(f.volumes)return sections(b,f,true)
@@ -294,8 +301,12 @@ function details(b: Batch,f: Feature,roads:Roads,plates:Address[],retail:boolean
         const u=ax+(s+.5)*dx/stores,v=az+(s+.5)*dz/stores
         const point=(k:number,rise:number,depth=0):P3=>[u+dx*k/len+nx*depth,rise,v+dz*k/len+nz*depth]
         const end=part*.5
-        b.quad(point(-end,.06),point(end,.06),point(end,y),point(-end,y),white,SHOPS,.995,.242,.002,.25*row+.004)
         if(s>0)b.box(ax+dx*s/stores,.03,az+dz*s/stores,.38,y,.55,topTrim,dir)
+        if(!atStreet(b,u+nx,v+nz,dx/len*end,dz/len*end)){
+          b.quad(point(-end,.06),point(end,.06),point(end,y),point(-end,y),dark,facade,Math.max(1,Math.round(part/3.12))/4,.25,0,0,c)
+          continue
+        }
+        b.quad(point(-end,.06),point(end,.06),point(end,y),point(-end,y),white,SHOPS,.995,.242,.002,.25*row+.004)
         if(part>10 && (row===0 || rnd()<.25)){
           const main=awnings[row],span=Math.min(10.2,part*.8)
           const right=span*.5,edge=y-1.42
@@ -307,7 +318,8 @@ function details(b: Batch,f: Feature,roads:Roads,plates:Address[],retail:boolean
           }
         }
       }
-    } else if(!retail && !f.entrances && !f.estimatedDoors && !shed && len>9 && len<89 && h>3.1) {
+    } else if(!retail && !f.entrances && !f.estimatedDoors && !shed && len>9 && len<89 && h>3.1 &&
+      atStreet(b,x+dx*.16+nx,z+dz*.16+nz,dx/len,dz/len)) {
       const offset=dx*.16, side=dz*.16
       const u=x+offset+nx*.055,v=z+side+nz*.055
       const frame=classic?0x523e32:0x344c51
