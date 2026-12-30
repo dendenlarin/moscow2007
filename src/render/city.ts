@@ -9,6 +9,7 @@ import {kapitolyStreet} from './kapitoly.ts'
 import {terminus} from './petro-square.ts'
 import {tramAlmaz} from './tram-streets-almaz.ts'
 import {academicSquare} from './academic-square.ts'
+import {railHomeYard} from './kanatchikovo-homes.ts'
 import {stationYard} from './kanatchikovo-station.ts'
 import {rioParking} from './rio.ts'
 import {hallCell,rioBasement} from './rio-parking.ts'
@@ -209,6 +210,7 @@ export class City {
     rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     stationYard(b,key,{decor:patch,roads:this.roads})
+    railHomeYard(b,key,{decor:patch,roads:this.roads})
     this.park.decorate(patch,key)
     tramAlmaz(b,key,patch,this.roads,this.world)
     // Прореживаем тесные группы деревьев при пересечении скверов и полос вдоль улиц.
