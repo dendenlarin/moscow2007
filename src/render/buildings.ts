@@ -201,11 +201,12 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(dietBlock(b,f,plates))return true
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
-  if(leninskyQuarter(b,f,plates)||kosyginaHouse(b,f,plates))return true
+  if(leninskyQuarter(b,f,plates))return true
   if(moskvaStore(b,f,plates))return true
   if(redOffice(b,f,plates))return true
   // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
   const brick=f.house?.material===1
+  if(kosyginaHouse(b,f,plates))return true
   if(f.planOnly&&f.style!==7&&!f.volumes&&!f.holes&&
     ((!f.house?.levels&&f.height<5)||(brick&&f.house?.levels===2))){
     const {p,height:h}=f,c=paint(f)
