@@ -56,6 +56,16 @@ const tours={
     inion:'place=inion',library:'metro=profsoyuznaya&entrance=18073',
     northern:'metro=akademicheskaya&entrance=18820',das:'place=das',vavilova10:'address=Вавилова 10'
   },
+  'west-academic':{
+    ul:'address=Дмитрия Ульянова 16 к2',v37:'address=Вавилова 37',
+    v39:'address=Вавилова 39',v41:'address=Вавилова 41/5',
+    store:'address=Ленинский проспект 54',phone:'address=Ленинский проспект 54'
+  },
+  'evidence-academic':{
+    north:'place=academy',transport:'place=tram',
+    central:'place=pushkin',hill:'place=hill',
+    phone:'place=academy'
+  },
   academic:{
     shvernika:'place=schoolLane',rink:'place=rinkCourt',home:'address=Новочерёмушкинская 23 к4',
     vavilova:'place=vavilovaCourt',hunter:'address=Профсоюзная 39',

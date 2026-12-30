@@ -11,9 +11,9 @@ export type PropKind = keyof typeof builders
 
 /** Габарит всей модели по X и Z в метрах, включая козырьки и вынос фонаря. */
 export const PROP_SIZE: Record<PropKind, { width: number, depth: number }> = {
-  kiosk:     { width: 3.68, depth: 2.89 },
+  kiosk:     { width: 3.64, depth: 2.85 },
   flowers:   { width: 3.66, depth: 3.27 },
-  stop:      { width: 4.72, depth: 2.39 },
+  stop:      { width: 4.72, depth: 2.22 },
   lamp:      { width: 0.51, depth: 2.98 },
   signal:    { width: 0.47, depth: 0.66 },
   bench:     { width: 1.90, depth: 0.71 },

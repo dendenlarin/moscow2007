@@ -16,7 +16,7 @@ import { BRIDGE, laneCount, LINK, ONE, PAVED, QUIET, roadClass, Roads, TRAM, TUN
 import { paints, type CarKind } from '../models/cars/spec.ts'
 import type { PropKind } from '../models/street.ts'
 import { ringEdge } from '../world/places.ts'
-import { CityData, PITCH } from '../world/tiles.ts'
+import { CityData } from '../world/tiles.ts'
 import { ADVERT, ASPHALT, Batch, DRAIN, GRAIN, KERB, MARKING, ROAD, SLABS, white, type P3 } from './batch.ts'
 
 export type Prop = Vec & {kind: PropKind; heading: number; y: number; stopName?:string}
@@ -420,30 +420,16 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
     const p=off(t,d)
     return !onPlaza(p.x,p.z) && !inPassage(p.x,p.z,r+6.78) && !city.blocked(p.x,p.z,r) && !city.onPath(p.x,p.z,r,true) && !city.onTrack(p.x,p.z,r) && clearOfRoads(g,p.x,p.z,r,i) ? p:null
   }
-  const fixture=(kind:PropKind,t:number,d:number,heading:number,r=.41)=>{
-    let p=outside(t,d,r)
-    if(p&&(kind==='kiosk'||kind==='flowers')){
-      // Смещаем павильон к свободной стороне тротуара, сохраняя
-      // проход. Запас здесь включает углы самого павильона.
-      p=null
-      for(const depth of [0,2.4,4.7]){
-        const v=outside(t,d+Math.sign(d)*depth,2.55)
-        if(v&&!city.onPath(v.x,v.z,2.55)&&!city.has(v.x,v.z,PITCH)){p=v;break}
-      }
-    }
-    if(p&&kind==='phone'&&city.onPath(p.x,p.z,.47)){
-      p=outside(t,d+1.8*Math.sign(d),.57)
-      if(p&&city.onPath(p.x,p.z,.47))return
-    }
-    if(!p) return
-    decor.props.push({...p,kind,heading,y:.034})
+  const lamp=(t:number,d:number,heading:number)=>{
+    const p=outside(t,d,.41)
+    if(p)decor.props.push({...p,kind:'lamp',heading,y:.034})
   }
   for(const s of [-1,1]) {
     if(s<0 && one && main) continue
     const inward=h+(s>0?Math.PI/2:-Math.PI/2)
     if(freeway) {
-      if(len>21) fixture('lamp',len*.32,s*(half+.98),inward)
-      if(rnd()<.086 && len>21) fixture('billboard',len*.73,s*(half+5.9),h+.28,2.8)
+      if(len>21) lamp(len*.32,s*(half+.98),inward)
+      rnd() // Сохраняем последовательность второй стороны после удаления случайного щита.
       continue
     }
     if(len>13 && (main||rnd()<.6)) {
@@ -451,7 +437,7 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
       for(let j=0;j<n;j++){
         const t=(j+.21)*len/n
         if(t<aTrim+1 || t>len-cTrim-1)continue
-        fixture('lamp',t,s*(half+.87),inward)
+        lamp(t,s*(half+.87),inward)
       }
     }
     // Липы вдоль Тверской вернулись в 2016 году. Сохраняем скверы
@@ -468,16 +454,11 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
       }
     }
     if(len>18 && end-begin>13) {
-      const d=s*(half+1.7),t=begin+5+rnd()*(end-begin-10)
-      const chance=rnd()
-      if(main && chance<.19) fixture(chance<.117?'kiosk':'flowers',t,s*(half+3.46),inward,2.15)
-      else if(chance<.28)fixture('phone',t,d,inward)
-      else if(chance<.55)fixture('parking',t,d,h+(s<0?Math.PI:0))
-      else if(chance<.8) {
-        fixture('bench',t,d,inward,1)
-        fixture('bin',t+1.5,d,inward)
-      }
-      if(main && rnd()<.13 && Math.hypot(x+533,z+988)>48)fixture('billboard',len*.48,s*(half+4.4),h+(s<0?Math.PI:0)+s*.28,2.3)
+      // Места уличных предметов задаёт архив. Пропускаем прежние выборы
+      // положения, типа и щита, чтобы не менять ключи припаркованных машин.
+      rnd()
+      rnd()
+      if(main)rnd()
       if(!alley && rnd()<.78) {
         const d=s*(half+1.1+rnd()*1.75)
         const p=outside(begin+1,d,.3),q=outside(end-1,d,.3)
