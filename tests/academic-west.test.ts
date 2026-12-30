@@ -6,7 +6,7 @@ import {Motion,collidePolygon} from '../src/game/physics.ts'
 import {area,gridKey} from '../src/math.ts'
 import {AddressBook,approach} from '../src/world/addresses.ts'
 import {HAS_HEIGHT,inFeature,type House} from '../src/world/houses.ts'
-import {decodeFeature,HOUSE,type Feature} from '../src/world/tiles.ts'
+import {decodeFeature,HOUSE,YARD,type Feature} from '../src/world/tiles.ts'
 import {Panorama,SIDE} from '../src/world/panorama.ts'
 import {ground} from '../src/world/relief.ts'
 import {Batch} from '../src/render/batch.ts'
@@ -110,6 +110,13 @@ test('Черёмушкинский проезд. Три контура OSM 20.03
       }
       if(w===world)mesh(f)
     }
+  }
+  const walker=world.owned(gridKey(-25,50)).find(f=>f.kind===YARD&&f.style===14&&f.seed===32741)
+  assert.ok(walker)
+  const [a,b,u,v]=walker.p
+  for(let i=0;i<=40;i++){
+    const x=a+(u-a)*i/40,z=b+(v-b)*i/40
+    assert.ok(world.onPath(x,z)&&!world.blocked(x,z,.48))
   }
   for(const w of [world,map])for(const [x,z] of [[-3117.7,6433.9],[-3098.5,6427.4],[-3115.4,6417.8],[-3030,6434.2]]){
     assert.ok(w.onPath(x,z)&&!w.blocked(x,z))

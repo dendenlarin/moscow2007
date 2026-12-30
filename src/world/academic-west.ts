@@ -91,7 +91,8 @@ export function academicWest(homes:Layer,grounds?:Layer){
   const walk=grounds[20718]
   if(walk&&!same(walk,YARD,14,32741,[-3099.1,6427.1,-3114.8,6418.1]))return
   if(!cuts.every(([i,seed,p])=>same(grounds[i],PATH,4,seed,p)))return
-  if(walk)walk.kind=-1 // единственный отрезок движения пешехода сквозь 52879905
+  // До поворота остались 7,83 м свободной дорожки к западу от 52879905.
+  if(walk)grounds[20718]=shape(YARD,14,0,walk.seed,[-3108.5,6421.5,-3115.4,6417.8])
   for(const [i,seed,,parts] of cuts){
     const [first,...rest]=parts.map(p=>shape(PATH,4,0,seed,p))
     grounds[i]=first
