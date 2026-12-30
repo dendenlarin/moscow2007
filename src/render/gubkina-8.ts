@@ -2,12 +2,12 @@ import {isSteklov} from '../world/gubkina-8.ts'
 import {ground} from '../world/relief.ts'
 import type {Feature} from '../world/tiles.ts'
 import {eachWall,Elevation} from './architecture.ts'
-import {Batch,FELT,GRAIN,METAL,OFFICE,PANE,WINDOWS,tint} from './batch.ts'
+import {Batch,FELT,GRAIN,METAL,VACANT,WINDOWS,tint} from './batch.ts'
 import type {Address} from './plates.ts'
 import {mappedDoors} from './residential.ts'
 
-const cream=0xd9c3ac,rose=0xa8686a,joint=0x6d4144,frame=0x43352f,sill=0xd2cec5
-const steel=0x35332f,mirror=0x9db3b0,stone=0xc9b68c
+const cream=0xd9c3ac,rose=0x9e7470,joint=0x64484a,frame=0x43352f,sill=0xd2cec5
+const steel=0x35332f,glass=0x7f9094,dim=0x59656a,mirror=0xa9beba,stone=0xc9b68c
 /** Верх двух нижних этажей, ряды окон над ним и шаг осей фасада, м. */
 const base=7,rows=7,storey=3.25,first=7.9,size=1.6,bay=5.99,axis=5.15,bays=14
 
@@ -18,7 +18,7 @@ const centre=(k:number)=>axis+bay*k
 function square(a:Elevation,x:number,y:number,near:boolean){
   if(!near)return
   a.panel(x,y,.02,size,size,frame)
-  a.glass(x-.05,y+.04,.035,size-.2,size-.17,1,1,0x59646a,PANE)
+  a.glass(x-.05,y+.04,.035,size-.2,size-.17,1,1,glass,VACANT)
   a.panel(x,y-.07,.05,size+.06,.07,sill)
 }
 /** Высокий проём на два этажа с тёмными поперечинами. */
@@ -26,7 +26,7 @@ function tall(a:Elevation,x:number,near:boolean,w=1.5){
   a.panel(x,.3,.02,w,6.1,near?frame:0x454a4b)
   if(!near)return
   for(const [y,h] of [[.36,1.25],[1.7,1.5],[3.3,1.5],[4.9,1.42]])
-    a.glass(x-.04,y,.035,w-.17,h,1,1,0x4a5356,OFFICE)
+    a.glass(x-.04,y,.035,w-.17,h,1,1,dim,VACANT)
 }
 
 /** Гранёный стеклянный эркер: треугольник в плане и скошенный низ. */
@@ -34,8 +34,8 @@ function crystal(a:Elevation,x0:number,x1:number,e:number,top:number,mid:number,
   const m=(x0+x1)/2,b=a.b
   const p=a.pt(x0,mid,.01),q=a.pt(m,mid,e),r=a.pt(x1,mid,.01),t=a.pt(m,tip,.01)
   const P=a.pt(x0,top,.01),Q=a.pt(m,top,e),R=a.pt(x1,top,.01)
-  b.quad(p,q,Q,P,mirror,near?OFFICE:METAL,2,4)
-  b.quad(q,r,R,Q,tint(mirror,.86),near?OFFICE:METAL,2,4)
+  b.quad(p,q,Q,P,mirror,near?VACANT:METAL,2,4)
+  b.quad(q,r,R,Q,tint(mirror,.86),near?VACANT:METAL,2,4)
   b.triangle(P,Q,R,tint(mirror,.8))
   b.triangle(t,q,p,0x3f4543)
   b.triangle(t,r,q,0x333836)
@@ -44,7 +44,7 @@ function crystal(a:Elevation,x0:number,x1:number,e:number,top:number,mid:number,
 }
 
 function upper(a:Elevation,w:number,h:number,near:boolean,at:(k:number)=>number,count:number,open:(k:number,s:number,j:number)=>boolean){
-  a.panel(0,base,0,w,h-base,cream,GRAIN,w/6,(h-base)/6)
+  a.panel(0,base,0,w,h-base,cream,GRAIN,w/3,(h-base)/3)
   if(near)a.box(0,base-.05,.04,w,.1,.1,sill)
   a.box(0,h,-.1,w,.12,.34,0x7a4a40)
   for(let k=0;k<count;k++)for(const s of [-1,1]){
@@ -63,7 +63,7 @@ function upper(a:Elevation,w:number,h:number,near:boolean,at:(k:number)=>number,
 function front(a:Elevation,w:number,h:number,near:boolean,plates?:Address[]){
   const b=a.b,x=(t:number)=>w/2-t
   const foot=(t:number,d:number)=>{const [u,,v]=a.pt(x(t),0,d);return ground(u,v)-b.level!}
-  a.panel(0,-.6,0,w,base+.6,rose,GRAIN,w/6,1.3)
+  a.panel(0,-.6,0,w,base+.6,rose,GRAIN,w/3,2.5)
   // Одно окно из пары отсутствует у угла и в восьмой оси. Два верхних ряда
   // в четвёртой и пятой осях закрыты эркером.
   upper(a,w,h,near,k=>x(centre(k)),bays,(k,s,j)=>!(s>0&&(k===0||k===7))&&!((k===3||k===4)&&j>4))
@@ -75,6 +75,7 @@ function front(a:Elevation,w:number,h:number,near:boolean,plates?:Address[]){
       a.panel(c+.45,.1,.012,3.4,6.3,cream)
       a.panel(c-1.35,4.75,.02,1.3,1.65,frame)
       if(near){
+        a.glass(c-1.39,4.8,.035,1.13,1.5,1,1,dim,VACANT)
         a.panel(c,.6,.03,2.4,1.7,0xe2e0da)
         for(let i=0;i<7;i++)a.panel(c,.72+i*.22,.04,2.3,.07,0x9b9a95)
       }
@@ -88,7 +89,7 @@ function front(a:Elevation,w:number,h:number,near:boolean,plates?:Address[]){
         if(k===12&&s>0){
           a.panel(u,.2,.012,1.6,4.5,cream)
           a.panel(u,.2,.02,1.5,2.6,frame)
-          if(near)a.glass(u,.3,.035,1.3,2.4,1,2,0x4a5356,OFFICE)
+          if(near)a.glass(u,.3,.035,1.3,2.4,1,2,dim,VACANT)
         }else if(near&&!(k===13&&s<0)){
           const y=Math.max(0,foot(centre(k)-s*1.35,.5))
           a.panel(u,y,.03,1.3,2.55,0x4c4033)
@@ -112,7 +113,7 @@ function front(a:Elevation,w:number,h:number,near:boolean,plates?:Address[]){
   if(!near)return
   const door=centre(10)+1.35,y=foot(door,.6)
   a.panel(x(door),y,.05,1.6,2.75,frame)
-  for(const s of [-1,1])a.glass(x(door)+s*.38,y+.08,.065,.68,2.55,1,1,0x434b4a,OFFICE)
+  for(const s of [-1,1])a.glass(x(door)+s*.38,y+.08,.065,.68,2.55,1,1,dim,VACANT)
   a.box(x(door),y+1.05,.12,.5,.05,.06,0x211f1d)
   // Две тёмные доски без текста: на снимке надписи не читаются.
   for(const d of [1.1,1.8])a.panel(x(door+1.35),y+d,.04,.8,.62,0x2b2222)
@@ -129,7 +130,7 @@ function canopy(a:Elevation,x:number,y:number,near:boolean){
   const b=a.b,l=x-1.5,r=x+1.5,top=h+1.1
   const A=a.pt(l,h+.14,2.2),B=a.pt(r,h+.14,2.2),C=a.pt(r,h+.14,.05),D=a.pt(l,h+.14,.05)
   const m=a.pt(x-.4,top,.9),n=a.pt(x+.4,top,.9)
-  b.quad(A,B,n,m,mirror,PANE,3,1)
+  b.quad(A,B,n,m,mirror,VACANT,3,1)
   b.triangle(B,C,n,tint(mirror,.85));b.triangle(D,A,m,tint(mirror,.85))
   if(!near)return
   for(const [u,v] of [[A,m],[B,n],[C,n],[D,m],[m,n],[A,B]])b.beam(u,v,.08,steel)
@@ -172,7 +173,7 @@ function cone(a:Elevation,x:number,y:number,d:number,r:number,h:number){
 /** Невидимые на снимке стены: те же материалы и ровная сетка окон, условно. */
 function plain(a:Elevation,w:number,h:number,near:boolean){
   const count=Math.max(1,Math.floor((w-2)/bay)),at=(k:number)=>(k-(count-1)/2)*bay
-  a.panel(0,-.6,0,w,base+.6,rose,GRAIN,w/6,1.3)
+  a.panel(0,-.6,0,w,base+.6,rose,GRAIN,w/3,2.5)
   upper(a,w,h,near,at,count,()=>true)
   for(let k=0;k<count;k++)for(const s of [-1,1]){
     if(near)for(const y of [1.5,4.8])square(a,at(k)+s*1.35,y,true)
