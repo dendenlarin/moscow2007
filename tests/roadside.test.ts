@@ -19,30 +19,30 @@ const cell=(x:number,z:number)=>gridKey(Math.floor(x/CELL),Math.floor(z/CELL))
 const stationKeys=new Set(boards.map(p=>p.key))
 for(let i=-24;i<=-21;i++)for(let j=52;j<=55;j++)stationKeys.add(gridKey(i,j))
 
-test('Обе остановки Шверника стоят на внешнем тротуаре и смотрят на свой проезд',async()=>{
+test('У Шверника посадка с внешнего тротуара, навес по точке на оси дороги не строится',async()=>{
   const world=city()
   await world.load({x:-2760,z:6360},450)
   const d=decor(),b=new Batch(),plates:Address[]=[]
   // Отдельно заданы платформа на тротуаре и место остановки автобуса на оси.
-  for(const [x,z,ax,az] of [[-2793.5,6409.8,-2782.5,6411.5],[-2730.6,6304.3,-2737.9,6303.1]]){
+  for(const [x,z,ax,az,clearance] of [[-2793.5,6409.8,-2782.5,6411.5,5.52],[-2730.6,6304.3,-2737.9,6303.1,1.8]]){
     const f=world.owned(cell(x,z)).find(t=>t.kind===STOP&&Math.hypot(t.x-x,t.z-z)<.15)
     assert.ok(f)
     assert.equal(f.stopName,'Улица Шверника')
     const axis=roads.nearest({x:ax,z:az},.2)!
     assert.equal(roads.name(axis.id),'проспект 60-летия Октября')
     assert.ok(roads.attr[axis.id]&ONE)
-    for(const point of [f,{...f,x:ax,z:az}]){
-      const patch=point===f?d:decor(),n=patch.props.length
-      terrain(b,patch,roads,world,point)
-      const p=patch.props[n],h=axis.heading
-      assert.equal(p.kind,'stop')
-      if(point===f)assert.ok(Math.hypot(p.x-x,p.z-z)<.7)
-      assert.ok((p.x-ax)*Math.cos(h)+(p.z-az)*Math.sin(h)>roads.width[axis.id]*.5+2)
-      assert.ok((ax-p.x)*-Math.sin(p.heading)+(az-p.z)*Math.cos(p.heading)>7)
-    }
+    const side=(x-ax)*Math.cos(axis.heading)+(z-az)*Math.sin(axis.heading)-roads.width[axis.id]/2
+    assert.ok(Math.abs(side-clearance)<.05)
+    assert.ok(clearOfRoads(roads,x,z,.42))
+    terrain(b,d,roads,world,f)
+    terrain(b,d,roads,world,{...f,x:ax,z:az})
   }
-  roadside(b,0,d,roads,world,plates)
-  assert.equal(plates.filter(p=>p.name.includes('УЛИЦА ШВЕРНИКА')).length,2)
+  for(const [x,z] of [[-2779,6400.8],[-2742.7,6320.8]]){
+    assert.ok(!clearOfRoads(roads,x,z,0))
+    roadside(b,cell(x,z),d,roads,world,plates)
+  }
+  assert.equal(d.props.length,0)
+  assert.equal(plates.length,0)
   assert.equal(decodeFeature([STOP,0,0,25,5,7],0,0).stopName,undefined)
 })
 
@@ -67,7 +67,7 @@ test('В Академическом восстановлены названия 
   for(const seed of [54269,54255,50538,65456])assert.ok(!stops.has(seed),String(seed))
 })
 
-test('У «Академической» по одному навесу на платформу, проезды и лестницы свободны',async()=>{
+test('Восемь точек остановок у «Академической» не создают неподтверждённые навесы и знаки',async()=>{
   const world=city(),b=new Batch(),d=decor(),plates:Address[]=[]
   await world.load({x:-2925,z:6930},630)
   const platforms=[]
@@ -89,17 +89,9 @@ test('У «Академической» по одному навесу на пл
   assert.equal(d.obstacles.length,boards.length+spanPosts.length)
   const stands=d.props.filter(p=>p.kind==='stop')
   assert.deepEqual(platforms.map(f=>f.seed).sort((a,b)=>a-b),[10983,10985,26567,26568,26595,53080,53081,53082])
-  assert.equal(stands.length,8)
-  assert.equal(d.props.filter(p=>p.kind==='busSign').length,8)
-  assert.equal(plates.filter(p=>p.name.includes('АКАДЕМИЧЕСКАЯ')).length,8)
-  for(const f of platforms){
-    const match=stands.filter(p=>Math.hypot(p.x-f.x,p.z-f.z)<1.2)
-    assert.equal(match.length,1,String(f.seed))
-    const p=match[0],axis=roads.nearest(p,20)!
-    assert.equal(p.stopName,f.stopName)
-    assert.ok(Math.sin(p.heading-axis.heading)>.999)
-    assert.ok((axis.x-p.x)*-Math.sin(p.heading)+(axis.z-p.z)*Math.cos(p.heading)>roads.width[axis.id]/2+2)
-  }
+  assert.equal(stands.length,0)
+  assert.equal(d.props.filter(p=>p.kind==='busSign').length,0)
+  assert.equal(plates.filter(p=>p.name.includes('АКАДЕМИЧЕСКАЯ')).length,0)
   assert.equal(b.tile.filter(t=>t===ADVERT).length,8*4)
   const adverts=b.tile.flatMap((m,i)=>m===POSTER?[i]:[])
   // Две поверхности щитов, три двусторонних полотна.
@@ -116,15 +108,6 @@ test('У «Академической» по одному навесу на пл
     assert.ok(!world.has(p.x,p.z,LOT)&&!world.onPath(p.x,p.z,.82))
     assert.ok(clearOfRoads(roads,p.x,p.z,p.w===.23?.58:3.35))
     assert.ok(!world.blocked(p.x,p.z,.49)&&!nearExit(p.x,p.z))
-  }
-  for(const p of d.props){
-    for(const side of p.kind==='stop'?[-2.35,0,2.35]:[0]){
-      const x=p.x+side*Math.cos(p.heading),z=p.z+side*Math.sin(p.heading)
-      const r=p.kind==='stop'?1.21:.31
-      if(p.kind!=='metro')assert.ok(!nearExit(x,z))
-      assert.ok(!inSquare(x,z)&&!world.onTrack(x,z,r)&&!world.blocked(x,z,r))
-      assert.ok(!world.onPath(x,z,r,true)&&clearOfRoads(roads,x,z,r))
-    }
   }
 })
 
@@ -185,26 +168,26 @@ test('Каждая площадка имеет свободную посадку
   const world=city()
   const outline=catalog.districts.academic.outline
   await world.load({x:-2600,z:6710},2250)
-  let trams=0,buses=0,signs=0
+  let trams=0,buses=0,waiting=0
   for(let i=-34;i<=-9;i++)for(let j=37;j<=67;j++)for(const f of world.owned(gridKey(i,j))){
     if(f.kind!==STOP||!inside(f.x,f.z,outline))continue
-    const d=decor(),b=new Batch(),plates:Address[]=[]
+    const d=decor(),b=new Batch()
     terrain(b,d,roads,world,f)
+    assert.equal(d.props.length,0)
     if(f.p.length===2){
-      const stand=d.props.find(p=>p.kind==='stop'||p.kind==='busSign'&&p.stopName)
-      assert.ok(stand,f.stopName)
-      assert.equal(stand.stopName,f.stopName)
-      if(stand.kind==='stop')buses++
-      else signs++
+      buses++
+      for(const {a,kind} of d.walks){
+        assert.equal(kind,'wait')
+        assert.ok(clearOfRoads(roads,a.x,a.z,.34)&&!world.onTrack(a.x,a.z,.34)&&!world.blocked(a.x,a.z,.34))
+        waiting++
+      }
       continue
     }
     assert.equal(f.p.length,10)
-    assert.equal(d.props.length,0)
-    const p=boarding(b,d,plates,f,world)
-    const {x,z,half,width,u,v,poleX,poleZ}=p
-    assert.ok(half>2.4&&width>.68&&b.index.length/3<200)
-    assert.ok(clearOfRoads(roads,poleX,poleZ,.28)&&!world.onTrack(poleX,poleZ,.28))
-    assert.ok(plates.length===2&&plates.every(o=>o.name.includes(f.stopName!.toUpperCase())))
+    const {x,z,half,width,u,v}=boarding(d,f,world)
+    assert.ok(half>2.4&&width>.68)
+    assert.equal(d.obstacles.length,0)
+    assert.equal(b.index.length,0)
     assert.ok(d.walks.length&&d.walks.every(w=>w.kind==='wait'))
     assert.equal(new Set(d.walks.map(w=>w.style)).size,d.walks.length)
     for(const {a} of d.walks){
@@ -216,5 +199,6 @@ test('Каждая площадка имеет свободную посадку
     }
     trams++
   }
-  assert.deepEqual({trams,buses,signs},{trams:26,buses:64,signs:1})
+  assert.deepEqual({trams,buses},{trams:26,buses:65})
+  assert.ok(waiting>0)
 })

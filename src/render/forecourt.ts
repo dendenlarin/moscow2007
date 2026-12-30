@@ -155,18 +155,12 @@ export function drawAprons(b:Batch,key:number,detail?:{decor:Decor;roads:Roads;w
       const p=point(x,v)
       if(!clear(p,1.2))continue
       decor.props.push({...p,kind:'lamp',heading:-r,y:.024})
-      if(clear(point(x+2,v),1.2))decor.props.push({...point(x+2,v),kind:'bench',heading:-r,y:.027})
-      if(clear(point(x-1.16,v),.61))decor.props.push({...point(x-1.16,v),kind:'bin',heading:-r,y:.028})
     }
     for(let i=0;i<12;i++){
       const x=(random()-.5)*(width-26),v=walk-4-random()*6
       const a=point(x-10,v),b=point(x+10,v)
       if(clear(a,.71)&&clear(b,.71)&&clear(point(x,v),.79))
         decor.walks.push({a,b,style:1+Math.floor(random()*7),phase:random()})
-    }
-    for(const dir of [-1,1]){
-      const x=dir*(half-9),p=point(x,walk-6.1)
-      if(style!==2&&clear(p,3.8))decor.props.push({...p,kind:dir===1?'flowers':'kiosk',heading:-r,y:.012})
     }
   }
 }

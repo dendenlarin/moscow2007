@@ -56,6 +56,11 @@ const tours={
     v39:'address=Вавилова 39',v41:'address=Вавилова 41/5',
     store:'address=Ленинский проспект 54',phone:'address=Ленинский проспект 54'
   },
+  'evidence-academic':{
+    north:'place=academy',transport:'place=tram',
+    central:'place=pushkin',hill:'place=hill',
+    phone:'place=academy'
+  },
   academic:{
     shvernika:'place=schoolLane',rink:'place=rinkCourt',home:'address=Новочерёмушкинская 23 к4',
     vavilova:'place=vavilovaCourt',hunter:'address=Профсоюзная 39',

@@ -7,7 +7,6 @@ import {Elevation} from './architecture.ts'
 import {type Decor,paints} from './streets.ts'
 
 const cars=['classic','sedan','classic','hatch','sedan','suv','hatch'] as const
-const items=['bench','bin','lamp'] as const
 
 /** Каждая стойка сужает диапазон уклонов перекладины с допуском 2 мм по оси.
  * Если следующая точка не подходит, заканчиваем брус на предыдущей стойке. */
@@ -115,9 +114,10 @@ export function yardObject(b:Batch,d:Decor,world:CityData,f:Feature){
     return
   }
   if(style===12||style===13)return gate(b,d,f,turn)
-  if(world.blocked(x,z,.38)||world.onTrack(x,z,.7))return
-  if(style<=3){
-    d.props.push({x,z,heading:turn,y:.004,kind:items[style-1]})
+  // Срез дворов 2026 года не датирует лавки и урны.
+  if(style<=2||world.blocked(x,z,.38)||world.onTrack(x,z,.7))return
+  if(style===3){
+    d.props.push({x,z,heading:turn,y:.004,kind:'lamp'})
     return
   }
   if(style===5||style===6){
