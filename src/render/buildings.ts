@@ -2,6 +2,7 @@ import {profSquare} from './prof-square.ts'
 import {metroPavilion} from './metro-pavilions.ts'
 import {gagarinBuilding} from './gagarin-houses.ts'
 import {kanatchikovoStation} from './kanatchikovo-station.ts'
+import {leninskyQuarter} from './leninsky-quarter.ts'
 import {schoolLaneHall} from './school-lane.ts'
 import {hospital} from './kanatchikova.ts'
 import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
@@ -177,6 +178,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(babushkinaHouse(b,f,plates))return true
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
+  if(leninskyQuarter(b,f,plates))return true
   const flags=f.house?.flags??0
   if(flags&CURRENT&&f.house){
     if(kiosk(b,f,plates))return true

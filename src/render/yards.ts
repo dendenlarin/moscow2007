@@ -2,6 +2,7 @@ import {babushkinaCourt} from './babushkina.ts'
 import {kedrovaCourt} from './kedrova-court.ts'
 import {schoolLaneHome,schoolLaneYard} from './school-lane-yards.ts'
 import {gagarinGarden,gagarinLanding,gagarinPlay} from './gagarin-yard.ts'
+import {leninskyGarden,leninskyPlay} from './leninsky-quarter.ts'
 import {palaceDrive} from './sevastopolets.ts'
 import {rinkGarden,rinkPlay} from './rink-gardens.ts'
 import {frontGarden,houseCourt,playhouse,playPlan,sandShade,type PlayPlan} from './cheremushki-courts.ts'
@@ -100,7 +101,7 @@ export function playground(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
     return new Elevation(b,cx,cz,turn)
   }
   const iron=0x30737d,yellow=0xf5bd3c,red=0xc25137,slate=0x4c4946
-  const local=rinkPlay(f)??gagarinPlay(f)??playPlan(f),plan=local??commonPlay
+  const local=rinkPlay(f)??gagarinPlay(f)??leninskyPlay(f)??playPlan(f),plan=local??commonPlay
   const slide=plan.slide&&usable(...plan.slide,2.4)
   if(slide){
     for(const side of [-.56,.56]){
@@ -254,7 +255,7 @@ export function garden(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
   b.level=null
   const forward=area(f.p)>0,rnd=randomSequence(f.seed*71+371)
   const entries=f.entrances??f.estimatedDoors,plot=rinkGarden(f)??schoolLaneHome(f)
-  const vavilova=gagarinGarden(f),court=plot??vavilova??houseCourt(f)
+  const vavilova=gagarinGarden(f),court=plot??vavilova??leninskyGarden(f)??houseCourt(f)
   eachWall(b,f.p,(a,w,i)=>{
     const doors:number[]=[]
     if(entries)for(let k=0;k<entries.length;k+=2){
