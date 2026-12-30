@@ -89,10 +89,17 @@ export function rioBasement(b:Batch,plates:Address[],cars:Parked[]){
   b.level=0
   b.profile=(x,z)=>lowerFloor(downRio(x,z))
   const floor=(x:number,z:number):P3=>e.pt(x,-.045,z)
-  b.quad(floor(left,back),floor(right,back),floor(right,end),floor(left,end),0x999995,GRAIN,w/4,d/4)
+  // Тень под балками и вдоль стен, без отдельной текстуры и света на каждую лампу.
+  const bands=[end,48.7,57,65.6,74,82.5,91,98.8,back]
+  const shade=(i:number)=>i%2?0xa9a9a4:0x64666a
+  for(let i=1;i<bands.length;i++){
+    const a=bands[i-1],z=bands[i]
+    b.quad(floor(left,z),floor(right,z),floor(right,a),floor(left,a),
+      shade(i),GRAIN,w/4,(z-a)/4,0,(back-z)/4,shade(i-1))
+  }
   b.quad(e.pt(left,roof,end),e.pt(right,roof,end),e.pt(right,roof,back),e.pt(left,roof,back),0x888d90,GRAIN,w/6,d/6)
   const wall=(a:Elevation,width:number)=>{
-    a.panel(0,-.12,0,width,roof+.19,0xcacbc1,GRAIN,width/3,1)
+    a.panel(0,-.12,0,width,roof+.19,0xcacbc1,GRAIN,width/3,1,0,0,0x93928d)
     a.panel(0,-.1,.02,width,.57,0x51545a)
     a.panel(0,.83,.03,width,.38,navy)
     a.panel(0,1.22,.03,width,.071,ochre)
@@ -113,6 +120,13 @@ export function rioBasement(b:Batch,plates:Address[],cars:Parked[]){
   for(const v of [57,74,91]){
     e.ledge(middle,roof-.36,v,w,.36,.78,0x7d7e7b)
     for(const dz of [1.32,1.55])e.beam(left,2.86,v+dz,right,2.86,v+dz,.088,0x883b32)
+  }
+  // Номер ряда читается от съезда. Одна строка атласа на каждую секцию.
+  for(const [i,v] of [57,74,91].entries()){
+    const label='РЯД  '+(i+1),bg=['#215477','#226755','#99432b'][i]
+    for(const u of [3,67])for(const side of [-1,1]){
+      e.at(u,v,side*Math.PI/2).sign(plates,0,lowerFloor(v)+1.85,.352,.64,.34,label,bg)
+    }
   }
   for(const v of [48.7,65.6,82.5,98.8]){
     e.beam(left,3.11,v,right,3.11,v,.14,0x5e6367)

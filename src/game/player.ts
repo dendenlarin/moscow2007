@@ -3,7 +3,7 @@ import { radialSights } from '../models/sights.ts'
 import { dist2, clamp, mix, type Vec } from '../math.ts'
 import {parapet} from '../world/quays.ts'
 import {gardenDeck,ground} from '../world/relief.ts'
-import {garageBlocked,garageLevel,garageWalls} from '../world/rio-deck.ts'
+import {garageBlocked,garageLevel,garageWalls,inGarageHall} from '../world/rio-deck.ts'
 import {crossingPose,grade} from '../world/grade.ts'
 import {tramDeck} from '../world/railway.ts'
 import {acrossGarden,spanAxis} from '../world/fortress.ts'
@@ -145,6 +145,8 @@ export class Player {
         this.road=road
         this.screenRoad=road.court===undefined?this.roads.name(road.id)||'Москва':driveway
       }
+      if(garageLevel(m.x,m.z,m.y)!==undefined)this.screenRoad=rioName
+      else if(this.screenRoad===rioName)this.screenRoad=driveway
       this.lastRoad=.35
     }
   }
@@ -192,6 +194,7 @@ export class Player {
       this.emptyCars.push({...this.car,damage:this.damage,x:m.x,z:m.z,heading:m.heading,y:m.y,key:'mine-'+this.parkedId++})
       if(this.emptyCars.length>18)this.emptyCars.shift()
       m.x=place.x;m.z=place.z
+      m.y=garageLevel(m.x,m.z,m.y)??m.y
       m.stop()
       this.walking=true
       this.prior.x=Infinity
@@ -368,7 +371,7 @@ export class Player {
       m.walk(input,camYaw,dt)
       // Порог проходится до разрешения контакта с наружной стеной.
       if((x0!==m.x||z0!==m.z)&&this.onFootStep?.(x0,z0,y0))return
-    }else m.drive(input,this.car.kind,dt,this.offRoad,wet,
+    }else m.drive(input,this.car.kind,dt,this.offRoad,wet&&inGarageHall(x0,z0,y0)?0:wet,
       grade(m.x,m.z,Math.sin(m.heading),-Math.cos(m.heading),4,g,m.y)+
       (crossingPose(g,m.x,m.z,m.heading,this.car.kind)?.rise??0))
     const [minX,minZ,maxX,maxZ]=g.meta.bounds

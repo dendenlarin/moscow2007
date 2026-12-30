@@ -8,7 +8,7 @@ const inv=1/(front.c**2+front.s**2)
 export const alongRio=(x:number,z:number)=>((x-front.x)*front.c+(z-front.z)*front.s)*inv
 export const downRio=(x:number,z:number)=>((z-front.z)*front.c-(x-front.x)*front.s)*inv
 export const byGarage=(x:number,z:number)=>x>-1300&&x< -1134&&z>6604&&z<6768
-
+export const inGarageHall=(x:number,z:number,y:number)=>y< -1.6&&byGarage(x,z)&&downRio(x,z)>=end&&garageLevel(x,z,y)!==undefined
 
 // Под верхним асфальтом свой пол. Небольшой продольный уклон зала и
 // две плавные вертикальные кривые на перегибах вместо излома под колёсами.
