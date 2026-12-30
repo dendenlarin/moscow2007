@@ -1,7 +1,6 @@
 import {distance} from '../math.ts'
 import {trackOffset,type MetroSection,type MetroStation} from '../world/metro.ts'
 import type {bitzaPortals} from '../world/metro-bitza.ts'
-import type {Address} from './plates.ts'
 import {Elevation} from './architecture.ts'
 import {LIT,PLAIN,tint,type Batch} from './batch.ts'
 
@@ -13,17 +12,14 @@ export const bitzaFinish={
 }
 
 // Два лёгких павильона над открытыми спереди маршами. Ступени, парапет
-// и стойка «М» у дальней стенки остаются у общего southMouth.
-export function bitzaPavilion(b:Batch,p:ReturnType<typeof bitzaPortals>[number],plates?:Address[]){
+// остаются у общего southMouth.
+export function bitzaPavilion(b:Batch,p:ReturnType<typeof bitzaPortals>[number]){
   const {e,top,bottom,half}=p
   if(e.station!=='novoyasenevskaya')return
   const a=new Elevation(b,top.x,top.z,-e.inside.heading),level=b.level
   const run=distance(top,bottom),w=half+.14,steel=0x575955
   b.level=top.y
   a.ledge(0,2.77,-run/2+.24,2*w+.48,.19,run+1.18,0xd1cabc)
-  a.ledge(0,2.32,.07,2*w+.15,.45,.16,steel)
-  a.panel(0,2.70,.16,2*w-.1,.047,0xffefce,LIT)
-  if(plates)a.sign(plates,0,top.y+2.344,.171,2*w-.13,.33,e.name.toUpperCase(),'#264663','#fffbe7')
   a.glass(0,.56,-run,2*w,2.21,4,1,0x4b6264)
   for(const side of sides){
     const face=a.at(side*w,-run/2,side*Math.PI/2)

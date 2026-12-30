@@ -56,50 +56,16 @@ function lobby(b:Batch,f:Feature,plates?:Address[]){
     b.quad(a.pt(-w/2,4.96,0),a.pt(w/2,4.96,0),a.pt(w/2,4.96,1.48),a.pt(-w/2,4.96,1.48),0xb9b5a9)
     for(const k of [-1,1]){
       const x=k*c
-      a.ledge(x,y+2.35,.04,2*gap,.53,.27,0x575e59)
-      a.panel(x,y+2.88,.078,5.04,.59,0x184d47)
-      if(!plates)continue
-      for(const side of [-1,1]){
-        const u=x+side*(gap-.052)
-        a.box(u,base-.29,.045,.104,3.03,.31,0xb0b1aa)
-        a.box(u,y+.66,.218,.048,.52,.082,0xd5dad0)
-      }
-      a.panel(x,y+2.39,.19,4.21,.074,0xffebbd,LIT)
+      a.panel(x,y+2.35,.034,2*gap,4.97-y-2.35,0x192832)
     }
     if(!plates)return
-    for(let k=0;k<4;k++){
-      const side=k%2?-1:1,centre=side*width*(k<2?.13:.355)
-      if(k<2)a.panel(centre,y,.07,6.53,2.83,0x959b99)
-      else for(const s of [-1,1])a.panel(centre+s*2.75,y+2.35,.07,1.02,.48,0x959b99)
-      for(let j=0;j<6;j++){
-        if(k>=2&&j>0&&j<5)continue
-        const x=centre+(j-2.5)*1.07
-        a.panel(x,y+.13,.088,.964,2.28,0x183540)
-        a.panel(x,y+.87,.093,.968,.066,0x9ba09d)
-        a.box(x+.36,y+.68,.126,.041,.5,.088,0xd5dad0)
-        a.panel(x,y+2.31,.1,.97,.415,0x2d3f40)
-      }
-      if(k<2)a.panel(centre,y+2.88,.078,5.04,.59,0x164677)
-      a.sign(plates,centre,y+2.91,.12,4.81,.513,k<2?'НЕТ  ПРОХОДА':'ВХОД  В  МЕТРО',
-        k<2?'#164677':'#146057','#f0ead8')
-    }
-    // Свой рисунок цветного стекла над дверями, без заимствования панно.
-    const n=30,t=width/n,palette=[0xc79748,0x4b9792,0xa8674c,0x4b6a8a]
-    const lo=y+3.46,h=4.95-lo
-    for(let j=0;j<n;j++){
-      const x=(j-(n-1)*.5)*t
-      a.panel(x,lo,.07,t-.056,h,0x2b4747)
-      const mid=lo+h*(.5+.32*Math.sin((j+.4)*.68))
-      b.triangle(a.pt(x-t*.46,lo,.079),a.pt(x+t*.46,lo,.079),a.pt(x,mid,.079),palette[j%4])
-      b.triangle(a.pt(x,mid+.045,.079),a.pt(x+t*.46,4.93,.079),a.pt(x-t*.46,4.93,.079),palette[(j+1)%4])
-    }
+    // Сохраняем плоскость остекления и реальные сквозные проёмы.
     for(const s of [-1,1]){
       a.box(width*.248*s,y-.12,.41,.69,4.98-y+.12,.94,0x512f25)
       a.box(width*.498*s,y-.12,.41,.58,4.98-y+.12,.94,stone)
     }
     for(let i=1;i<46;i++)a.panel((i/46-.5)*(w+2.9),5.12,1.479,.064,3.35,0xaaa79c)
     a.sign(plates,0,6.04,1.523,19.68,1.39,'ПЕТРОВСКО-РАЗУМОВСКАЯ','#d7d4c9','#51392c')
-    for(let i=-3;i<=3;i++)a.panel(i*4.74,4.87,1.495,2.51,.086,0xffdb9c,LIT)
     const m=a.at(-w*.39,1.66)
     for(const s of [-1,1]){
       m.beam(s*1.17,5.68,0,s*.77,7.99,0,.371,0xc22c20)

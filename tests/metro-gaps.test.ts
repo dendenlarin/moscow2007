@@ -18,9 +18,9 @@ import {CELL} from '../src/world/roads.ts'
 
 const metro=createMetro(),sides=[-1,1]
 
-test('Оба торца и входы 21 станции. Обшивка замкнута, из зала и с лестницы видно проход',()=>{
+test('Оба торца и входы каждой станции. Обшивка замкнута, из зала и с лестницы видно проход',()=>{
   const view=new MetroView(metro)
-  assert.equal(metro.stations.length,21)
+  assert.equal(metro.stations.length,22)
   try{
     for(const low of [false,true])for(const s of metro.stations){
       // Собираем только станцию. Закрытая копия маршей нужна без уличной сцены.
@@ -98,6 +98,10 @@ test('У эскалаторов обе стороны указателей об�
     lobby(new Model({put(x,_y,z,yaw,w,_h,text){
       if(x===0&&w>5)labels.push({z,yaw,text})
     }},true),l)
+    if(s.id==='mendeleevskaya'){
+      assert.equal(labels.length,0)
+      continue
+    }
     for(const z of [l.station.bottom,l.station.top]){
       const faces=labels.filter(p=>Math.abs(p.z-z)<.2)
       assert.ok(faces.some(p=>p.z<z&&p.yaw===Math.PI&&p.text.includes(s.name.toUpperCase())),s.id)

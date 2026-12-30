@@ -62,7 +62,7 @@ function portal(b:Batch,tiles:Batch,s:MetroStation,axis:number,side:number,dir:n
 function innerEdge(s:MetroStation,dir:number){
   if(!s.plan)return 2.2
   if(s.id==='dmit'||s.id==='savel')return trackOffset(s)-5.94
-  return trackOffset(s)-(s.id==='petro'&&dir>0?3.72:3.6)
+  return trackOffset(s)-((s.id==='petro'||s.id==='mendeleevskaya')&&dir>0?3.72:3.6)
 }
 
 // Над несколькими лентами нужна только одна перемычка. Существующие

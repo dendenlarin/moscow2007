@@ -103,7 +103,8 @@ test('Пропустивший рейс ждёт следующий. После�
 })
 
 test('Два клиента комнаты садятся в разное время и проходят одни и те же перегоны после паузы',()=>{
-  for(const [a,b] of [['akademicheskaya','belyaevo'],['petro','savel']]){
+  for(const [a,b] of [['akademicheskaya','belyaevo'],['petro','savel'],
+    ['dmit','mendeleevskaya'],['mendeleevskaya','dmit']]){
     const first=new Commute(fixture().hero),last=new Commute(fixture().hero)
     assert.ok(first.start(a,b,0)&&last.start(a,b,0))
     const t=first.ride.boarding!.train

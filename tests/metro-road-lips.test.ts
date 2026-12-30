@@ -95,9 +95,9 @@ test('Въезд на уровень улицы отличается от про
   assert.ok(!overlaps(lip,road,()=>-7))
 })
 
-test('У всех 119 входов М6 и М9 площадка и парапеты вне асфальта улиц и дворов',async()=>{
+test('У всех 122 входов М6 и М9 площадка и парапеты вне асфальта улиц и дворов',async()=>{
   const world=city().forMap(),hits=new Set<string>()
-  assert.equal(new Set(walk.doors.map(d=>d.entry.id)).size,119)
+  assert.equal(new Set(walk.doors.map(d=>d.entry.id)).size,122)
   for(const d of walk.doors){
     const parts=footprint(d)
     roads.nearby(d.x,d.z,56,i=>{
@@ -125,7 +125,7 @@ test('У всех 119 входов М6 и М9 площадка и парапет
 
 test('Зарегистрированные вырезы лестниц и павильонов не выходят под полотно',()=>{
   const cuts=new Set([...model.cuts.byCell.values()].flat().filter(c=>c.stairs))
-  assert.equal(cuts.size,118)
+  assert.equal(cuts.size,121)
   for(const {ring,minX,minZ,maxX,maxZ} of cuts){
     // У выреза обход противоположен box. Один вырез под павильоном
     // может обслуживать несколько входов, поэтому проверяем и его.

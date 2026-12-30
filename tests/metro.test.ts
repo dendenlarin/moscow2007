@@ -19,7 +19,7 @@ test('Оси платформ по локальной карте, глубина
     ['cheryomushki',8.5,8],['kaluzhskaya',10,10],['belyaevo',12,8],['konkovo',10.6,10],
     ['teplystan',10.5,9],['yasenevo',9.5,8],['novoyasenevskaya',7,2],
     ['altufyevo',9,8],['bibirevo',9.5,6],['otradnoe',9,8],['vladykino',10.5,2],
-    ['petro',61,4],['timir',63.5,6],['dmit',59,4],['savel',52,5]
+    ['petro',61,4],['timir',63.5,6],['dmit',59,4],['savel',52,5],['mendeleevskaya',48.5,3]
   ])
   for(const [s,north,south] of [
     [ak,{x:-2882.7,z:6856.4},{x:-2965.9,z:6992.3}],
@@ -33,7 +33,7 @@ test('Оси платформ по локальной карте, глубина
     close(s.y,model.ground(s.x,s.z)-s.depth)
     close(shifted.stations[i].y,s.y+13)
     close(dir(s.heading).x,s.tx);close(dir(s.heading).z,s.tz)
-    assert.ok(([sh,ts,ya,bi].includes(s)||['bibirevo','timir','dmit','savel'].includes(s.id)?s.tx>0:s.tx<0)&&s.tz>0)
+    assert.ok(([sh,ts,ya,bi].includes(s)||['bibirevo','timir','dmit','savel','mendeleevskaya'].includes(s.id)?s.tx>0:s.tx<0)&&s.tz>0)
     // У Третьяковской центр между двумя раздельными залами.
     assert.equal(metro.floor(s.x,s.z)?.zone,s===tr||s.id==='timir'?undefined:'platform')
     assert.equal(metro.exit(s.x,s.z),undefined)
@@ -51,7 +51,7 @@ test('Каждый вход соответствует точке карты, в
       if(kind===14)nodes.add([seed,(20480*i+x)/10,(20480*j+z)/10].join())
     }
   }
-  assert.equal(new Set(metro.entrances.map(e=>e.id)).size,119)
+  assert.equal(new Set(metro.entrances.map(e=>e.id)).size,122)
   for(const e of metro.entrances){
     // Для сгруппированных маршей и смещённого входа Третьяковской
     // сверка с архивом есть в тестах соответствующих участков.
@@ -160,10 +160,10 @@ test('Пути, зазор вдоль края, все сплошные пред
 })
 
 test('Два непрерывных пути на перегон, касательные, высоты и рельсы совпадают на торцах',()=>{
-  assert.equal(metro.tunnels.length,19)
+  assert.equal(metro.tunnels.length,20)
   assert.deepEqual(metro.tunnels.map(t=>[t.north.id,t.south.id]),[[tr.id,ok.id],[ok.id,sh.id],[sh.id,len.id],[len.id,ak.id],[ak.id,prof.id],[prof.id,ch.id],[ch.id,ka.id],[ka.id,be.id],[be.id,ko.id],[ko.id,ts.id],[ts.id,ya.id],[ya.id,bi.id],
     ['altufyevo','bibirevo'],['bibirevo','otradnoe'],['otradnoe','vladykino'],
-    ['vladykino','petro'],['petro','timir'],['timir','dmit'],['dmit','savel']])
+    ['vladykino','petro'],['petro','timir'],['timir','dmit'],['dmit','savel'],['savel','mendeleevskaya']])
   for(const link of metro.tunnels){
     const [south,north]=metro.trains.filter(t=>t.tunnel===link)
     assert.equal(south.from,link.north);assert.equal(north.from,link.south)
@@ -200,8 +200,8 @@ test('Два непрерывных пути на перегон, касател
 })
 
 test('Посадка в обе стороны, разгон после закрытия дверей и высадка на доступную сторону',()=>{
-  assert.equal(metro.trains.length,38)
-  assert.equal(metro.rides.length,38*8*4)
+  assert.equal(metro.trains.length,40)
+  assert.equal(metro.rides.length,40*8*4)
   assert.equal(new Set(metro.rides.map(r=>r.id)).size,metro.rides.length)
   for(const train of metro.trains){
     assert.equal(train.state(0).doors,1)
