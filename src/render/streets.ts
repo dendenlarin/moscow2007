@@ -1,3 +1,4 @@
+import {nakhimovsky} from './nakhimovsky.ts'
 import {driveway,laneRepair} from './driveways.ts'
 import {support} from './rail-support.ts'
 import {railCut} from '../world/railway.ts'
@@ -19,7 +20,7 @@ import { ringEdge } from '../world/places.ts'
 import { CityData } from '../world/tiles.ts'
 import { ADVERT, ASPHALT, Batch, DRAIN, GRAIN, KERB, MARKING, ROAD, SLABS, white, type P3 } from './batch.ts'
 
-export type Prop = Vec & {kind: PropKind; heading: number; y: number; stopName?:string}
+export type Prop = Vec & {kind: PropKind; heading: number; y: number; stopName?:string;wires?:P3[]}
 export type Parked = Vec & {key: string; kind: CarKind; color: number; heading: number; y: number; dents?:number; damage?:number}
 export type WalkerLine = {a: Vec; b: Vec; style: number; phase: number; y?:number; kind?:'walk'|'pair'|'game'|'wait'}
 export type Plant = Vec & {r:number;seed:number;type?:number;bed?:number;pavingAngle?:number}
@@ -39,7 +40,16 @@ const cableStreets=new Set(['Тверская улица','1-я Тверская
   'улица Охотный Ряд','Театральный проезд','проспект Мира','Ленинградский проспект','Ленинский проспект',
   'Кутузовский проспект','улица Новый Арбат','улица Большая Полянка','Садовая-Кудринская улица',
   'Ленинградское шоссе','Варшавское шоссе','Ленинградский мост','Зубовский бульвар','Смоленский бульвар',
-  'Профсоюзная улица','проспект 60-летия Октября','площадь Хо Ши Мина','улица Дмитрия Ульянова'])
+  'Профсоюзная улица','проспект 60-летия Октября','улица Дмитрия Ульянова'])
+
+// Схема А. Светлова, март 2007. Вдоль трёх улиц у Академической
+// нет троллейбуса. Берём середины звеньев до Большой Черёмушкинской,
+// включая пересечения с рельсами Вавилова и проводами у площади Тито.
+function noAcademicTrolley(name:string,x:number,z:number){
+  if(name==='Профсоюзная улица')return z>=6770&&z<8060
+  if(name==='проспект 60-летия Октября')return x+z>=2804&&z<6782
+  return name==='улица Дмитрия Ульянова'&&x+z>=2804&&x+.6*z<2602
+}
 
 /** Из центра кольца по часовой стрелке идёт внутренняя проезжая часть.
  * Первые шесть строк атласа отведены под вымышленные городские плакаты. */
@@ -83,7 +93,7 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
   const bridge=!below&&(!!(flags&BRIDGE)||g.raised(i)),tunnel=!!(flags&TUNNEL)||below
   // Вдоль набережных остаётся минимум 2,35 м до воды. Своё
   // мощение на участке у перил дорисовывает профиль берега.
-  const quay=g.name(i).includes('набережная')
+  const name=g.name(i),quay=name.includes('набережная')
   const shoulder=quay?2.02:sidewalk(kind)
   const x=g.x[a],z=g.z[a],toX=g.x[c],toZ=g.z[c]
   const u=(toX-x)/len,v=(toZ-z)/len, h=Math.atan2(u,-v)
@@ -200,6 +210,7 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
       const d=(n/lanes-.5)*(w-.32)
       if(!one && n*2===lanes && main) {
         if(lanes>=4) { line(d-.135,.124); line(d+.135,.124) }
+        else if(paint?.crossing?.next)rim(1,(lo,hi)=>line(d,.14,chalk,lo,hi))
         else line(d,.14)
       } else if (main || kind===5 || kind===6 && lanes>=3){
         for(let t=step*.5-phase;t<end+dash*.5;t+=step)
@@ -260,6 +271,8 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
   if(paint){
     if(paint.marks&1)zebra(0)
     if(paint.marks&2)zebra(len)
+    if(paint.crossing)zebra(paint.crossing.at)
+    if(paint.crossing?.next)zebra(paint.crossing.next)
     if(paint.marks&4)stop(begin-.17,1,true)
     if(paint.marks&8)stop(end+.17,-1,true)
   }else{
@@ -298,7 +311,9 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
     }
   }
 
-  if(!tunnel && (flags&TRAM&&!city.onTrack(x,z,2) || main&&cableStreets.has(g.name(i)))){
+  const span=!tunnel&&!bridge&&main&&one&&!(flags&(LINK|TRAM))?nakhimovsky(b,g,i,name,(x+toX)/2):undefined
+  const trolley=main&&cableStreets.has(name)&&!noAcademicTrolley(name,(x+toX)/2,(z+toZ)/2)
+  if(!tunnel && (flags&TRAM&&!city.onTrack(x,z,2) || trolley)){
     const cable=0x454746
     for(const side of one?[1]:[-1,1]){
       const d=side*(half-Math.min(half*.56,2.1)),rim=side*(half+.87)
@@ -422,7 +437,10 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
   }
   const lamp=(t:number,d:number,heading:number)=>{
     const p=outside(t,d,.41)
-    if(p)decor.props.push({...p,kind:'lamp',heading,y:.034})
+    if(!p)return
+    const light:Prop={...p,kind:'lamp',heading,y:.034}
+    if(span&&!gaps?.some(r=>r.side===1&&t>=r.lo&&t<=r.hi))light.wires=span(t/len)
+    decor.props.push(light)
   }
   for(const s of [-1,1]) {
     if(s<0 && one && main) continue
@@ -450,6 +468,9 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
         if(p && Math.hypot(p.x+533,p.z+988)>27){
           const pavingAngle=paint&&offset+.89<shoulder&&!city.onPath(p.x,p.z,.89)?h:undefined
           decor.plants.push({...p,r:2.5+rnd()*2.3,seed:(i*17+Math.floor(j*7))|0,pavingAngle})
+        }else if(i===279127&&entries?.some(e=>e.side===s&&Math.abs(e.at-j)<e.half)){
+          // Въезд на Ферсмана вытеснил дерево. Сохраняем посев и ключи стоянки дальше по улице.
+          rnd()
         }
       }
     }
@@ -466,13 +487,17 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
       }
       if(rnd()<(kind>=4?.74:.33)) {
         const shift=half+(main?1.15:.45)
-        for(let j=begin+4.3;j<end-3;j+=6.2) {
+        // Сохраняем ключи стоянки за переходом. Пропущенное место
+        // тоже расходует свои случайные числа для второй стороны.
+        const parking=paint?.crossing
+        for(let j=(parking?.parkFrom??begin)+4.3;j<(parking?.parkTo??end)-3;j+=6.2) {
           if(rnd()<.4)continue
           const d=s*shift
           const p=outside(j,d,1.04)
           if(!p || !outside(j-2.2,d,.91) || !outside(j+2.2,d,.91))continue
           const kind=parkedModels[Math.floor(rnd()*parkedModels.length)]
           const color=paints[Math.floor(rnd()*paints.length)],heading=h+(s===-1?Math.PI:0)+rnd()*.045-.022
+          if(parking&&(j<begin+4.3||j>=end-3))continue
           if([0,-2.09,2.09].some(t=>city.onPath(p.x+Math.sin(heading)*t,p.z-Math.cos(heading)*t,.51)))continue
           decor.cars.push({...p,kind,key:parkingKey(p.x,p.z),color,heading,y:groundY})
         }

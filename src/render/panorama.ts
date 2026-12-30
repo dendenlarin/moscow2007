@@ -2,6 +2,7 @@ import * as T from 'three'
 import {dist2,gridKey,ungrid,type Vec} from '../math.ts'
 import {Panorama,SIDE,STEP,X0,Z0} from '../world/panorama.ts'
 import {novoHeight} from '../world/cheryomushki-south-03.ts'
+import {academicWestHeight} from '../world/academic-west.ts'
 import {kotlovkaEastHeight} from '../world/kotlovka-east.ts'
 import {DATUM,ground,relief} from '../world/relief.ts'
 import {Batch,tint} from './batch.ts'
@@ -57,7 +58,8 @@ export function distantMesh(map:Panorama,key:number){
       const x=X0+rows[k]+rows[k+1]*256,z=Z0+rows[k+2]+rows[k+3]*256
       const w=rows[k+4],d=rows[k+5],raw=rows[k+6],attr=rows[k+7]
       const h=j===17&&(i===-7||i===-8)?novoHeight(x,z,w,d,raw,attr):
-        (i===-4||i===-3)&&(j===14||j===15)?kotlovkaEastHeight(x,z,w,d,raw,attr):raw
+        (i===-4||i===-3)&&(j===14||j===15)?kotlovkaEastHeight(x,z,w,d,raw,attr):
+        i>=-8&&i<=-6&&(j===12||j===13)?academicWestHeight(x,z,w,d,raw,attr):raw
       const tinting=.68+((x^z)&15)*.024
       batch.level=ground(x,z)
       const start=batch.size

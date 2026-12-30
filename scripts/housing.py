@@ -5,6 +5,7 @@
 """
 from collections import defaultdict, Counter
 from pathlib import Path
+import csv
 import math
 import re
 import orjson
@@ -27,6 +28,7 @@ from academic import INDUSTRY, PLANT, LINKS, RENOVATED, LEGACY, QUARTER, PYRAMID
 CITY_YEAR, HAS_HEIGHT, LATER, STUDY, DISPUTED, RESIDENTIAL, INDUSTRIAL = 4,8,16,32,64,128,256
 AGES, APPROX, AGES_YEAR, AGES_FLOORS = 512,1024,2048,4096
 TOWER,WORKSITE,CURRENT=8192,16384,32768
+PLAN_2012=4194304
 MATERIAL={'brick':1,'concrete':2,'plaster':3,'glass':4,'wood':5,'metal':6,
           'metal_plates':6,'cement_block':2,'stone':7,'sandstone':7}
 ROOF={'flat':1,'hipped':2,'gabled':3,'pyramidal':4,'mansard':5,'skillion':1,'half-hipped':2}
@@ -190,6 +192,10 @@ def supplement(values,record,outline,official,studied,end=2009):
 
 def build():
     district=District()
+    # Полные номера контуров OSM из плана 2009 года. В таблицу попали
+    # только проверенные пропуски этажности. Координаты остаются исходными.
+    with Path(__file__).with_name('levels-2012.csv').open() as stream:
+        floors={int(r['way']):int(r['levels']) for r in csv.DictReader(stream)}
     regs=register()
     links=orjson.loads(LINKS.read_bytes())
     ages={}
@@ -249,6 +255,12 @@ def build():
         if v and outline!=2023 and v[0][1] in petro.FLOORS:level=petro.FLOORS[v[0][1]]
         if not 0<level<125:
             level=0
+        if ly==0 and refs[0] in floors:
+            oid=refs[0]
+            if level or actual or not moscow or seed!=oid%65536 or flags&(LATER|STUDY|DISPUTED|WORKSITE):
+                raise ValueError(f'Требуется повторная сверка этажности OSM {oid}')
+            level=floors.pop(oid)
+            flags|=PLAN_2012
         material=MATERIAL.get(tags.get('building:material'),0)
         roof=ROOF.get(tags.get('roof:shape'),0)
         walls=color(tags.get('building:colour'))
@@ -435,6 +447,8 @@ def build():
         process(2,file,i,seed,style,ht,x,z,True,[[date,oid,t,holes,100]],date,
                 supplemental=extra,current=p)
     assert OMIT<=replaced, OMIT-replaced
+    if floors:
+        raise ValueError(f'Не найдены проверенные контуры 2009 года {sorted(floors)}')
     assert not ages, len(ages)
     print('Вся игровая область',dict(stats))
     print('Граница 2009 г.',dict(local))
