@@ -1,6 +1,7 @@
 import {profSquare} from './prof-square.ts'
 import {metroPavilion} from './metro-pavilions.ts'
 import {gagarinBuilding} from './gagarin-houses.ts'
+import {kanatchikovoStation} from './kanatchikovo-station.ts'
 import {schoolLaneHall} from './school-lane.ts'
 import {hospital} from './kanatchikova.ts'
 import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
@@ -183,7 +184,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
       return true
     }
   }
-  if(schoolLaneHall(b,f,!!plates))return true
+  if(schoolLaneHall(b,f,!!plates)||kanatchikovoStation(b,f,plates))return true
   if(flags&GARAGE)garageRows(b,f,plates,world)
   else if(flags&EDUCATION){
     const label=flags&COLLEGE?(f.house?.street==='Профсоюзная улица'?'ИНСТИТУТ':'КОЛЛЕДЖ'):
