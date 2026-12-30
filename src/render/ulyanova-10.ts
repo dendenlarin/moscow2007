@@ -1,7 +1,7 @@
 import {ground} from '../world/relief.ts'
 import type {Feature} from '../world/tiles.ts'
 import {doorwayOffsets,eachWall,type Elevation} from './architecture.ts'
-import {Batch,FELT,METAL,PANE,WINDOWS,tint,type Paint} from './batch.ts'
+import {Batch,FELT,OFFICE,PANE,WINDOWS,tint,type Paint} from './batch.ts'
 import type {Address} from './plates.ts'
 import {mappedDoors} from './residential.ts'
 
@@ -10,8 +10,8 @@ import {mappedDoors} from './residential.ts'
 export const isUlyanova10=(f:Feature)=>f.seed===54618&&f.p.length===26&&
   f.house?.street==='улица Дмитрия Ульянова'&&f.house.no==='10/1 к1'
 
-const plaster=0xd9ccc0,plinth=0x7d4a49,deep=0x5b2125,terracotta=0x89594c,jamb=0x6a4238
-const white=0xe4e6e6,trim=0xd9cfc2,wood=0x5f3d31,rust=0x713f2f,iron=0x4c2a22
+const plaster=0xd9ccc0,plinth=0x77504e,deep=0x57282a,terracotta=0x89594c,jamb=0x6a4238
+const white=0xe4e6e6,trim=0xd9cfc2,wood=0x5f3d31,rust=0x6f4a37,iron=0x46302a
 const gas=0xc99a2c,pipe=0x9c9d9c,metal=0x35322f,door=0x5d666d
 
 // Отметки от уровня дома. Тротуар у фасада ниже его на 0,75–1,4 м.
@@ -51,7 +51,7 @@ function sash(a:Elevation,x:number,y:number,d:number,w:number,h:number,cols:numb
 }
 
 function archway(a:Elevation,x:number,k:number){
-  const r=.42,cy=apex-radius,entry=wide.includes(k),bottom=entry?-1:-.1,b=a.b
+  const r=.42,cy=apex-radius,entry=wide.includes(k),bottom=entry?-1.4:-.1,b=a.b
   const p=(i:number,d:number)=>{
     const t=Math.PI/2-swing+2*swing*i/8
     return a.pt(x+Math.cos(t)*radius,cy+Math.sin(t)*radius,d)
@@ -62,31 +62,31 @@ function archway(a:Elevation,x:number,k:number){
     b.quad(v,u,[u[0],apex,u[2]],[v[0],apex,v[2]],plaster)
     b.quad(p(i+1,-r),p(i,-r),u,v,tint(jamb,.65))
   }
-  if(!entry)a.panel(x,-1.5,0,arch,1.5+bottom,plinth)
+  if(!entry)a.panel(x,-1.8,0,arch,1.8+bottom,plinth)
   reveal(a,x,bottom,arch,red-bottom,r,deep,false)
   reveal(a,x,red,arch,spring-red,r,jamb,false)
   // Клинчатое обрамление с замковым камнем.
-  a.arc(x,cy,.05,radius+(entry?.02:.1),.68,terracotta,undefined,Math.PI/2-swing*1.06,Math.PI/2+swing*1.06,8)
-  if(!entry)a.arc(x,cy,.055,radius,.1,trim,undefined,Math.PI/2-swing,Math.PI/2+swing,8)
-  for(const s of [-.62,-.31,.31,.62]){
-    const t=swing*s,q=(m:number)=>[x+Math.sin(t)*m,cy+Math.cos(t)*m] as const
-    const [u,v]=q(radius+.1),[g,h]=q(radius+.77)
-    a.beam(u,v,.055,g,h,.055,.022,tint(terracotta,.68))
+  const fan=(t:number,d:number,out:boolean)=>out?a.pt(x+1.47*t,apex-.17+Math.sqrt(.7569-.4*t*t),d):
+    a.pt(x+1.15*t,cy+Math.sqrt(radius*radius-1.3225*t*t),d)
+  for(let i=0;i<8;i++){
+    const l=i/4-1,q=l+.25
+    b.quad(fan(l,.04,false),fan(q,.04,false),fan(q,.04,true),fan(l,.04,true),tint(terracotta,i%2?1:.92))
   }
+  if(!entry)a.arc(x,cy,.05,radius,.09,trim,undefined,Math.PI/2-swing,Math.PI/2+swing,8)
   a.box(x,apex+.06,.06,.3,.95,.13,terracotta)
   // Заполнение: стекло на всю нишу, верх за дугой закрывает стена.
   a.panel(x,bottom,-r,arch,apex-bottom,wood)
   if(k===3||k===7){
     const c=k===3?door:0xb9bcb9
-    a.glass(x,1.75,-r+.02,arch-.16,apex-1.8,3,1,0x4a5055,PANE)
+    a.glass(x,1.75,-r+.02,arch-.16,apex-1.8,3,1,0x4a4f50,OFFICE)
     a.panel(x,1.55,-r+.05,arch,.14,jamb)
-    a.panel(x,-1,-r+.03,1.5,2.5,c)
-    a.panel(x,-1,-r+.04,.03,2.5,tint(c,.45))
+    a.panel(x,-.85,-r+.03,1.5,2.4,c)
+    a.panel(x,-.85,-r+.04,.03,2.4,tint(c,.45))
     a.box(x+.14,.05,-r+.06,.05,.24,.05,0xb8b6ac)
     return
   }
-  a.glass(x,bottom+.07,-r+.02,arch-.16,1.6-bottom,2,1,0x4a5055,PANE)
-  a.glass(x,1.75,-r+.02,arch-.16,apex-1.8,2,1,0x4a5055,PANE)
+  a.glass(x,bottom+.07,-r+.02,arch-.16,1.6-bottom,1,1,0x4a4f50,OFFICE)
+  a.glass(x,1.75,-r+.02,arch-.16,apex-1.8,1,1,0x4a4f50,OFFICE)
 }
 
 function balcony(a:Elevation,x:number,y:number,frame?:number){
@@ -104,7 +104,7 @@ function balcony(a:Elevation,x:number,y:number,frame?:number){
     a.box(x+s*1.41,y,.51,.04,1,1.02,rust)
     const e=a.at(x+s*1.435,.51,s*Math.PI/2)
     for(const u of [-.44,-.2,0,.2,.44])e.panel(u,y,.01,.035,1,iron)
-    for(const u of [-.33,.33])for(let i=0;i<3;i++)e.disk(u,y+.2+i*.3,.015,.1,iron,.1,6)
+    for(const u of [-.33,.33])for(let i=0;i<3;i++)e.disk(u,y+.2+i*.3,.015,.1,iron,.1,5)
   }
   if(!frame)return
   a.panel(x,y+1,1.04,2.9,1.42,frame)
@@ -135,7 +135,7 @@ function street(a:Elevation,w:number,h:number,plates?:Address[]){
   const step=(w-2*edge)/(axes-1),at=(k:number)=>w/2-edge-step*k
   const order=[...Array(axes).keys()].reverse()
   if(!plates){
-    a.panel(0,-1.5,0,w,1.5+red,plinth)
+    a.panel(0,-1.8,.03,w,1.8+red,plinth)
     a.panel(0,red,0,w,stone-red,white)
     a.panel(0,stone,0,w,floor-stone,plaster)
     a.panel(0,floor,0,w,h-floor,plaster,WINDOWS,axes,3)
@@ -152,7 +152,7 @@ function street(a:Elevation,w:number,h:number,plates?:Address[]){
   }
   // Первый этаж: цоколь, белая полоса и ниши тринадцати арок.
   const holes=order.filter(k=>k>0&&k<14).map(k=>[at(k),arch] as [number,number])
-  piers(a,w,-1.5,1.5+red,holes,plinth)
+  piers(a,w,-1.8,1.8+red,holes,plinth)
   piers(a,w,red,stone-red,holes,white)
   piers(a,w,stone,apex-stone,holes,plaster)
   a.panel(0,apex,0,w,level(2)+sill-apex,plaster)
@@ -199,14 +199,16 @@ function street(a:Elevation,w:number,h:number,plates?:Address[]){
   for(let k=1;k<14;k++)a.box(at(k+.5),upper-.09,.12,.05,.05,.26,iron)
   for(const k of [1.75,4.4])a.box(at(k),upper,.14,.05,3.3,.05,gas)
   // Красные поручни перед витринами.
-  for(const [i,j] of [[.6,2.5],[3.7,7]]){
+  for(const [i,j] of [[.6,2.5],[3.7,6.5]]){
     a.beam(at(j),.02,.34,at(i),.02,.34,.06,plinth)
     for(let k=Math.ceil(i);k<=j;k++)a.box(at(k)+.4,-.12,.17,.05,.14,.36,plinth)
   }
-  a.box(at(3),-1.2,.65,2.9,.48,1.3,0x8b8a86)
+  // Низкая плита у двери, на ладонь выше тротуара.
+  const [u,,v]=a.pt(at(3),0,1.2),top=ground(u,v)-a.b.level!+.13
+  a.box(at(3),top-.5,.6,2.7,.5,1.2,0x8b8a86)
   // Лист в крайней витрине, прочитано одно слово.
   a.panel(at(1),0,-.37,1.9,1.55,0xe9edf0)
-  a.sign(plates,at(1),.95,-.35,1.5,.4,'Продажа','#e9edf0','#b3363c')
+  a.sign(plates,at(1),.95,-.35,1.5,.4,'Продажа','','#b3363c')
   a.tag(plates,w/2-1.95,2.95,.12,'Дмитрия Ульянова|10/1 к1',2,.42)
 }
 
@@ -220,7 +222,7 @@ function quiet(a:Elevation,w:number,h:number,near:boolean,entries:number[]){
     a.ledge(0,h-.4,.15,w,.4,.3,trim)
     return
   }
-  a.panel(0,-1.5,0,w,h+1.5,plaster)
+  a.panel(0,-.075,0,w,h+.075,plaster)
   a.ledge(0,h-.4,.15,w,.38,.3,trim)
   a.box(0,h-.02,.17,w,.07,.36,metal)
   for(let i=0;i<count;i++){
@@ -237,7 +239,11 @@ function quiet(a:Elevation,w:number,h:number,near:boolean,entries:number[]){
 export function ulyanova10(b:Batch,f:Feature,plates?:Address[]){
   if(!isUlyanova10(f))return false
   const h=f.height,near=!!plates,doors=doorwayOffsets(b,f)
-  b.plane(f.p,h-.02,0x6d6a66,near?METAL:FELT)
+  // Общий фундамент закрыл бы двери: тротуар здесь ниже уровня дома.
+  // Он добавлен последним, по одному прямоугольнику на сторону контура.
+  const base=b.index.length-f.p.length*3+6,first=b.index[base]*3
+  if(near&&Math.hypot(b.pos[first]-f.p[2],b.pos[first+2]-f.p[3])<.01)b.index.splice(base,6)
+  b.plane(f.p,h-.02,0x6d6a66,FELT)
   eachWall(b,f.p,(a,w,i)=>{
     // Вторая сторона контура, 51 м, выходит на улицу Дмитрия Ульянова.
     if(i===2)street(a,w,h,plates)
