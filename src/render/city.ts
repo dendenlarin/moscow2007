@@ -41,6 +41,7 @@ import { building } from './buildings.ts'
 import { terrain, tree } from './land.ts'
 import {type Materials} from './materials.ts'
 import {Monuments} from './monuments.ts'
+import {suspension} from './nakhimovsky.ts'
 import { clearOfRoads, roadSegment, type Decor, type Plant, type Prop, type Block, type Parked, type WalkerLine } from './streets.ts'
 
 interface Patch extends Decor {
@@ -226,6 +227,7 @@ export class City {
     }
     patch.plants.length=count
     for(const p of patch.props) {
+      if(p.wires)suspension(b,p,p.wires)
       if(solids.has(p.kind)) patch.obstacles.push({x:p.x,z:p.z,w:PROP_SIZE[p.kind].width,d:PROP_SIZE[p.kind].depth,heading:p.heading})
     }
     // Предметы и машины уже на своих местах. Обычным прохожим подбираем свободную полосу.
