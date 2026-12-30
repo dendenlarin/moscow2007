@@ -2,10 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createMetro,metroCars,metroDoors,type MetroTrain} from '../src/world/metro.ts'
+import {metroDwell,metroTime} from '../src/world/metro-time.ts'
 import {RollingStock} from '../src/render/metro-stock.ts'
 
 const metro=createMetro(()=>0)
-const station=metro.stations.find(s=>s.id==='akademicheskaya')!
+const station=metro.stations.find(s=>s.id==='profsoyuznaya')!
 const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<.003,a+' ≠ '+b)
 function model(){
   const root=new T.Group()
@@ -26,7 +27,7 @@ function model(){
 test('Два состава по восемь вагонов, бюджет и переключение ближнего слоя',()=>{
   const {root,stock,mesh}=model()
   const cost=(low:boolean)=>{
-    stock.update(metro,station,station.x,station.z,low)
+    stock.update(metro,station,station.x,station.z,low,undefined,0,8)
     let draws=0,triangles=0
     for(const obj of root.children){
       assert.ok(obj instanceof T.InstancedMesh)
@@ -129,14 +130,24 @@ test('Из кабины виден путь и пульт, перегородк�
   }
 })
 
-test('После высадки на конечной остаётся прибывший поезд, при уходе он исчезает',()=>{
-  const {stock,mesh}=model()
-  const ride=metro.rides.find(r=>!metro.trains.some(t=>t.from===r.train.to&&t.side===r.train.side))!
-  const {to}=ride.train
-  stock.update(metro,to,to.x,to.z,true,ride,ride.duration)
-  stock.update(metro,to,to.x,to.z,true)
-  assert.equal(mesh('Вагоны').count,16)
+test('На конечной поезд приходит и уходит по часам даже без посадки и после выгрузки станции',()=>{
+  const {stock,mesh,matrix}=model(),time=metroTime(metro)
+  const train=metro.trains.find(r=>!metro.trains.some(t=>t.from===r.to&&t.side===r.side))!
+  const {to,side}=train,arrival=time.start(train)+metroDwell+train.duration
+  const gap=(now:number)=>{
+    stock.update(metro,to,to.x,to.z,true,undefined,0,now)
+    const at=train.at(train.tunnel.length+metroCars[0])
+    let min=Infinity
+    for(let i=0;i<mesh('Вагоны').count;i++){
+      const v=matrix('Вагоны',i).elements
+      min=Math.min(min,Math.hypot(v[12]-at.x,v[14]-at.z))
+    }
+    return min
+  }
+  assert.ok(time.at(to,side,arrival)!.arrivalOnly)
+  assert.ok(gap(arrival-10)>1)
+  close(gap(arrival),0)
   stock.update(metro,undefined,to.x,to.z,true)
-  stock.update(metro,to,to.x,to.z,true)
-  assert.equal(mesh('Вагоны').count,8)
+  close(gap(arrival+metroDwell-.01),0)
+  assert.ok(gap(arrival+metroDwell+10)>1)
 })

@@ -4,6 +4,7 @@ import {fixture} from './fixture.ts'
 import {Commute} from '../src/game/commute.ts'
 import {idle} from '../src/game/physics.ts'
 import {metroPoint} from '../src/world/metro.ts'
+import {metroDwell,metroInterval} from '../src/world/metro-time.ts'
 import {distance,type Vec} from '../src/math.ts'
 import {snapshot} from '../src/net/client.ts'
 import {bitFoot,bitMetro,bitTransit} from '../src/net/protocol.ts'
@@ -80,6 +81,53 @@ test('Вход с улицы. Обычным шагом через все пер
   }
 })
 
+test('Пропустивший рейс ждёт следующий. Последний пассажир не задерживает отправление',()=>{
+  const trip=new Commute(fixture().hero)
+  for(const t of trip.metro.trains){
+    trip.start(t.from.id,t.to.id,0)
+    const period=metroInterval(t.from.line)
+    assert.equal(trip.ride.action,'Сесть')
+    trip.update(metroDwell)
+    assert.equal(trip.ride.action,'')
+    assert.match(trip.hint,/через \d+ с/)
+    assert.ok(trip.interact()&&!trip.hero.riding)
+    trip.update(period-.25)
+    assert.equal(trip.ride.action,'Сесть')
+    trip.interact()
+    assert.ok(Math.abs(trip.ride.elapsed+.25)<1e-8)
+    trip.update(.35)
+    assert.ok(Math.abs(trip.ride.elapsed-.1)<1e-8)
+    trip.update(t.duration)
+    assert.equal(trip.station,t.to)
+  }
+})
+
+test('Два клиента комнаты садятся в разное время и проходят одни и те же перегоны после паузы',()=>{
+  for(const [a,b] of [['akademicheskaya','belyaevo'],['petro','savel']]){
+    const first=new Commute(fixture().hero),last=new Commute(fixture().hero)
+    assert.ok(first.start(a,b,0)&&last.start(a,b,0))
+    const t=first.ride.boarding!.train
+    const start=first.now+metroInterval(t.from.line)*1234
+    first.update(0,start)
+    first.interact()
+    first.update(.02,start+5.9)
+    last.update(.03,start+5.9)
+    last.interact()
+    assert.ok(first.hero.riding&&last.hero.riding)
+    assert.ok(Math.abs(first.ride.elapsed-last.ride.elapsed)<1e-7)
+    const now=start+metroDwell+t.duration+metroDwell+7.13
+    first.update(.01,now)
+    last.update(.08,start+11)
+    last.update(.02,now)
+    assert.equal(first.ride.metroRide?.from,t.to.id)
+    assert.equal(first.ride.metroRide?.id,last.ride.metroRide?.id)
+    assert.ok(Math.abs(first.ride.elapsed-7.13)<1e-7)
+    assert.ok(distance(first.hero.motion,last.hero.motion)<.001)
+    first.update(.08,now+600)
+    assert.ok(!first.hero.riding&&first.station?.id===b)
+  }
+})
+
 test('Поездки из ссылки по всем перегонам в обе стороны. Камера, ограничения платформы, высота сетевого игрока и прибытие',()=>{
   const {hero}=fixture(),trip=new Commute(hero),m=hero.motion
   assert.ok(!trip.start('левый-адрес',null,0))
@@ -91,6 +139,7 @@ test('Поездки из ссылки по всем перегонам в об�
     assert.ok(trip.interact())
     const r=trip.ride.metroRide!
     assert.equal(r.to,t.to.id)
+    trip.update(-trip.ride.elapsed)
     assert.equal(snapshot(hero,false).f,bitFoot|bitMetro|bitTransit)
     trip.camera()
     assert.equal(trip.cab,true)
@@ -153,12 +202,13 @@ test('По умолчанию один перегон. Можно остатьс
     const {hero}=fixture(),trip=new Commute(hero)
     assert.ok(trip.start('akademicheskaya','profsoyuznaya',0))
     trip.interact()
+    trip.update(-trip.ride.elapsed)
     assert.equal(trip.nextAction,'Ехать дальше')
     trip.toggleThrough()
     assert.equal(trip.nextAction,'Выйти на следующей')
     trip.update(trip.ride.metroRide!.duration)
     assert.equal(trip.ride.metroRide?.to,'cheryomushki')
-    if(!now)trip.update(4)
+    if(!now)trip.update(1-trip.ride.elapsed)
     trip.toggleThrough()
     if(!now)trip.update(trip.ride.metroRide!.duration)
     assert.equal(trip.alight,undefined)
@@ -201,7 +251,7 @@ test('Из карты выбираем любую станцию и едем в 
       assert.equal(r.from,all[i].id)
       assert.equal(r.to,all[i+direction].id)
       assert.ok(!trip.chooseStation(from.id))
-      if(trip.ride.elapsed<0)trip.update(3)
+      if(trip.ride.elapsed<0)trip.update(-trip.ride.elapsed)
       trip.update(r.duration)
     }
     assert.equal(trip.station?.id,to.id)
@@ -220,6 +270,7 @@ test('У другого пути подсказка, а в пути можно �
   assert.ok(trip.interact()&&!trip.ride.active)
   assert.ok(trip.chooseStation('konkovo'))
   trip.interact()
+  trip.update(-trip.ride.elapsed)
   assert.ok(!trip.chooseStation('shabolovskaya'))
   assert.equal(trip.nextAction,'Выйти на следующей')
   assert.ok(trip.chooseStation('profsoyuznaya'))
@@ -228,8 +279,7 @@ test('У другого пути подсказка, а в пути можно �
   trip.update(trip.ride.metroRide!.duration)
   assert.equal(trip.nextAction,'Выйти здесь')
   assert.ok(trip.chooseStation('cheryomushki'))
-  trip.update(3)
-  trip.update(trip.ride.metroRide!.duration)
+  trip.update(trip.ride.metroRide!.duration-trip.ride.elapsed)
   assert.equal(trip.station?.id,'cheryomushki')
   assert.ok(!trip.ride.active)
 })

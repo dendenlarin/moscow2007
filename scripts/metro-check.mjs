@@ -70,6 +70,7 @@ try{
     assert.match(await phoneGoal.innerText(),/Новоясеневская/)
     assert.ok(await phoneGoal.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
     await snap(phone,'phone')
+    await wait(phone,()=>document.querySelector('#through').textContent.includes('Выйти на следующей'))
     await phone.locator('#through').tap()
     await phoneGoal.waitFor({state:'hidden'})
     assert.match(await phone.locator('#through').innerText(),/Ехать дальше/)

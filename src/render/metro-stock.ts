@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {metroCars,metroDoors,type Metro,type MetroRide,type MetroStation,type MetroTrain} from '../world/metro.ts'
+import {metroTime} from '../world/metro-time.ts'
 import {Batch,LIT,PLAIN,type P3} from './batch.ts'
 import {Elevation} from './architecture.ts'
 import {metroGeometry} from './metro.ts'
@@ -372,7 +373,6 @@ export class RollingStock{
   private middle:T.InstancedMesh
   private trim?:T.InstancedMesh
   private meshes:T.InstancedMesh[]=[]
-  private incoming?:MetroTrain
   private car=new T.Object3D()
   private matrix=new T.Matrix4()
 
@@ -400,11 +400,11 @@ export class RollingStock{
     return m
   }
 
-  update(metro:Metro,s:MetroStation|undefined,x:number,z:number,low:boolean,ride?:MetroRide,elapsed=0){
+  update(metro:Metro,s:MetroStation|undefined,x:number,z:number,low:boolean,ride?:MetroRide,elapsed=0,now=0){
     if(!low&&!this.trim)this.trim=this.instances(trim(),'Отделка салона')
     for(const mesh of this.meshes)mesh.count=0
-    const add=(train:MetroTrain,t:number)=>{
-      const {distance,doors}=train.state(t),line=train.side>0?1:0
+    const add=(train:MetroTrain,{distance,doors}:{distance:number;doors:number})=>{
+      const line=train.side>0?1:0
       this.paint.destination(line,train.to.name)
       for(let i=0;i<metroCars.length;i++){
         const p=train.at(distance+metroCars[i]),d=(p.x-x)**2+(p.z-z)**2
@@ -430,16 +430,14 @@ export class RollingStock{
         if(!low&&this.trim&&d<27**2)this.trim.setMatrixAt(this.trim.count++,m)
       }
     }
-    if(ride){
-      this.incoming=ride.train
-      add(ride.train,elapsed)
-    }else if(this.incoming?.to!==s)this.incoming=undefined
-    let parked=false
-    if(s)for(const train of metro.trains)if(train.from===s&&train.side!==ride?.train.side){
-      add(train,0)
-      if(train.side===this.incoming?.side)parked=true
+    if(ride)add(ride.train,ride.train.state(elapsed))
+    // У каждого края виден максимум один поезд. На своём пути следуем
+    // за вагоном пассажира и за границей видимости станции.
+    if(s)for(const side of [-1,1] as const){
+      if(side===ride?.train.side)continue
+      const run=metroTime(metro).at(s,side,now)
+      if(run)add(run.train,run)
     }
-    if(!ride&&this.incoming&&!parked)add(this.incoming,this.incoming.duration)
     this.left.count=this.right.count=2*this.body.count
     for(const mesh of this.meshes){
       mesh.visible=mesh.count>0
