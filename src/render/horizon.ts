@@ -12,6 +12,7 @@ import {farBuilding} from './buildings.ts'
 import {drawAprons} from './forecourt.ts'
 import {terminus} from './petro-square.ts'
 import {academicSquare} from './academic-square.ts'
+import {zisMonument} from './zis.ts'
 import {plaza} from './plazas.ts'
 import {radialSights} from '../models/sights.ts'
 
@@ -87,6 +88,7 @@ export class Horizon {
     }
     plaza(b,key)
     academicSquare(b,key)
+    zisMonument(b,key)
     terminus(b,key)
     entrances(b,key)
     drawAprons(b,key)

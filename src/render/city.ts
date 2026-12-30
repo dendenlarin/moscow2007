@@ -7,6 +7,8 @@ import {sidewalk} from './sidewalk.ts'
 import {roadside} from './roadside.ts'
 import {terminus} from './petro-square.ts'
 import {academicSquare} from './academic-square.ts'
+import {rioParking} from './rio.ts'
+import {zisMonument} from './zis.ts'
 import {atStation} from '../world/academic-fuel.ts'
 import {inSquare,nearExit} from '../world/academic.ts'
 import {baseTile} from './land.ts'
@@ -195,6 +197,8 @@ export class City {
     patch.cars.length=used
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
+    zisMonument(b,key,patch)
+    rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     this.park.decorate(patch,key)
     // Прореживаем тесные группы деревьев при пересечении скверов и полос вдоль улиц.
