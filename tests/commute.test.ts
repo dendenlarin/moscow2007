@@ -7,6 +7,7 @@ import {metroPoint} from '../src/world/metro.ts'
 import {distance,type Vec} from '../src/math.ts'
 import {snapshot} from '../src/net/client.ts'
 import {bitFoot,bitMetro,bitTransit} from '../src/net/protocol.ts'
+import {route} from './helpers/metro-deep.ts'
 
 function walk(trip:Commute,to:Vec){
   const m=trip.hero.motion
@@ -30,6 +31,17 @@ test('Вход с улицы. Обычным шагом через все пер
     assert.equal(trip.station,s)
     const x=(e.inside.x-s.x)*s.tz-(e.inside.z-s.z)*s.tx
     const z=(e.inside.x-s.x)*s.tx+(e.inside.z-s.z)*s.tz
+    if(s.plan){
+      const gate=s.plan.entrances[e.seed-1]
+      for(const out of [false,true]){
+        for(const q of route(gate,out))walk(trip,metroPoint(s,q.x,q.z))
+        if(!out)assert.equal(trip.floor?.zone,'platform')
+      }
+      assert.equal(trip.exit,e)
+      trip.leave(e)
+      assert.equal(distance(m,e.outside),0)
+      continue
+    }
     // Улица на Третьяковской выходит в поперечный коридор. Идём
     // через турникеты к южному залу, в центре между залами нет пола.
     if(s.id==='tretyakovskaya'){
@@ -49,6 +61,11 @@ test('Вход с улицы. Обычным шагом через все пер
     const foot=s.id==='novoyasenevskaya'?s.rooms.find(r=>r.zone==='stairs'&&distance(r.a,{x,z})<.01)?.b:undefined
     const path=foot?[metroPoint(s,foot.x,foot.z),metroPoint(s,foot.x,cross)]:[metroPoint(s,x,cross)]
     path.push(metroPoint(s,0,cross))
+    if(s.id==='bibirevo'&&z>0)path.splice(0,path.length,metroPoint(s,37,z),metroPoint(s,37,97),metroPoint(s,0,97))
+    if(s.id==='altufyevo'||s.id==='otradnoe'){
+      const v=Math.sign(z)*78
+      path.push(metroPoint(s,0,v),metroPoint(s,1.55,v),metroPoint(s,1.55,0))
+    }
     for(const to of [...path,s])walk(trip,to)
     assert.equal(trip.floor?.zone,'platform')
     assert.ok(Math.abs(trip.y-s.y)<.01)
@@ -102,9 +119,9 @@ test('Поездки из ссылки по всем перегонам в об�
 })
 
 test('Одна посадка на весь участок. Место и вид из кабины сохраняются у каждой платформы',()=>{
-  for(const direction of [1,-1]){
+  for(const line of [6,9] as const)for(const direction of [1,-1]){
     const {hero}=fixture(),trip=new Commute(hero),m=hero.motion
-    const order=[...trip.metro.stations]
+    const order=[...trip.metro.lines[line].stations]
     if(direction<0)order.reverse()
     assert.ok(trip.start(order[0].id,order.at(-1)!.id,0))
     assert.ok(trip.hint.includes(order.at(-1)!.name))
@@ -155,6 +172,14 @@ test('Из карты выбираем любую станцию и едем в 
   assert.equal(trip.stationChoice('teplystan'),undefined)
   for(const [a,from] of all.entries())for(const [b,to] of all.entries()){
     if(a===b)continue
+    if(from.line!==to.line){
+      assert.ok(trip.start(from.id,to.id,0))
+      assert.ok(!hero.inMetro)
+      trip.interact()
+      assert.equal(trip.stationChoice(to.id)?.ok,false)
+      assert.equal(trip.chooseStation(to.id),false)
+      continue
+    }
     const direction=Math.sign(b-a)
     assert.ok(trip.start(from.id,all[a+direction].id,0))
     assert.ok(!trip.chooseStation(from.id))
