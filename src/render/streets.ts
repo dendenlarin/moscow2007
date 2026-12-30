@@ -451,6 +451,9 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
         if(p && Math.hypot(p.x+533,p.z+988)>27){
           const pavingAngle=paint&&offset+.89<shoulder&&!city.onPath(p.x,p.z,.89)?h:undefined
           decor.plants.push({...p,r:2.5+rnd()*2.3,seed:(i*17+Math.floor(j*7))|0,pavingAngle})
+        }else if(i===279127&&entries?.some(e=>e.side===s&&Math.abs(e.at-j)<e.half)){
+          // Въезд на Ферсмана вытеснил дерево. Сохраняем посев и ключи стоянки дальше по улице.
+          rnd()
         }
       }
     }
