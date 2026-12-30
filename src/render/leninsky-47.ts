@@ -8,7 +8,7 @@ import type {Address} from './plates.ts'
 /** Институт органической химии. Размеры сняты со снимка 29 августа 2009 года.
  * Масштаб задаёт контур карты: 26,5 м между краями карниза портика.
  * X от оси портика, высоты от отметки дома, это порог главного входа. */
-const yellow=0xd2b26c,pink=0xcfa391,white=0xe9eae8,cream=0xe6d6ae,granite=0x6b5552,
+const yellow=0xdabd7e,pink=0xe4c0b0,white=0xe9eae8,cream=0xe6d6ae,granite=0x6b5552,
   pale=0x8d716a,frame=0xe8e8e4,pane=0x59636c,dark=0x24272a,roof=0xa9afb1,wood=0x8a5a35,iron=0x25282b
 // Верх гранита, низ антаблемента, модульоны, карниз и конёк фронтона.
 const plinth=5.3,capital=18.65,frieze=19.7,cornice=20.65,ridge=27.25,rake=1.15
