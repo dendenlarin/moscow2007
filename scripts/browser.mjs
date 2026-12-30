@@ -12,7 +12,7 @@ export function alone(url){
   return link.href
 }
 
-export async function withBrowser(test) {
+export async function withBrowser(test,{multiplayer=false}={}) {
   const local=existsSync('/Applications/Google Chrome.app')?'chrome':undefined
   const channel=process.env.MSK_BROWSER||local
   const browser=await chromium.launch({
@@ -30,7 +30,7 @@ export async function withBrowser(test) {
     page.on('requestfailed',r=>{if(!r.failure()?.errorText?.includes('ABORTED'))errors.push(r.url().slice(0,100)+' '+r.failure()?.errorText)})
     if(init)await init(page)
     const stamp=performance.now()
-    await page.goto(alone(url),{waitUntil:'domcontentloaded'})
+    await page.goto(multiplayer?url:alone(url),{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>document.querySelector('#loading')?.hidden===true)
     const elapsed=performance.now()-stamp
     const gpu=await page.evaluate(()=>{

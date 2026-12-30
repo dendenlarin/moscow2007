@@ -117,6 +117,45 @@ test('Одна Москва, соседние позы и стоянки, сво
   assert.deepEqual(join().welcome.parked,[key])
 })
 
+test('Обзор города выдаётся по запросу, отдельно от ближних поз и от частных комнат',t=>{
+  const {join,tick}=harness(t)
+  const a=join(),b=join(hello({...start,x:5870.3,f:bitFoot|bitMetro,y:-35},'Пётр'))
+  const far=join(hello({...start,z:4321.6},'Далеко'))
+  const room=join(privateHello())
+  tick(100)
+  assert.ok(!a.sent.some(m=>m.type==='players'))
+  for(let i=0;i<12;i++)a.request({type:'players'})
+  assert.equal(a.sent.filter(m=>m.type==='players').length,1)
+  assert.deepEqual(a.last('players').players.map(p=>p.id),[a.id,b.id,far.id])
+  assert.deepEqual(a.last('players').players[1],{id:b.id,name:'Пётр',slot:1,x:5870,z:0,h:0,f:bitFoot|bitMetro,driver:0})
+  assert.equal(a.last('players').players[2].z,4322)
+  assert.ok(!b.sent.some(m=>m.type==='players'))
+  room.request({type:'players'})
+  assert.deepEqual(room.last('players').players.map(p=>p.id),[room.id])
+  assert.deepEqual(a.last('frame').poses,[])
+  b.terminate()
+  far.request({type:'players'})
+  assert.deepEqual(far.last('players').players.map(p=>p.id),[a.id,far.id],'состав обновлён сразу после выхода')
+  tick(1000)
+  a.request({type:'players'})
+  assert.equal(a.sent.filter(m=>m.type==='players').length,2)
+  assert.deepEqual(a.last('players').players.map(p=>p.id),[a.id,far.id])
+})
+
+test('На карте пассажир остаётся у водителя, даже когда сам не отправляет движение',t=>{
+  const {join,tick}=harness(t)
+  const driver=join(),rider=join(hello({...start,x:2,f:bitFoot}))
+  const observer=join(hello({...start,z:2000}))
+  rider.request({type:'seat',driver:driver.id})
+  tick(3000)
+  driver.request({type:'move',pose:{...start,x:32.1,z:-15.25}})
+  observer.request({type:'players'})
+  const [a,b]=observer.last('players').players
+  assert.equal(b.driver,a.id)
+  assert.deepEqual([a.x,a.z,b.x,b.z],[32,-15,32,-15])
+  assert.equal(b.f&bitAway,0)
+})
+
 test('Совместная поездка в паркинге, один водитель и одна модель, высадка при обрыве',t=>{
   const {join,tick,simulate}=harness(t)
   const a=join(hello({...start,y:-4}))
@@ -144,6 +183,23 @@ test('Совместная поездка в паркинге, один води
   const out=c.last('frame')
   assert.ok(out.members?.every(m=>m.id!==a.id&&!m.driver))
   assert.deepEqual(out.poses.find(([id])=>id===b.id)?.[1],{...start,z:3,y:-3.9,f:bitFoot})
+})
+
+test('Ближайшие водители совпадают с полной сортировкой, включая равные расстояния и два уровня',t=>{
+  const {join,tick}=harness(t,{maxClients:64})
+  const players=Array.from({length:64},(_,i)=>{
+    const x=(i%8-4)*16,z=(Math.floor(i/8)-4)*16,metro=i%5===1
+    const wire=join(hello({...start,x,z,f:metro?bitFoot|bitMetro:0}))
+    return {wire,id:wire.id,x,z,metro}
+  })
+  tick(50)
+  for(const p of players){
+    const distance=(q:typeof p)=>(p.x-q.x)**2+(p.z-q.z)**2
+    const ids=players.filter(q=>q!==p&&q.metro===p.metro&&distance(q)<=cityRange**2)
+      .sort((a,b)=>distance(a)-distance(b)||a.id-b.id)
+      .slice(0,cityNeighbors).map(q=>q.id).sort((a,b)=>a-b)
+    assert.deepEqual(p.wire.last('frame').poses.map(([id])=>id),ids)
+  }
 })
 
 test('В плотной группе приоритет у своего водителя. Снимки ограничены, очередь не растёт',t=>{
@@ -367,6 +423,40 @@ function clients(t:TestContext,options:RoomOptions={}){
   return {...server,win,location,player,sockets,accept}
 }
 
+test('Поздний кадр и задержанный pong не сдвигают часы города и позы соседей',t=>{
+  const {player,accept,tick,sockets,join}=clients(t)
+  const {net}=player()
+  net.start();accept()
+  const other=join(hello({...start,x:25}))
+  tick(50)
+  const sample=t.mock.method(net.friends.get(other.id)!,'sample')
+  const socket=sockets[0],wire=socket.wire
+  const send=socket.send.bind(socket),deliver=wire.deliver
+  let ping=''
+  socket.send=data=>{if(JSON.parse(data).type==='ping')ping=data;else send(data)}
+  wire.deliver=data=>{if(JSON.parse(data).type!=='pong')deliver(data)}
+  function exchange(up:number,down:number,late=0){
+    const sent=performance.now()
+    net.update(sent-late,.016,false)
+    tick(up);send(ping)
+    const pong=wire.last('pong')
+    assert.equal(pong.t,sent,'метка совпадает с моментом отправки')
+    tick(down);deliver(JSON.stringify(pong))
+    assert.equal(net.ping,up+down,'в меню видна вся задержка')
+    assert.equal(net.time,Date.now(),'часы трафика не сдвинулись')
+    net.update(performance.now(),0,false)
+    const lag=Math.round(Date.now()-sample.mock.calls.at(-1)!.arguments[0])
+    tick(3200)
+    return lag
+  }
+  const normal=exchange(20,20,80)
+  assert.equal(exchange(20,220),normal,'200 мс очереди на клиенте')
+  assert.equal(exchange(20,20),normal)
+  assert.equal(exchange(120,120),normal)
+  assert.ok(exchange(120,120)>normal,'устойчиво выросший RTT учитывается')
+  net.leave()
+})
+
 test('Два новых клиента видят друг друга на старте, без кода и наложения машин',t=>{
   const {player,accept,tick,rooms}=clients(t)
   const a=player(),b=player()
@@ -398,6 +488,41 @@ test('Два новых клиента видят друг друга на ст�
   assert.equal(a.net.members.length,1)
   a.net.leave();b.net.leave()
   assert.equal(rooms.count(),0)
+})
+
+test('Tab и карта делят запрос, а при смене режима сведения об игроках очищаются',t=>{
+  const {player,accept,tick,sockets}=clients(t)
+  const {net}=player()
+  net.start();accept()
+  const b=player(1600)
+  b.net.start();accept()
+  tick()
+  assert.equal(net.friends.size,0)
+  assert.equal(net.cityPlayers.length,0)
+  net.requestPlayers(performance.now())
+  assert.equal(net.cityPlayers.length,2)
+  const first=net.cityPlayers
+  for(let i=0;i<90;i++)net.requestPlayers(performance.now()+i*10)
+  assert.equal(net.cityPlayers,first)
+  tick(1000)
+  net.requestPlayers(performance.now())
+  assert.equal(net.cityPlayers,first,'карта не перерисовывается, когда никто не движется')
+  assert.equal(sockets[0].wire.sent.filter(m=>m.type==='players').length,2)
+  b.motion.x+=45
+  b.net.transmit(true)
+  tick(1000)
+  net.requestPlayers(performance.now())
+  assert.notEqual(net.cityPlayers,first)
+  assert.equal(net.cityPlayers[1].x,1645)
+  assert.equal(net.friends.size,0)
+  b.net.leave()
+  net.connect('Лена','');accept();tick()
+  assert.equal(net.cityPlayers.length,0)
+  net.requestPlayers(performance.now())
+  assert.deepEqual(net.cityPlayers.map(p=>p.name),['Лена'])
+  sockets.at(-1)!.close()
+  assert.equal(net.cityPlayers.length,0)
+  net.leave()
 })
 
 test('После потери связи пассажир сразу управляет собой. Повторный вход сохраняет новое место и погоду',t=>{

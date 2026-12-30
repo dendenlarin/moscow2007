@@ -22,6 +22,7 @@ await withBrowser(async open=>{
   const a=await open(url,{viewport:{width:1250,height:770}})
   let b
   try{
+    await a.waitForFunction(()=>document.querySelector('#online-label')?.textContent==='Москва')
     await a.keyboard.press('l')
     await a.locator('#room-name').fill('Лена')
     await capture(a,'lobby')
@@ -83,6 +84,14 @@ await withBrowser(async open=>{
         const t=j.places.salut.target,end=j.route?.points.at(-1)
         return net.pin&&Math.hypot(net.pin.x-t.x,net.pin.z-t.z)<.2&&end&&Math.hypot(end.x-t.x,end.z-t.z)<.2
       })
+      const {court,expected,exit,exits}=await peer.evaluate(()=>{
+        const {j,roads}=window.preview
+        const target=j.places.salut.target,end=j.route.points.at(-1)
+        const exits=roads.courts.routes(target,j.route.points[0]).exits.map(e=>e.gate.id)
+        return {court:end.court&&roads.stop(end,3,end.y)?.court,expected:target.court,exit:end.edge,exits}
+      })
+      assert.equal(court,expected)
+      assert.ok(exits.includes(exit))
     }
     await a.keyboard.press('m')
     await a.locator('#search').fill('Кремль')
@@ -125,7 +134,23 @@ await withBrowser(async open=>{
     await b.waitForSelector('[data-do=race]')
     await button(b,'leave').click()
     await b.waitForSelector('#room-code')
-    console.log('Вход по приглашению, неверный код, друзья, общий трафик, время, погода, маршрут, старт, передача комнаты и выход проверены')
+    for(const page of [a,b])await button(page,'common').click()
+    for(const page of [a,b]){
+      await page.waitForFunction(()=>document.querySelectorAll('#city-roster .room-driver').length>=2)
+      assert.equal(new URL(page.url()).hash,'')
+    }
+    await button(a,'resume').click()
+    await a.keyboard.down('Tab')
+    await a.waitForFunction(()=>document.querySelectorAll('#city-rows .city-row').length>=2)
+    await a.evaluate(()=>window.dispatchEvent(new Event('blur')))
+    await a.keyboard.up('Tab')
+    assert.ok(await a.locator('#hud').isVisible())
+    assert.equal(await a.locator('#city-players').count(),0)
+    await a.evaluate(()=>window.dispatchEvent(new Event('focus')))
+    await a.keyboard.press('m')
+    await button(a,'city-all').click()
+    await a.waitForFunction(()=>document.querySelectorAll('#map-roster .city-row').length>=2)
+    console.log('Общий город, приглашение, неверный код, друзья, трафик, время, погода, маршрут, старт, передача комнаты и возврат в город проверены')
   }catch(e){
     for(const [p,id] of [[a,'a'],[b,'b']])if(p){
       await capture(p,'error-'+id)
@@ -133,4 +158,4 @@ await withBrowser(async open=>{
     }
     throw e
   }
-})
+},{multiplayer:true})

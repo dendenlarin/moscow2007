@@ -17,6 +17,8 @@ export const peopleColors=['#60dcef','#f285b0','#99de7b','#bbadff']
 export const memberColor=(slot:number)=>peopleColors[slot%peopleColors.length]
 // Модели видны до 185 м. Запас оставляет время на первый снимок.
 export const cityRange=220,cityNeighbors=10
+// Для обзора города не нужны 3D-модели, скорость и повреждения дальних машин.
+export type CityPlayer=Vec&{id:number;slot:number;name:string;h:number;f:number;driver:number}
 export const bitFoot=1,bitBrake=2,bitBoost=4,bitAway=8,bitSiren=16,bitMetro=32,bitTransit=64
 export const nameLimit=18
 export const cleanName=(s:string)=>s.replace(/[^\p{L}\p{M}\p{N}_ .-]/gu,'').trim().replace(/ +/g,' ').slice(0,nameLimit)
@@ -75,8 +77,10 @@ export type Message=
   | {type:'take';id:number}
   | {type:'parked';key:string}
   | {type:'ping';t:number}
+  | {type:'players'}
 export type Update=
   | Impact
+  | {type:'players';players:CityPlayer[]}
   | {type:'welcome';common?:true;invite?:string;code:string;id:number;token:string;resumed:boolean;pin:Destination|null;parked:string[];weather:Weather;time:number;race:Race|null}
   | {type:'roster';members:Member[];host:number}
   | {type:'frame';poses:[number,Pose][];cars?:TrafficFrame[];trams?:TramFrame[];buses?:BusFrame[];time:number;tick:number;

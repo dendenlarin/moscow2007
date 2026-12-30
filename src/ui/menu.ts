@@ -33,6 +33,7 @@ const controlRows=[
   ['R','Вернуть машину на дорогу'],['C','Сменить ракурс, в метро — вид из кабины'],['V','Посмотреть назад'],
   ['+ / −','Масштаб камеры. Можно крутить колесо мыши'],['M','Карта и поиск. В транспорте выбери остановку и нажми «Доехать»'],
   ['J / G','Заказы и гараж'],['N / Q',hasRadio?'Вкл. или выкл. «Радио 2007» / весь звук':'Q отключает весь звук'],['T / B','Сменить время суток или дождь'],
+  ['Tab','Удерживай в сетевой игре, чтобы увидеть всех игроков. На карте нажми кнопку с их числом.'],
   ['L','Вместе — игроки рядом, сеть и частные поездки'],['Esc','Пауза и настройки']
 ]
 
@@ -124,15 +125,24 @@ export class Menu {
     }
   }
   lobby(){
+    this.map?.queue()
     if(this.page==='online')drawLobby(this.atlas.net,this.hero)
   }
   private refresh=0
+  private lastPlayers?:Atlas['net']['cityPlayers']
   draw(now:number){
     if(this.page==='garage')this.showroom?.draw(now)
-    if(this.atlas.net.active&&now>this.refresh){
+    const net=this.atlas.net
+    // У неподвижной карты меняются только метки. Пассажир движется
+    // даже с открытой картой, его стрелку обновляем между снимками.
+    if(this.map&&net.cityPlayers!==this.lastPlayers){
+      this.lastPlayers=net.cityPlayers
+      this.map.queue()
+    }
+    if(net.active&&now>this.refresh){
       this.refresh=now+255
-      this.map?.queue()
-      if(this.page==='online')lobbyTick(this.atlas.net,this.hero)
+      if(this.hero.riding||net.driver)this.map?.queue()
+      if(this.page==='online')lobbyTick(net,this.hero)
     }
   }
   resize(){

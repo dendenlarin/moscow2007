@@ -7,11 +7,22 @@ export class Input {
   private fingers=new Map<number,string>()
   onAction:(key:string)=>void=()=>{}
   onGesture:()=>void=()=>{}
-  onBlur:()=>void=()=>{}
+  onFocus:(focused:boolean)=>void=()=>{}
+  onRoster:(held:boolean)=>boolean=()=>false
   private hold(code:string){return this.keys.has(code)}
   constructor(){
     window.addEventListener('keydown',e=>{
-      if(!gameKeys.includes(e.code)||e.ctrlKey||e.altKey||e.metaKey)return
+      if(e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey)return
+      if(e.code==='Tab'){
+        // Сохраняем системную навигацию в меню, формах и по Shift+Tab.
+        if(e.shiftKey||e.target instanceof HTMLInputElement)return
+        if(this.keys.has('Tab')||!e.repeat&&this.onRoster(true)){
+          this.keys.add('Tab')
+          e.preventDefault()
+        }
+        return
+      }
+      if(!gameKeys.includes(e.code))return
       if(e.target instanceof HTMLInputElement && e.code!=='Escape')return
       if(e.target instanceof HTMLButtonElement && (e.code==='Space'||e.code==='Enter'))return
       e.preventDefault()
@@ -19,11 +30,16 @@ export class Input {
       this.keys.add(e.code)
       if(!e.repeat)this.onAction(e.code)
     })
-    window.addEventListener('keyup',e=>this.keys.delete(e.code))
-    window.addEventListener('blur',()=>{this.clear();this.onBlur()})
-    document.addEventListener('visibilitychange',()=>{
-      if(document.hidden){this.clear();this.onBlur()}
+    window.addEventListener('keyup',e=>{
+      if(this.keys.delete(e.code)&&e.code==='Tab')this.onRoster(false)
     })
+    const focus=(active:boolean)=>{
+      if(!active)this.clear()
+      this.onFocus(active)
+    }
+    window.addEventListener('blur',()=>focus(false))
+    window.addEventListener('focus',()=>focus(!document.hidden))
+    document.addEventListener('visibilitychange',()=>focus(!document.hidden))
     window.addEventListener('pointerdown',this.pointer.bind(this),true)
     for(const ev of ['pointerup','pointercancel','lostpointercapture'] as const){
       window.addEventListener(ev,e=>{
@@ -53,7 +69,10 @@ export class Input {
       el.classList.toggle('held',this.keys.has(el.dataset.key!))
     }
   }
-  clear() {this.keys.clear();this.fingers.clear();this.updateButtons()}
+  clear() {
+    if(this.keys.has('Tab'))this.onRoster(false)
+    this.keys.clear();this.fingers.clear();this.updateButtons()
+  }
   read():Control {
     const k=(a:string,b:string)=>(this.hold(a)||this.hold(b))?1:0
     return {

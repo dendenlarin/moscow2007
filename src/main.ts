@@ -33,6 +33,7 @@ import { Atlas } from './ui/cartography.ts'
 import { Menu,densities,times,type Page } from './ui/menu.ts'
 import { $,label,show } from './ui/icon.ts'
 import { FriendLabels } from './ui/online.ts'
+import { CityRoster } from './ui/city-roster.ts'
 import { Online } from './net/client.ts'
 import { session } from './net/session.ts'
 
@@ -125,12 +126,14 @@ async function start(){
   const net=new Online(hero,traffic,s)
   const tags=new FriendLabels()
   const atlas=new Atlas(roads,world,j,net,trip,traffic.buses)
+  const roster=new CityRoster(atlas,hero)
   const hud=new Hud(atlas)
   const menu=new Menu(stage,hero,atlas,j,save)
   const sound=new Sound(s)
   const input=new Input()
   let prev=performance.now(),acc=0,saveIn=10
   let paused=false,loading=true,lost=false,hiddenHud=false,buffering=false
+  let background=document.hidden
   let pauseAfterRestore=false
   const persist=()=>{
     save.write(hero,j,net.localWeather)
@@ -187,7 +190,7 @@ async function start(){
     input.clear()
     menu.open(page)
     if(hiddenHud)show('hud',false)
-    sound.pause(!!page||pauseAfterRestore)
+    sound.pause(!!page||pauseAfterRestore||background)
     prev=performance.now()
     acc=0
     if(!loading&&(snap||!page||leavingGarage))draw(0,snap)
@@ -261,7 +264,7 @@ async function start(){
     }finally{
       acc=0
       finishLoading()
-      sound.pause(lost||menu.visible)
+      sound.pause(lost||menu.visible||background)
     }
   }
   const reset=()=>{
@@ -469,7 +472,25 @@ async function start(){
     }
   }
   input.onGesture=()=>sound.gesture()
-  input.onBlur=()=>{if(!loading&&!menu.visible&&!lost)screen('pause')}
+  input.onRoster=held=>{
+    if(held&&(menu.visible||loading||lost||background||!net.connected))return false
+    if(held)net.requestPlayers(performance.now())
+    roster.set(held)
+    return true
+  }
+  // Системный снимок экрана тоже забирает фокус. Сохраняем видимый кадр
+  // без меню и не отыгрываем время без фокуса после возвращения.
+  input.onFocus=focused=>{
+    if(background===!focused)return
+    background=!focused
+    prev=performance.now()
+    acc=0
+    sound.pause(background||lost||menu.visible||loading||buffering)
+    if(background){
+      net.transmit(false,true)
+      if(!loading&&!lost)persist()
+    }
+  }
   window.addEventListener('pagehide',persist)
   window.addEventListener('resize',()=>{if(!lost&&!loading&&menu.visible&&menu.page!=='garage')draw()})
   canvas.addEventListener('wheel',e=>zoom(e.deltaY*.001),{passive:true})
@@ -531,8 +552,11 @@ async function start(){
     const elapsed=(now-prev)*.001
     prev=now
     const dt=clamp(elapsed,0,.084)
-    net.update(now,dt,menu.visible||loading||lost||paused||buffering)
-    if(!paused&&!loading&&!lost) {
+    net.update(now,dt,menu.visible||loading||lost||paused||buffering||background)
+    if(!paused&&!loading&&!lost&&!background) {
+      if(roster.visible&&!net.connected)roster.set(false)
+      if(menu.map||roster.visible)net.requestPlayers(now)
+      if(roster.visible)roster.refresh()
       if(menu.visible){
         // У друзей транспорт продолжает движение, пока мы выбираем остановку.
         if(net.connected&&(hero.riding||hero.inMetro))trip.update(dt,net.time*.001)

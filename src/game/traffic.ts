@@ -405,8 +405,10 @@ export class Traffic {
       this.replenish(heroes,wanted)
     }
     if(!this.cars.length||dt<=0)return
-    // Обычному кадру и серверным 20 Гц хватает одного прохода.
-    const n=Math.min(3,Math.ceil(dt/.05))
+    // У таймера на 20 Гц типичный такт — 50–52 мс. Из-за лишней
+    // миллисекунды не строим заново весь индекс столкновений. Длинные
+    // задержки по-прежнему дробим, каждый сдвиг ограничен MAX_STEP.
+    const n=dt<=.055?1:Math.min(3,Math.ceil(dt/.05))
     const patrol=wanted||Number(heroes.some(h=>h.wanted))
     for(let k=0;k<n;k++)this.step(heroes,dt/n,time+k*dt/n,patrol)
   }

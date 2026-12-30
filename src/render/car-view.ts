@@ -1,4 +1,5 @@
 import {clamp} from '../math.ts'
+import {Frustum,Matrix4,Sphere,type Camera} from 'three'
 import type {Vehicle} from '../game/physics.ts'
 import {CAR_SIZE} from '../models/cars/spec.ts'
 import {grade} from '../world/grade.ts'
@@ -11,6 +12,27 @@ export function carVisibility(distance2:number,radius:number){
   if(distance2>=radius*radius)return 0
   const t=clamp((radius-Math.sqrt(distance2))/36,0,1)
   return t*t*(3-2*t)
+}
+
+// Смена модели с запасом, чтобы на границе машина не мигала при торможении.
+export function detailedNeighbor(d2:number,low:boolean,previous=false){
+  return d2<=((low?42:70)+(previous?8:0))**2
+}
+
+/** До добавления машины в общую группу отсеиваем тех, кто за кадром.
+ * В запас входят тень, наклон кузова и пятно света перед автобусом. */
+export class CarView {
+  private frustum=new Frustum()
+  private clip=new Matrix4()
+  private sphere=new Sphere()
+  update(camera:Camera){
+    this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  }
+  visible(x:number,y:number,z:number,lit:boolean){
+    this.sphere.center.set(x,y+1,z)
+    this.sphere.radius=lit?18:10
+    return this.frustum.intersectsSphere(this.sphere)
+  }
 }
 
 type Tilt={x:number;y:number;z:number;heading:number;kind:Vehicle['kind'];level:number;shadow:number;pitch:number;roll:number}
