@@ -3,7 +3,6 @@ import {cheryomushkiHouses} from './cheryomushki-houses.ts'
 import {cheryomushkiYards} from './cheremushkinskaya.ts'
 import {parkingWalk} from './cheremushki-walk.ts'
 import {rinkYards} from './rink-courts.ts'
-import {simonovskyHouses} from './simonovsky-val.ts'
 import {inside} from '../math.ts'
 
 /** Два младших бита задают год контура, остальные — происхождение сведений.
@@ -94,7 +93,6 @@ export function patchHouses(data:Housing,layers:(Feature|undefined)[][],x:number
   }
   if(x===-4096&&z===6144&&layers[2])rinkYards(layers[2],layers[3])
   if(x===-4096&&z===8192)cheryomushkiHouses(layers)
-  if(x===2048&&z===2048&&layers[0])simonovskyHouses(layers[0])
 }
 
 export function inFeature(f:Feature,x:number,z:number){
