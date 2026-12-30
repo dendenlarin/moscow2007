@@ -1,6 +1,6 @@
 import { CAR_SIZE, paints, type CarKind } from '../models/cars/spec.ts'
 import { angleDiff, clamp, dist2, ease, mix, randomSequence, type Vec } from '../math.ts'
-import { laneCount, ONE, LINK, roadClass, Roads, drivable } from '../world/roads.ts'
+import { dubrovskayaStop, laneCount, ONE, LINK, roadClass, Roads, drivable } from '../world/roads.ts'
 import { drivingOffset } from '../world/route.ts'
 import {laneBlend,stepDriverContact} from './car-contact.ts'
 import {BusService} from './buses.ts'
@@ -294,8 +294,9 @@ export class Traffic {
       const desired=speeds[roadClass(g.attr[edge])]*c.cruise*(c.patrol?1.45:1)
       let target=Math.min(body.limit,desired)
       if(red&&!c.patrol){
-        if(stop){
-          const clear=stop.line-c.done-body.l-.85
+        const setback=!paint&&node===g.b[edge]?dubrovskayaStop(g,edge):0
+        if(stop||setback){
+          const clear=(stop?stop.line:g.len[edge]-setback)-c.done-body.l-.85
           if(clear> -1.5)target=Math.min(target,clear<=0?0:Math.min(clear*1.15,Math.sqrt(13*clear)))
         }else if(body.remaining>3)target=Math.min(target,Math.max(0,(body.remaining-7)*1.15))
       }

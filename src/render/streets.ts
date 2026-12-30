@@ -9,11 +9,12 @@ import {tube} from './tunnel.ts'
 import {joint,lip} from '../world/portals.ts'
 import {ground} from '../world/relief.ts'
 import {curbOverlaps} from '../world/curbs.ts'
+import {dubrovkaPassage} from '../world/dubrovka-streets.ts'
 import {drape,projected,type Point} from './surface.ts'
 import {inPassage} from '../world/portico.ts'
 import { clamp, randomSequence, type Vec } from '../math.ts'
 import {parkingKey} from '../net/protocol.ts'
-import { BRIDGE, laneCount, LINK, ONE, PAVED, QUIET, roadClass, Roads, TRAM, TUNNEL } from '../world/roads.ts'
+import { BRIDGE, dubrovskayaStop, laneCount, LINK, ONE, PAVED, QUIET, roadClass, Roads, TRAM, TUNNEL } from '../world/roads.ts'
 import { paints, type CarKind } from '../models/cars/spec.ts'
 import type { PropKind } from '../models/street.ts'
 import { ringEdge } from '../world/places.ts'
@@ -154,7 +155,10 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
   if(paint?.fills)for(const p of paint.fills)b.disk(p.x,.061,p.z,p.r,surface,ASPHALT,14,10)
   const startCross=!paint&&!!g.pointFlags[a] && len>aTrim+7 && !freeway && !bridge && !tunnel
   const endCross=!paint&&!!g.pointFlags[c] && len>cTrim+7 && !freeway && !bridge && !tunnel && (g.degree(c)>2 || !one)
-  const begin=paint?.start??(aTrim+(startCross?5:0)),end=len-(paint?.finish??(cTrim+(endCross?5:0)))
+  const begin=paint?.start??(aTrim+(startCross?5:0)),decorEnd=len-(paint?.finish??(cTrim+(endCross?5:0)))
+  // Сдвигаем разметку и сигнал, сохраняем маршруты пешеходов и ключи стоянки.
+  const setback=endCross?dubrovskayaStop(g,i):0
+  const end=setback?len-setback-.15:decorEnd
   // Вершины асфальта остаются общими с соседними звеньями. Для прямой
   // передаём номер полосы и расстояние между зонами пересечений.
   const stripe=paint?MARKING:GRAIN
@@ -277,7 +281,11 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
     if(paint.marks&8)stop(end+.17,-1,true)
   }else{
     if(startCross){zebra(aTrim+2.25);stop(aTrim+4.85,1,g.pointFlags[a]===1)}
-    if(endCross){zebra(len-cTrim-2.25);stop(len-cTrim-4.85,-1,g.pointFlags[c]===1)}
+    if(endCross){
+      const line=len-(setback||cTrim+4.85)
+      zebra(line+2.6)
+      stop(line,-1,g.pointFlags[c]===1)
+    }
   }
 
   const entries=!bridge&&!tunnel?g.courts?.entries.get(i):undefined
@@ -474,7 +482,7 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
         }
       }
     }
-    if(len>18 && end-begin>13) {
+    if(len>18 && decorEnd-begin>13) {
       // Места уличных предметов задаёт архив. Пропускаем прежние выборы
       // положения, типа и щита, чтобы не менять ключи припаркованных машин.
       rnd()
@@ -482,15 +490,15 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
       if(main)rnd()
       if(!alley && rnd()<.78) {
         const d=s*(half+1.1+rnd()*1.75)
-        const p=outside(begin+1,d,.3),q=outside(end-1,d,.3)
+        const p=outside(begin+1,d,.3),q=outside(decorEnd-1,d,.3)
         if(!paint && p && q && outside(len*.5,d,.3))decor.walks.push({a:p,b:q,style:1+Math.floor(rnd()*7),phase:rnd()})
       }
-      if(rnd()<(kind>=4?.74:.33)) {
+      if(rnd()<(kind>=4?.74:.33)&&!dubrovkaPassage(g,i)) {
         const shift=half+(main?1.15:.45)
         // Сохраняем ключи стоянки за переходом. Пропущенное место
         // тоже расходует свои случайные числа для второй стороны.
         const parking=paint?.crossing
-        for(let j=(parking?.parkFrom??begin)+4.3;j<(parking?.parkTo??end)-3;j+=6.2) {
+        for(let j=(parking?.parkFrom??begin)+4.3;j<(parking?.parkTo??decorEnd)-3;j+=6.2) {
           if(rnd()<.4)continue
           const d=s*shift
           const p=outside(j,d,1.04)
