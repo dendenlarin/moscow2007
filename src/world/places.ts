@@ -157,7 +157,7 @@ const locations = {
   south: ['МКАД · юг',55.575,37.65,'МКАД'],
   vnukovo: ['Внуково',55.60528,37.28978,'Внуковское шоссе'],
   zelenograd: ['Зеленоград',55.991,37.207,'Центральный проспект'],
-  butovo: ['Южное Бутово',55.548,37.552,'Южнобутовская улица'],
+  butovo: ['Южное Бутово',55.5449,37.5457,'Южнобутовская улица'],
 } as const
 export type PlaceId = keyof typeof locations
 const views:Partial<Record<PlaceId,Landmark>>={square:founder,...academic,...petroDistrict,...sadovoe,...towers,...north,...centre,...business,...sport,...ring,...waterViews,...ports,
