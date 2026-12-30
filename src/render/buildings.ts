@@ -16,6 +16,7 @@ import {kanatchikovoHome} from './kanatchikovo-homes.ts'
 import {kotlovkaEastBuilding} from './kotlovka-east.ts'
 import {courtyardPassages} from './courtyard-passages.ts'
 import {frontage,storefronts} from './storefronts.ts'
+import {institute} from './vavilova-32.ts'
 import {dubrovkaThree} from './dubrovka-three.ts'
 import {babushkinaHouse} from './babushkina.ts'
 import {dietBlock} from './cheryomushkinskaya-11.ts'
@@ -226,6 +227,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   }
   if(slab(b,f,plates))return true
   if(schoolLaneHall(b,f,!!plates))return true
+  if(institute(b,f,plates))return true
   if(novoBuilding(b,f,plates))return true
   if(flags&GARAGE)garageRows(b,f,plates,world)
   else if(flags&EDUCATION){
