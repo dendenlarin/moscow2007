@@ -107,8 +107,8 @@ export class Roads {
       this.edges[positions[a[i]]++] = i
       this.edges[positions[b[i]]++] = i
     }
-    // Ограничения на двух односторонних подходах. Другие въезды в тот
-    // же узел сохраняют все свои повороты. Источники в academic-southwest.md.
+    // Только конкретный односторонний подход. Другие въезды в этот узел
+    // сохраняют свои повороты. На конце строки указан номер отношения OSM.
     const straight=(from:number,to:number,across:number,left:number,cx:number,cz:number)=>{
       const via=b[from]
       if(via===a[to]&&via===b[across]&&via===a[left]&&attr[from]&ONE&&attr[to]&ONE&&
@@ -116,6 +116,8 @@ export class Roads {
     }
     straight(279158,279159,279269,278838,-3570.6,8007.6) // 349434, площадь Иосипа Броз Тито
     straight(279419,279406,280901,278917,-3054.2,8343.8) // 368271, Нахимовский проспект
+    straight(44008,195431,255917,255918,2744.8,3605.8) // 194646, Велозаводская
+    straight(255917,255918,44008,195431,2744.8,3605.8) // 350239, Восточная
     if(access)this.courts=new Courtyards(this,access)
   }
 

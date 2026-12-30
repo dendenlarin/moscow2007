@@ -1,4 +1,6 @@
 import {decodeFeature,HOUSE,type Feature} from './tiles.ts'
+import type {AddressRow} from './addresses.ts'
+import {RESIDENTIAL,SCHOOL,STUDY} from './houses.ts'
 
 export type DubrovkaHome={
   way:number;street:string;no:string;year:number;levels:number;height:number
@@ -33,7 +35,61 @@ export const isDubrovkaThree=(f:Feature)=>sameDubrovkaHome(f,three)
 const annexes=new WeakSet<Feature>()
 export const dubrovkaAnnex=(f:Feature)=>annexes.has(f)
 
+const dubrovskaya='1-я Дубровская улица',melnikova='улица Мельникова'
+// Сверенный адрес сам по себе не даёт оснований добавлять растения во дворе.
+const housingFlags=()=>RESIDENTIAL|STUDY
+
+// У дома 6Б в марте 2010 года указан номер и код КЛАДР улицы 77000000000016600.
+// У дома 12 в апреле заменён «??». В июне у обоих подтверждено жилое назначение.
+// При исправлении номера оставляем те же узлы плана декабря 2009 года.
+function dubrovkaNumbers(layers:(Feature|undefined)[][]){
+  const archive=layers[0],six=archive?.[87],twelve=archive?.[122]
+  if(six?.kind===HOUSE&&!six.house&&six.seed===(30144908&65535)&&six.p.length===12&&
+    Math.hypot(six.x-2998.1,six.z-2606.35)<.05){
+    six.house={street:dubrovskaya,no:'6Б',flags:housingFlags(),year:0,levels:0,roof:0,material:0,walls:0,cover:0}
+  }
+  if(twelve?.kind===HOUSE&&twelve.seed===(31125941&65535)&&twelve.p.length===16&&
+    twelve.house?.street===dubrovskaya&&twelve.house.no==='??'&&Math.hypot(twelve.x-3211.25,twelve.z-2911.7)<.05){
+    twelve.house.no='12'
+    twelve.house.flags|=housingFlags()
+  }
+  // 30817446 попал также во второй слой со сдвигом на семь метров.
+  const original=archive?.[120],copy=layers[1]?.[238]
+  if(original?.kind===HOUSE&&copy?.kind===HOUSE&&original.seed===(30817446&65535)&&
+    copy.seed===original.seed&&original.house?.street===melnikova&&copy.house?.street===melnikova&&
+    original.house.no==='17C1'&&copy.house.no==='17 с1'&&
+    Math.hypot(original.x-3113.55,original.z-2808.95)<.05&&Math.hypot(copy.x-3112.55,copy.z-2802)<.05)copy.kind=-1
+}
+
+export function dubrovkaRows(street:string,rows:AddressRow[]):AddressRow[]{
+  if(street===melnikova&&rows.some(([no,x,z])=>no==='17C1'&&x===3114&&z===2809))
+    return rows.filter(([no,x,z])=>no!=='17 с1'||x!==3113||z!==2802)
+  if(street!==dubrovskaya)return rows
+  const at=rows.findIndex(([no,x,z])=>no==='??'&&x===3212&&z===2913)
+  if(at<0)return rows
+  const fixed=rows.filter((_,i)=>i!==at)
+  if(!fixed.some(row=>row[0]==='12'))fixed.push(['12',3212,2913,0,0,housingFlags(),0])
+  if(!fixed.some(row=>row[0]==='6Б'))fixed.push(['6Б',2995,2606,0,0,housingFlags(),0])
+  const i=fixed.findIndex(([no,x,z])=>no==='16'&&x===3243&&z===2965)
+  if(i>=0){
+    fixed[i]=[...fixed[i]]
+    fixed[i][5]|=SCHOOL
+  }
+  return fixed
+}
+
+// Школа № 1274. Узел 335113556 v3 от 26.01.2009 находится внутри
+// корпуса 30370826 v8 от 20.11.2009. Место входа и число этажей неизвестны.
+const school16:DubrovkaHome={
+  way:30370826,street:dubrovskaya,no:'16',x:3242.5,z:2965.9,year:1955,levels:0,height:22,doors:[],
+  outline:[3236.6,2960.4,3229.6,2964.7,3223.1,2951.3,3241.4,2941,
+    3261.9,2979.8,3243.2,2990.8,3237.6,2979.8,3243.8,2975.7]
+}
+
 export function dubrovkaPlan(layers:(Feature|undefined)[][]){
+  dubrovkaNumbers(layers)
+  const school=layers[0]?.[147]
+  if(school?.house&&sameDubrovkaHome(school,school16))school.house.flags|=SCHOOL
   const home=layers[2]?.[9]
   if(!home||!isDubrovkaThree(home))return
   // Размеры по четырём углам 1346861105 в дециметрах, высота условная.
