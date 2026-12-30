@@ -196,11 +196,16 @@ function gate(b:Batch){
   a.panel(x(2.9),0,.05,.75,3.3,0x7d3a35)
 }
 
-function plain(a:Elevation,w:number,h:number,near:boolean){
+function plain(a:Elevation,w:number,h:number,near:boolean,end:boolean){
   // Стены вне кадра: те же материалы и окна крыла парами, условно.
   a.panel(0,.75,0,w,h-.75,wall,GRAIN,w/2.6,7)
   a.panel(0,-.7,.03,w,1.45,plinth)
   a.box(0,h-.12,.05,w,.2,.3,0x9a937d)
+  if(end){
+    // В торце южного крыла видны два узких окна верхнего ряда, ниже его закрывает соседний дом.
+    for(const s of [4.5,9.5])a.panel(s-w/2,rows[3],.03,.5,2.1,0x4b4c4e)
+    return
+  }
   if(w<9)return
   const n=Math.floor(w/5.6),step=w/n
   if(!near)return distant(a,w,2*n)
@@ -235,7 +240,7 @@ export function academyGarage(b:Batch,f:Feature,plates?:Address[]){
   // Остальные стены идут по карте, фасад к улице уже собран выше.
   eachWall(b,f.p,(a,w,i)=>{
     const k=i/2
-    if(k>=17&&k<=26)plain(a,w,k>=20&&k<=22?garage.hall:garage.wing,near)
+    if(k>=18&&k<=27)plain(a,w,k>=20&&k<=22?garage.hall:garage.wing,near,k===18)
   })
   const crown:Point[]=[[23.4,27.2],[-26.1,27.1],[-47.4,17.5],[-44.5,.6],[-43.3,-37.1],[46.7,-35.8],[46.2,2],[45.9,17.6]]
   b.walls(flat(crown),lip,garage.hall-lip,wall,GRAIN,2.6,2)
