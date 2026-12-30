@@ -15,7 +15,7 @@ const close=(a:number,b:number,eps=1e-6)=>assert.ok(Math.abs(a-b)<eps,a+' ≠ '+
 test('Оси платформ по локальной карте, глубина от рельефа и независимость от высотного нуля',()=>{
   assert.deepEqual(metro.stations.map(s=>[s.id,s.depth,s.entrances.length]),[
     ['tretyakovskaya',46,1],['oktyabrskaya',50,1],['shabolovskaya',46.5,1],
-    ['leninsky',16,2],['akademicheskaya',8.5,8],['profsoyuznaya',7,6],
+    ['leninsky',16,4],['akademicheskaya',8.5,8],['profsoyuznaya',7,6],
     ['cheryomushki',8.5,8],['kaluzhskaya',10,10],['belyaevo',12,8],['konkovo',10.6,10],
     ['teplystan',10.5,9],['yasenevo',9.5,8],['novoyasenevskaya',7,2],
     ['altufyevo',9,8],['bibirevo',9.5,6],['otradnoe',9,8],['vladykino',10.5,2],
@@ -51,11 +51,13 @@ test('Каждый вход соответствует точке карты, в
       if(kind===14)nodes.add([seed,(20480*i+x)/10,(20480*j+z)/10].join())
     }
   }
-  assert.equal(new Set(metro.entrances.map(e=>e.id)).size,117)
+  assert.equal(new Set(metro.entrances.map(e=>e.id)).size,119)
   for(const e of metro.entrances){
     // Для сгруппированных маршей и смещённого входа Третьяковской
     // сверка с архивом есть в тестах соответствующих участков.
-    if([ok,sh,len,ak,prof].some(s=>s.id===e.station))assert.ok(nodes.has([e.seed,e.x,e.z].join()),e.id)
+    if(e.station==='leninsky'&&e.seed>=65536){
+      assert.ok(metro.entrances.some(v=>v.station===e.station&&v.seed===e.seed-65536))
+    }else if([ok,sh,len,ak,prof].some(s=>s.id===e.station))assert.ok(nodes.has([e.seed,e.x,e.z].join()),e.id)
     assert.equal(metro.entrance(e.x,e.z),e)
     assert.equal(metro.exit(e.inside.x,e.inside.z),e)
     const {x,y,z}=e.outside

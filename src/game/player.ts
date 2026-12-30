@@ -21,6 +21,7 @@ import { clearContact, collideCar, contactMotion, stepParkedContact, writeContac
 type Barrier=Pick<Coach,'x'|'y'|'z'|'d'|'w'|'ux'|'uz'|'heading'|'speed'>
 
 export interface Street {
+  readyAt?:(p:Vec)=>boolean
   parked:Parked[]
   obstacles:Block[]
 }
@@ -59,6 +60,7 @@ export class Player {
   private screenRoad=''
   private readonly city:CityData
   readonly roads:Roads
+  onFootStep?:(x:number,z:number,y:number)=>boolean
   onBump?:(msg:Bump)=>void
   events: {message:(s:string)=>void;hit:(strength:number)=>void;reward:()=>void}={message:()=>{},hit:()=>{},reward:()=>{}}
 
@@ -351,8 +353,11 @@ export class Player {
     this.wanted=Math.max(0,this.wanted-dt)
     m.lastImpact=0
     const x0=m.x,z0=m.z,y0=m.y
-    if(this.walking)m.walk(input,camYaw,dt)
-    else m.drive(input,this.car.kind,dt,this.offRoad,wet,
+    if(this.walking){
+      m.walk(input,camYaw,dt)
+      // Порог проходится до разрешения контакта с наружной стеной.
+      if((x0!==m.x||z0!==m.z)&&this.onFootStep?.(x0,z0,y0))return
+    }else m.drive(input,this.car.kind,dt,this.offRoad,wet,
       grade(m.x,m.z,Math.sin(m.heading),-Math.cos(m.heading),4,g,m.y)+
       (crossingPose(g,m.x,m.z,m.heading,this.car.kind)?.rise??0))
     const [minX,minZ,maxX,maxZ]=g.meta.bounds

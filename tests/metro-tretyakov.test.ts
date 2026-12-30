@@ -177,8 +177,9 @@ test('Атлас не предлагает пересадок, нужный бо
   const signs={put(_x:number,_y:number,_z:number,_turn:number,_w:number,_h:number,text:string,bg?:string,ink?:string){
     if(text==='К ПОЕЗДАМ  →'&&_turn===-Math.PI/2){
       const e=tr.entrances[0],start=local(e.inside)
-      assert.ok(_x-start.x>3&&_x-start.x<4&&Math.abs(_z-start.z)<.01)
-      assert.ok(_y<e.inside.y+1.58&&_y>e.inside.y+.38)
+      // Табличка висит за нижней ступенью, под перекрытием перехода.
+      assert.ok(_x-start.x>9.36&&_x-start.x<10.5&&Math.abs(_z-start.z)<.01)
+      assert.ok(_y<e.inside.y-1.6&&_y>e.inside.y-2.6)
       atStreet=true
     }
     labels.add([text,bg,ink].join('|'))

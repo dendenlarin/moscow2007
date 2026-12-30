@@ -18,7 +18,7 @@ test('На схеме метро доступны все действующие 
     assert.equal(line.number,'М'+n)
     assert.equal(line.stops.length,entries.length)
     assert.equal(line.stops.filter(s=>!s.entrance).length,stations.length)
-    for(const entry of entries)assert.ok(line.stops.some(s=>distance(entry,s)<.01&&s.label===entry.name&&s.station===entry.station))
+    for(const entry of entries)assert.ok(line.stops.some(s=>distance(entry.outside,s)<.01&&s.label===entry.name&&s.station===entry.station))
     for(const s of metro.stations)assert.equal(line.path.some(p=>distance(p,s)<.01),s.line===n)
   }
 })

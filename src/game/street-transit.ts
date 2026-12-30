@@ -21,18 +21,26 @@ export class StreetTransit {
    * Вызывается при выходе, для точки старта и у открытых дверей посреди улицы. */
   sidewalk=(x:number,z:number,nearY:number)=>{
     const y=ground(x,z)+.09
-    const {hero,world,street,traffic}=this,r=.4
-    if(Math.abs(y-nearY)>.8||!clearOfRoads(hero.roads,x,z,r)||world.onTrack(x,z,.6)||
-      !world.readyAround({x,z},1)||world.blocked(x,z,r)||world.has(x,z,WATER)||parapet(x,z,r))return
-    for(const b of street.obstacles)if(collideBox(probe,x,z,r,b))return
+    if(Math.abs(y-nearY)>.8||!clearOfRoads(this.hero.roads,x,z,.4)||this.world.onTrack(x,z,.6)||
+      this.blocked(x,z,.4))return
+    return y
+  }
+
+  doorBlocked=(x:number,z:number,r:number)=>
+    this.street.readyAt!==undefined&&!this.street.readyAt({x,z})||this.blocked(x,z,r)
+
+  blocked=(x:number,z:number,r:number)=>{
+    const {hero,world,street,traffic}=this,y=ground(x,z)+.09
+    if(!world.readyAround({x,z},1)||world.blocked(x,z,r)||world.has(x,z,WATER)||parapet(x,z,r))return true
+    for(const b of street.obstacles)if(collideBox(probe,x,z,r,b))return true
     for(const list of [traffic.trams.cars,traffic.buses.cars])for(const v of list)
-      if(Math.abs(y-v.y)<2.4&&dist2(v,{x,z})<105&&collideBox(probe,x,z,r,v))return
+      if(Math.abs(y-v.y)<2.4&&dist2(v,{x,z})<105&&collideBox(probe,x,z,r,v))return true
     for(const list of [traffic.cars,street.parked,hero.emptyCars])for(const v of list){
       if((x-v.x)**2+(z-v.z)**2>65||('active' in v?!v.active:hero.taken.has(v.key)))continue
       const {width:w,length:d}=CAR_SIZE[v.kind]
-      if(collideBox(probe,x,z,r,{x:v.x,z:v.z,heading:v.heading,w,d}))return
+      if(collideBox(probe,x,z,r,{x:v.x,z:v.z,heading:v.heading,w,d}))return true
     }
-    return y
+    return false
   }
 
   frame(p:TransitFrame){

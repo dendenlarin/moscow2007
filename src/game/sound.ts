@@ -1,13 +1,16 @@
 import type {TransitRide} from './transit.ts'
 import {tune} from './radio.ts'
 import { binary } from '../assets.ts'
-import { clamp, distance } from '../math.ts'
+import { clamp, distance, type Vec } from '../math.ts'
 import type { Player } from './player.ts'
 import type { Traffic } from './traffic.ts'
 import type { Settings } from './save.ts'
 
 type Layer={gain:GainNode;src:AudioBufferSourceNode}
 type Effect={gain:GainNode;osc:OscillatorNode}
+type Ship=Vec&{slow:boolean;distance:number}
+// Дальше двигатель теплохода не слышен, и его источники остановлены.
+const shipRange=190
 const set=(a:AudioParam,v:number,t:number,d=.055)=>a.setTargetAtTime(v,t,d)
 
 export class Sound {
@@ -16,6 +19,7 @@ export class Sound {
   private engine?:Layer
   private city?:Layer
   private rail?:{wheels:Layer;motor:Effect;pan:StereoPannerNode;x:number;z:number;doors:number}
+  private boat?:{engine:Effect;exhaust:Layer;wake:Layer;pan:StereoPannerNode}
   private wind!:GainNode
   private gravel!:GainNode
   private siren!:Effect
@@ -133,7 +137,7 @@ export class Sound {
     const silent=s.muted||this._paused
     const effects=silent?0:s.volume
     const radio=silent||!this.inCar||!s.station?0:s.radioVolume
-    if(!effects)this.stopRail()
+    if(!effects){this.stopRail();this.stopBoat()}
     set(this.effects.gain,effects,t,.018)
     set(this.radio.gain,radio*.37,t,.035)
     if(!radio){
@@ -174,6 +178,32 @@ export class Sound {
     this.rail.motor.osc.stop()
     this.rail.pan.disconnect()
     this.rail=undefined
+  }
+  private stopBoat(){
+    if(!this.boat)return
+    this.boat.engine.osc.stop()
+    this.boat.exhaust.src.stop()
+    this.boat.wake.src.stop()
+    this.boat.pan.disconnect()
+    this.boat=undefined
+  }
+  /** Синтезированный дизель и вода за кормой. Звучит только ближайшее судно. */
+  private river(hero:Player,ship:Ship|undefined,yaw:number,t:number){
+    if(!ship||ship.distance>=shipRange||hero.inMetro||this.settings.muted||!this.settings.volume)return this.stopBoat()
+    if(!this.boat){
+      const pan=this.ctx!.createStereoPanner()
+      pan.connect(this.effects)
+      this.boat={engine:this.tone('triangle',62,0,pan),exhaust:this.rumble(124,1.4,0,pan),wake:this.rumble(690,.6,0,pan),pan}
+    }
+    const {engine,exhaust,wake,pan}=this.boat,m=hero.motion
+    const level=(1-ship.distance/shipRange)**2*(hero.walking?1:.6)
+    const side=((ship.x-m.x)*Math.cos(yaw)+(ship.z-m.z)*Math.sin(yaw))/Math.max(ship.distance,20)
+    const beat=1+.22*Math.sin(t*(ship.slow?11:17))
+    set(pan.pan,side*.7,t,.12)
+    set(engine.osc.frequency,ship.slow?47:62,t,.6)
+    set(engine.gain.gain,level*.062*beat,t,.03)
+    set(exhaust.gain.gain,level*.45*beat,t,.03)
+    set(wake.gain.gain,level*(ship.slow?.03:.095),t,.4)
   }
   private passing(hero:Player,traffic:Traffic,yaw:number,t:number){
     const c=this.ctx!,m=hero.motion
@@ -239,7 +269,7 @@ export class Sound {
     }
     rail.doors=doors
   }
-  update(hero:Player,traffic:Traffic,horn:boolean,wet:number,yaw=hero.motion.heading,ride?:TransitRide){
+  update(hero:Player,traffic:Traffic,horn:boolean,wet:number,yaw=hero.motion.heading,ride?:TransitRide,ship?:Ship){
     const c=this.ctx
     if(!c||this._paused)return
     const t=c.currentTime
@@ -247,6 +277,7 @@ export class Sound {
     this.lastTick=t
     if(hero.inMetro){this.subway(ride,t);wet=0}
     else if(this.rail||traffic.trams.cars.length)this.passing(hero,traffic,yaw,t)
+    this.river(hero,ship,yaw,t)
     const m=hero.motion
     const v=Math.min(1,Math.abs(m.speed)*.022)
     const driving=!hero.walking

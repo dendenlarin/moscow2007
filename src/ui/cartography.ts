@@ -298,12 +298,13 @@ export class Mini {
       const length=ride.train.tunnel.length,d=ride.train.state(trip.ride.elapsed).distance
       c.textAlign='center'
       c.font='800 16px '+font
-      c.fillStyle='#ffae54';c.fillText('ЛИНИЯ  6',0,-43)
+      const orange=ride.train.from.line===6,ink=orange?'#ff9f3b':'#bfcad2'
+      c.fillStyle=ink;c.fillText('ЛИНИЯ  '+ride.train.from.line,0,-43)
       c.fillStyle='#fff3db';c.font='800 25px '+font
       c.fillText(formatDistance(length-d),0,-5)
-      c.fillStyle='#705034';c.fillRect(-67,23,134,6)
-      c.fillStyle='#ff9f3b';c.fillRect(-67,23,134*d/length,6)
-      for(const x of [-67,67])dot(c,x,26,6,'#ff9f3b',2)
+      c.fillStyle=orange?'#705034':'#48515a';c.fillRect(-67,23,134,6)
+      c.fillStyle=ink;c.fillRect(-67,23,134*d/length,6)
+      for(const x of [-67,67])dot(c,x,26,6,ink,2)
       dot(c,-67+134*d/length,26,8,'#fff5cf',2)
       c.fillStyle='#d3d9d9';c.font='700 14px '+font
       c.fillText('до станции',0,57)
@@ -354,6 +355,10 @@ export class Mini {
       const base=this.bed.getContext('2d')!
       base.setTransform(2,0,0,2,320,320)
       this.atlas.base(base,this.center,320,320,scale,true)
+      if(hero.walking)for(const d of this.atlas.trip.paths.doors)if(dist2(d,this.center)<144**2){
+        // Красная точка у верхней ступени. Рисуем только при обновлении подложки.
+        dot(base,(d.x-p.x)*scale,(d.z-p.z)*scale,4.2,'#ee4935',1.6)
+      }
     }
     ctx.setTransform(2,0,0,2,190,190)
     ctx.save()
