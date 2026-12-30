@@ -9,6 +9,7 @@ import {kedrovaHouse} from './kedrova-six.ts'
 import {northBuilding} from './petro-north.ts'
 import {petroBuilding} from './petro.ts'
 import {kiosk} from './kiosks.ts'
+import {kapitoly} from './kapitoly.ts'
 import {academicOffice} from './academic-offices.ts'
 import {heroesMuseum} from './heroes-museum.ts'
 import {sevastopolets} from './sevastopolets.ts'
@@ -207,7 +208,7 @@ function skybridge(b:Batch,f:Feature){
 }
 
 export function farBuilding(b:Batch,f:Feature,world?:CityData) {
-  if(custom(f))return
+  if(custom(f)||kapitoly(b,f))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f)
   if(cheryomushkiBuilding(b,f)||rioMall(b,f))return
@@ -230,7 +231,7 @@ function skyline(b:Batch,f:Feature){
 }
 
 export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?:CityData) {
-  if(custom(f))return
+  if(custom(f)||kapitoly(b,f,plates))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f,plates)
   if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates))return
