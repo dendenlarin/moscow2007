@@ -10,7 +10,7 @@ import {northRows,northStop} from './academic-north.ts'
 import {simonovskyAddress} from './simonovsky-val.ts'
 import {drivable, LINK, ONE, TUNNEL, type Roads} from './roads.ts'
 import {novoRows} from './cheryomushki-south-03.ts'
-import {AGES_YEAR,AGES_FLOORS,APPROX,CITY_YEAR, DISPUTED, EDUCATION, HAS_HEIGHT, STUDY, WORKSITE, outlineYear,type DesignInfo} from './houses.ts'
+import {AGES_YEAR,AGES_FLOORS,APPROX,CITY_YEAR, DISPUTED, EDUCATION, HAS_HEIGHT, PLAN_2012, STUDY, WORKSITE, outlineYear,type DesignInfo} from './houses.ts'
 
 export type AddressRow=[string,number,number,number,number,number,number,string?,number?,number?,number?]
 type Source=[street:string,rows:AddressRow[]][]
@@ -131,6 +131,7 @@ export function evidence(h:AddressInfo){
   if(h.levels)facts.push(h.flags&STUDY && h.street==='Тверская улица' && h.no==='15'?'7–9 эт.':h.levels+' эт.')
   if(h.flags&HAS_HEIGHT)facts.push(Number(h.height.toFixed(1))+' м')
   const note=['Контур '+outlineYear(h.flags)]
+  if(h.flags&PLAN_2012)note.push('Этажность по карте 2012 г.')
   if(h.flags&CITY_YEAR)note.push('Год по перечню 2014 г.')
   else if(h.flags&STUDY)note.push('Сверено по адресу')
   if(h.flags&(AGES_YEAR|AGES_FLOORS))note.push('how-old-is-this.house')
