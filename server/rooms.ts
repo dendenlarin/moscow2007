@@ -34,6 +34,31 @@ const send=(s:WebSocket|undefined,message:Update)=>{
 const member=({id,slot,name,socket,driver}:Peer):Member=>({id,slot,name,online:!!socket,driver})
 const resting=(p:Peer,now:number)=>!!(p.pose.f&bitAway)||now-p.last>2500
 const visiblePose=(peer:Peer,now:number):[number,Pose]=>[peer.id,now-peer.last<600?peer.pose:{...peer.pose,f:peer.pose.f|bitAway}]
+
+// movers идёт в порядке выдачи id. Равный по дальности кандидат остаётся
+// за тем, кто вошёл раньше. Для каждого игрока храним не более десяти мест.
+function closest(peer:Peer,movers:Peer[],scores:number[]){
+  const near:Peer[]=[],p=peer.pose
+  for(const q of movers){
+    if(q===peer||((p.f^q.pose.f)&bitMetro))continue
+    const d=dist2(p,q.pose)
+    if(d>cityRange**2)continue
+    const key=q.id===peer.driver?-1:d
+    if(near.length===cityNeighbors&&key>=scores[cityNeighbors-1])continue
+    let j=Math.min(near.length,cityNeighbors-1)
+    while(j>0&&scores[j-1]>key){
+      scores[j]=scores[j-1]
+      near[j]=near[j-1]
+      j--
+    }
+    scores[j]=key
+    near[j]=q
+  }
+  // Перестановка по расстоянию не меняет состав и не требует повторно слать имена.
+  if(near.length>1)near.sort((a,b)=>a.id-b.id)
+  return near
+}
+
 const occupied='Сервер занят. Попробуй позже'
 const validPoint=(p:Vec)=>!!p && Number.isFinite(p.x) && Number.isFinite(p.z) &&
   p.x>=-32768 && p.x<=22528 && p.z>=-32768 && p.z<=28672
@@ -361,20 +386,13 @@ class Room {
     const riders=new Map<number,Peer>()
     for(const rider of peers)if(rider.driver)riders.set(rider.driver,rider)
     const cars=new Map<Driver,TrafficFrame>()
+    const scores:number[]=[]
     for(const peer of peers){
       const {socket,pose:p}=peer
       const slow=idle||!peer.driver&&resting(peer,now)&&!(p.f&bitTransit)
       const elapsed=now-peer.sentAt
       if(!socket||!writable(socket)||elapsed<(slow?950:90))continue
-      // Один проход по небольшому списку водителей. Даже в толпе сохраняем
-      // свою машину у пассажира и рисуем её один раз у каждого наблюдателя.
-      const near=movers.filter(q=>q!==peer&&!((p.f^q.pose.f)&bitMetro)&&dist2(p,q.pose)<=cityRange**2)
-      if(near.length>cityNeighbors){
-        const rank=(q:Peer)=>q.id===peer.driver?-1:dist2(p,q.pose)
-        near.sort((a,b)=>rank(a)-rank(b)||a.id-b.id)
-        near.length=cityNeighbors
-        near.sort((a,b)=>a.id-b.id)
-      }
+      const near=closest(peer,movers,scores)
       const poses=near.map(q=>visiblePose(q,now))
       if(!peer.driver)near.push(peer)
       const view=near.map(q=>q.id+'_'+(riders.get(q.id)?.id??0)).join(',')

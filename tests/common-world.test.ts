@@ -185,6 +185,23 @@ test('Совместная поездка в паркинге, один води
   assert.deepEqual(out.poses.find(([id])=>id===b.id)?.[1],{...start,z:3,y:-3.9,f:bitFoot})
 })
 
+test('Ближайшие водители совпадают с полной сортировкой, включая равные расстояния и два уровня',t=>{
+  const {join,tick}=harness(t,{maxClients:64})
+  const players=Array.from({length:64},(_,i)=>{
+    const x=(i%8-4)*16,z=(Math.floor(i/8)-4)*16,metro=i%5===1
+    const wire=join(hello({...start,x,z,f:metro?bitFoot|bitMetro:0}))
+    return {wire,id:wire.id,x,z,metro}
+  })
+  tick(50)
+  for(const p of players){
+    const distance=(q:typeof p)=>(p.x-q.x)**2+(p.z-q.z)**2
+    const ids=players.filter(q=>q!==p&&q.metro===p.metro&&distance(q)<=cityRange**2)
+      .sort((a,b)=>distance(a)-distance(b)||a.id-b.id)
+      .slice(0,cityNeighbors).map(q=>q.id).sort((a,b)=>a-b)
+    assert.deepEqual(p.wire.last('frame').poses.map(([id])=>id),ids)
+  }
+})
+
 test('В плотной группе приоритет у своего водителя. Снимки ограничены, очередь не растёт',t=>{
   const {join,tick,simulate}=harness(t)
   const passenger=join(hello({...start,f:bitFoot}))
