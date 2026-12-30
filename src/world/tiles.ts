@@ -1,6 +1,8 @@
 import {leninskySite} from './leninsky.ts'
 import {kotlovkaEast} from './kotlovka-east.ts'
 import {profQuarterWalks} from './prof-quarter.ts'
+import {novoQuarter} from './cheryomushki-south-03.ts'
+import {cheryomushkiSouth} from './cheryomushki-south.ts'
 import {dubrovkaPlan} from './dubrovka-plan.ts'
 import {simonovskyHouses} from './simonovsky-val.ts'
 import {gagarinWalks} from './gagarin-block.ts'
@@ -229,7 +231,11 @@ export class CityData {
       moskvaStoreProfile(layers[0]?.[24])
       gagarinWalks(layers)
     }
-    if(file==='-2_4')layers.push(profQuarterWalks(layers))
+    if(file==='-2_4'){
+      cheryomushkiSouth(layers)
+      novoQuarter(layers)
+      layers.push(profQuarterWalks(layers))
+    }
     if(file==='-2_-5'){
       alignPetroNorth(layers)
       layers.push(petroPaths(PATH))
