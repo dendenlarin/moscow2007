@@ -53,7 +53,8 @@ test('РИО собирается по контуру дома 1 и стоит �
     }
   }
   assert.ok(far.size<near.size*.25,'дальний план проще: '+far.size+' '+near.size)
-  assert.ok(plates.some(p=>p.name.includes('НАШ ГИПЕРМАРКЕТ')))
+  // Места вывесок арендаторов на фасаде не подтверждены, есть только буквы на крыше.
+  assert.equal(plates.length,0)
 })
 test('Стоянка РИО не заходит на дороги и в дома, детали не повторяются',async()=>{
   const {w}=await site(),all=parking(w)

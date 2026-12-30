@@ -2,9 +2,9 @@ import { Geometry, type Point } from './geometry.ts'
 import { sign } from './atlas.ts'
 
 const iron = 0x36434a, zinc = 0xa2adb0, rim = 0xd4d8cb
-const wood = [0xae5d2c, 0xcb7f39, 0xd58d44, 0xbd6a2c, 0xd69247]
 const sides = [-1, 1]
 
+// На Пушкинской в 2009 отмечены чёрные металлические скамьи.
 export function bench(m: Geometry) {
   for (const side of sides) {
     const x = side * 0.74
@@ -17,13 +17,13 @@ export function bench(m: Geometry) {
     m.beam([x, 0.45, 0.207], [x, 0.635, 0.174], 0.05, iron)
     m.beam([x, 0.635, 0.174], [x, 0.693, 0.112], 0.062, iron)
     m.beam([x, 0.69, 0.12], [x, 0.69, -0.29], 0.065, iron)
-    m.box(x, 0.716, -0.062, 0.09, 0.033, 0.344, wood[1])
+    m.box(x, 0.716, -0.062, 0.09, 0.033, 0.344, iron)
   }
   m.box(0, 0.237, -0.195, 1.48, 0.055, 0.05, iron)
-  for (let i = 0; i < 5; i++) m.box(0, 0.477, -0.172 + i * 0.106, 1.9, 0.06, 0.094, wood[i])
+  for (let i = 0; i < 5; i++) m.box(0, 0.477, -0.172 + i * 0.106, 1.9, 0.06, 0.094, iron)
   for (let i = 0; i < 3; i++) {
     const y = 0.582 + i * 0.147, z = -0.2 - i * 0.033
-    m.box(0, y, z, 1.9, 0.127, 0.062, wood[4 - i], 0.222)
+    m.box(0, y, z, 1.9, 0.127, 0.062, iron, 0.222)
     for (const x of [-0.74, 0.74]) m.rod([x, y, z + 0.028], [x, y, z + 0.04], 0.016, iron, 6)
   }
 }

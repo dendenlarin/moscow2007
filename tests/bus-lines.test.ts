@@ -2,10 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {angleDiff,bearing,distance,gridKey} from '../src/math.ts'
 import {CAR_SIZE,shapes} from '../src/models/cars/spec.ts'
-import {PROP_SIZE} from '../src/models/street.ts'
-import {Batch} from '../src/render/batch.ts'
-import {terrain} from '../src/render/land.ts'
-import {clearOfRoads,type Decor} from '../src/render/streets.ts'
+import {collideBox} from '../src/game/physics.ts'
+import {streetObstacles} from './helpers/street-fixtures.ts'
+import {clearOfRoads} from '../src/render/streets.ts'
 import {busLines} from '../src/world/bus-lines.ts'
 import {joint} from '../src/world/portals.ts'
 import {ground} from '../src/world/relief.ts'
@@ -106,20 +105,13 @@ test('У каждой площадки справа доступен троту�
       assert.ok((f.x-p.x)*cs+(f.z-p.z)*sn>2.5)
       const advance=f.seed===26568?2.4:0
       assert.ok(Math.abs((f.x-p.x)*sn-(f.z-p.z)*cs-(bus?.332:.133)+advance)<.12)
-      const decor:Decor={props:[],cars:[],obstacles:[],plants:[],walks:[]}
-      terrain(new Batch(),decor,g,world,f)
-      const shelter=decor.props.find(p=>p.kind==='stop')
-      assert.ok(shelter,name)
-      const {width,depth}=PROP_SIZE.stop
-      const u=Math.cos(shelter.heading),v=Math.sin(shelter.heading)
+      const obstacles=streetObstacles(world,p)
       for(const door of bus?[4.551,.332,-4.449]:[.133]){
         const d=door*Math.cos(p.pitch),r=.42
         // Первые две точки выхода в TransitRide доступны и для посадки.
         const free=[1,1.5].some(gap=>{
           const side=shapes[l.kind].body/2+gap,x=p.x+d*sn+side*cs,z=p.z-d*cs+side*sn
-          const dx=x-shelter.x,dz=z-shelter.z
-          const w=Math.abs(dx*u+dz*v)-width/2,h=Math.abs(dz*u-dx*v)-depth/2
-          return Math.hypot(Math.max(0,w),Math.max(0,h))>r&&clearOfRoads(g,x,z,r)&&
+          return !obstacles.some(o=>collideBox({push(){}},x,z,r,o))&&clearOfRoads(g,x,z,r)&&
             !world.blocked(x,z,r)&&!world.onTrack(x,z,r)&&!world.onPath(x,z,r,true)&&
             !g.courts?.nearest({x,z},r)&&Math.abs(ground(x,z)+.034-p.y-door*Math.sin(p.pitch))<.8
         })
