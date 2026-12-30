@@ -79,8 +79,9 @@ await withBrowser(async open=>{
     if(first)for(const peer of [a,b]){
       await peer.waitForFunction(()=>{
         const {net,j}=window.preview
-        const t=j.places.salut.target
-        return net.pin&&Math.hypot(net.pin.x-t.x,net.pin.z-t.z)<.2&&j.route?.points.at(-1)?.edge===t.id
+        // В конечной вершине сходятся два проезда, поэтому сверяем место, а не номер.
+        const t=j.places.salut.target,end=j.route?.points.at(-1)
+        return net.pin&&Math.hypot(net.pin.x-t.x,net.pin.z-t.z)<.2&&end&&Math.hypot(end.x-t.x,end.z-t.z)<.2
       })
     }
     await a.keyboard.press('m')
