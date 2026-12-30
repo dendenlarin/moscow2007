@@ -34,6 +34,6 @@
 
 Убраны две трубы на крыше, ни на одном снимке их нет. Не показан синий световой короб на столбе у южного угла, на снимке 2007 года виден только его торец.
 
-Жилые дома станции, пакгауз, будка централизации с автосервисом и памятник железнодорожным войскам не сделаны. Соседние дома остались обычными.
+Жилые дома станции, пакгауз и памятник железнодорожным войскам не сделаны. [Будка централизации с автосервисом](kanatchikovo-box.md) описана отдельно. Соседние дома остались обычными.
 
 [До, с путей](kanatchikovo-station/before.jpg), [после, с путей](kanatchikovo-station/after.jpg), [до, с проезда](kanatchikovo-station/street-before.jpg), [после, с проезда](kanatchikovo-station/street-after.jpg), [портал](kanatchikovo-station/portal.jpg), [выемка и сад](kanatchikovo-station/yard.jpg), [сарай](kanatchikovo-station/barn.jpg), [с юга до](kanatchikovo-station/south-before.jpg), [с юга после](kanatchikovo-station/south.jpg), [площадка до](kanatchikovo-station/portal-before.jpg), [перрон](kanatchikovo-station/platform.jpg).
