@@ -68,12 +68,16 @@ test('От Тверской доступны все адреса и переез
   for(const entry of Object.values(places)) {
     const target=entry.target
     if(['salut','rink','school','lyceum','boxes'].includes(entry.key))assert.ok(target.court!==undefined,entry.title)
-    const access=['petro','ikarus','hill','boxes','lyceum'].includes(entry.key)?localAccess:drivable
+    const access=['petro','ikarus','hill','boxes','lyceum','rioParking'].includes(entry.key)?localAccess:drivable
     assert.ok(access(target.id,g.attr[target.id]),entry.title)
     const route=router.navigate(origin,target)
     assert.ok(route,entry.title)
     assert.ok(route.left>distance(origin,target)-35,entry.title)
     assert.ok(route.left<65000,entry.title)
+    if(entry.key==='rioParking'){
+      assert.equal(target.id,216966,'въезд от Большой Черёмушкинской')
+      assert.ok(router.navigate(target,origin),'с местного проезда есть обратный путь')
+    }
     if(entry.key==='polyanka'){
       assert.ok(route.points.some(p=>g.attr[p.edge]&BRIDGE))
       assert.ok(route.points.some(p=>g.y[g.a[p.edge]]>4))
