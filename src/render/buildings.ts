@@ -1,20 +1,24 @@
 import {eachWall} from './architecture.ts'
 import {profQuarterBuilding} from './prof-quarter.ts'
+import {kanatchikovoStoreHouse} from './kanatchikovo-store.ts'
 import {profSquare} from './prof-square.ts'
 import {metroPavilion} from './metro-pavilions.ts'
 import {gagarinBuilding} from './gagarin-houses.ts'
 import {kanatchikovoBox} from './kanatchikovo-box.ts'
+import {kanatchikovoOffice} from './kanatchikovo-office.ts'
 import {kanatchikovoStation} from './kanatchikovo-station.ts'
 import {leninskyQuarter} from './leninsky-quarter.ts'
 import {schoolLaneHall} from './school-lane.ts'
 import {hospital} from './kanatchikova.ts'
 import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
 import {southBuilding} from './cheryomushki-south.ts'
+import {kanatchikovoHome} from './kanatchikovo-homes.ts'
 import {kotlovkaEastBuilding} from './kotlovka-east.ts'
 import {courtyardPassages} from './courtyard-passages.ts'
 import {frontage,storefronts} from './storefronts.ts'
 import {dubrovkaThree} from './dubrovka-three.ts'
 import {babushkinaHouse} from './babushkina.ts'
+import {dietBlock} from './cheryomushkinskaya-11.ts'
 import {kedrovaHouse} from './kedrova-six.ts'
 import {northBuilding} from './petro-north.ts'
 import {petroBuilding} from './petro.ts'
@@ -23,6 +27,7 @@ import {kapitoly} from './kapitoly.ts'
 import {moskvaStore} from './moskva-store.ts'
 import {academicOffice} from './academic-offices.ts'
 import {heroesMuseum} from './heroes-museum.ts'
+import {redOffice} from './red-office.ts'
 import {sevastopolets} from './sevastopolets.ts'
 import {morozko} from './morozko.ts'
 import {slab} from './shvernika-15.ts'
@@ -187,10 +192,12 @@ const academicSites=new Map<number,[string,string,typeof novator]>([
 function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(dubrovkaThree(b,f,plates))return true
   if(babushkinaHouse(b,f,plates))return true
+  if(dietBlock(b,f,plates))return true
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
   if(leninskyQuarter(b,f,plates))return true
   if(moskvaStore(b,f,plates))return true
+  if(redOffice(b,f,plates))return true
   // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
   const brick=f.house?.material===1
   if(f.planOnly&&f.style!==7&&!f.volumes&&!f.holes&&
@@ -245,11 +252,12 @@ function skybridge(b:Batch,f:Feature){
 export function farBuilding(b:Batch,f:Feature,world?:CityData) {
   if(custom(f)||kapitoly(b,f))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
+  if(kanatchikovoStoreHouse(b,f))return
   if(isFillingStation(f))return gasStation(b,f)
   if(kotlovkaEastBuilding(b,f))return
-  if(cheryomushkiBuilding(b,f)||rioMall(b,f)||kanatchikovoStation(b,f)||kanatchikovoBox(b,f))return
+  if(cheryomushkiBuilding(b,f)||rioMall(b,f)||kanatchikovoStation(b,f)||kanatchikovoBox(b,f)||kanatchikovoOffice(b,f))return
   if(profQuarterBuilding(b,f))return
-  if(southBuilding(b,f))return
+  if(southBuilding(b,f)||kanatchikovoHome(b,f))return
   const first=b.index.length
   foundation(b,f)
   if(!purpose(b,f,world))skyline(b,f)
@@ -272,11 +280,12 @@ function skyline(b:Batch,f:Feature){
 export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?:CityData) {
   if(custom(f)||kapitoly(b,f,plates))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
+  if(kanatchikovoStoreHouse(b,f,true))return
   if(isFillingStation(f))return gasStation(b,f,plates)
   if(kotlovkaEastBuilding(b,f,plates))return
-  if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates)||kanatchikovoStation(b,f,plates)||kanatchikovoBox(b,f,plates))return
+  if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates)||kanatchikovoStation(b,f,plates)||kanatchikovoBox(b,f,plates)||kanatchikovoOffice(b,f,plates))return
   if(profQuarterBuilding(b,f,plates))return
-  if(southBuilding(b,f,plates))return
+  if(southBuilding(b,f,plates)||kanatchikovoHome(b,f,plates))return
   const offset=plates.length,first=b.index.length
   const y=foundation(b,f)
   if(!purpose(b,f,world,plates)){

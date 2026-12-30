@@ -1,7 +1,9 @@
 import {leninskySite} from './leninsky.ts'
+import {kanatchikovoStore} from './kanatchikovo.ts'
 import {kotlovkaEast} from './kotlovka-east.ts'
 import {profQuarterWalks} from './prof-quarter.ts'
 import {novoQuarter} from './cheryomushki-south-03.ts'
+import {raiseRedOffice} from './red-office.ts'
 import {cheryomushkiSouth} from './cheryomushki-south.ts'
 import {dubrovkaPlan} from './dubrovka-plan.ts'
 import {academicEast} from './academic-east.ts'
@@ -11,6 +13,7 @@ import {academicNorth} from './academic-north.ts'
 import {simonovskyHouses} from './simonovsky-val.ts'
 import {gagarinWalks} from './gagarin-block.ts'
 import {moskvaStoreProfile} from './moskva-store.ts'
+import {raiseDiet} from './cheryomushkinskaya-11.ts'
 import {singleTrack} from './tramways.ts'
 import {siteBases} from './site-bases.ts'
 import {isFillingStation,stationBases} from './academic-fuel.ts'
@@ -229,6 +232,7 @@ export class CityData {
     const layers=raw.map(rows=>rows.map(row=>
       this.mapOnly&&row[0]!==HOUSE&&row[0]!==PATH ? undefined : decodeFeature(row,i*CHUNK,j*CHUNK)))
     if(housing)patchHouses(housing,layers,i*CHUNK,j*CHUNK)
+    if(file==='-1_2')layers.push([kanatchikovoStore(HOUSE)])
     if(file==='-2_2'||file==='-1_2'||file==='-2_3')academicNorth(file,layers)
     if(file==='-2_3'||file==='-1_3')academicEast(layers,i*CHUNK)
     if(file==='-2_3')southeastHouses(layers)
@@ -251,6 +255,7 @@ export class CityData {
       alignPetroNorth(layers)
       layers.push(petroPaths(PATH))
     }
+    if(file==='-1_3')for(const layer of layers)layer.forEach(raiseDiet)
     // Старый сплошной прямоугольник арки перекрывал центральный пролёт.
     // Два каменных устоя и выступы колонн зарегистрированы ниже.
     if(file==='-4_0')for(const layer of layers)for(const obj of layer){
@@ -278,6 +283,7 @@ export class CityData {
         if(roof&&Math.abs(o.x-roof[0])<.2&&Math.abs(o.z-roof[1])<.2)continue
       }
       if(o.kind===HOUSE&&leninskySite(o))o.height=6.9
+      if(o.kind===HOUSE)raiseRedOffice(o)
       register(o)
     }
     // Свод и малые формы рисуются вместе с моделью. Основания нужны

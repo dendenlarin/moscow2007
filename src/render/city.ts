@@ -6,14 +6,19 @@ import {localWalks} from './residents.ts'
 import {sidewalk} from './sidewalk.ts'
 import {roadside} from './roadside.ts'
 import {kapitolyStreet} from './kapitoly.ts'
+import {dietYard} from './cheryomushkinskaya-11.ts'
 import {terminus} from './petro-square.ts'
 import {tramAlmaz} from './tram-streets-almaz.ts'
 import {academicSquare} from './academic-square.ts'
+import {railHomeYard} from './kanatchikovo-homes.ts'
 import {stationYard} from './kanatchikovo-station.ts'
 import {rioParking} from './rio.ts'
+import {redOfficeTrees} from './red-office.ts'
 import {hallCell,rioBasement} from './rio-parking.ts'
 import {hospitalYard} from './kanatchikova.ts'
+import {officeYard} from './kanatchikovo-office.ts'
 import {zisMonument} from './zis.ts'
+import {stationMasts} from './kanatchikovo-masts.ts'
 import {atStation} from '../world/academic-fuel.ts'
 import {inSquare,nearExit} from '../world/academic.ts'
 import {baseTile} from './land.ts'
@@ -42,6 +47,7 @@ import { building } from './buildings.ts'
 import { terrain, tree } from './land.ts'
 import {type Materials} from './materials.ts'
 import {Monuments} from './monuments.ts'
+import {suspension} from './nakhimovsky.ts'
 import { clearOfRoads, roadSegment, type Decor, type Plant, type Prop, type Block, type Parked, type WalkerLine } from './streets.ts'
 
 interface Patch extends Decor {
@@ -203,13 +209,18 @@ export class City {
     }
     patch.cars.length=used
     kapitolyStreet(key,{decor:patch})
+    dietYard(key,patch)
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
+    stationMasts(b,key,{decor:patch})
     zisMonument(b,key,patch,patch.plates)
+    redOfficeTrees(key,patch)
     hospitalYard(b,key,{decor:patch,roads:this.roads})
+    officeYard(b,key,{decor:patch,roads:this.roads})
     rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     stationYard(b,key,{decor:patch,roads:this.roads})
+    railHomeYard(b,key,{decor:patch,roads:this.roads})
     this.park.decorate(patch,key)
     shvernikaRow(b,key,patch,patch.plates)
     tramAlmaz(b,key,patch,this.roads,this.world)
@@ -228,6 +239,7 @@ export class City {
     }
     patch.plants.length=count
     for(const p of patch.props) {
+      if(p.wires)suspension(b,p,p.wires)
       if(solids.has(p.kind)) patch.obstacles.push({x:p.x,z:p.z,w:PROP_SIZE[p.kind].width,d:PROP_SIZE[p.kind].depth,heading:p.heading})
     }
     // Предметы и машины уже на своих местах. Обычным прохожим подбираем свободную полосу.
