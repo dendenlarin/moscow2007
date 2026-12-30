@@ -145,15 +145,17 @@ export function session(net:Online,hero:Player,traffic:Traffic,j:Journey,hud:Hud
     },
     action(type:string,id:number){
       switch(type){
-        case 'common':
+        case 'common':{
+          const name=$<HTMLInputElement>('room-name')?.value??net.nickname
           net.leave()
+          net.saveName(name)
           if(location.hash.startsWith('#room='))history.replaceState(null,'',location.pathname+location.search)
           net.connect(net.nickname,'',true)
           return
-        case 'create':net.connect(net.nickname,'');return
-        case 'join':
-          if(!net.entry){net.error='Введи шестизначный код комнаты';menu.lobby();$<HTMLInputElement>('room-code')?.focus();return}
-          net.connect(net.nickname,net.entry);return
+        }
+        case 'create':case 'join':
+          if(type==='join'&&!net.entry){net.error='Введи шестизначный код комнаты';menu.lobby();$<HTMLInputElement>('room-code')?.focus();return}
+          net.connect($<HTMLInputElement>('room-name')?.value??net.nickname,type==='create'?'':net.entry);return
         case 'leave':net.leave();return
         case 'copy-code':case 'copy-link':void invite(net,type==='copy-link');return
         case 'nearby':if(!net.common)void near(id).catch(fail);return

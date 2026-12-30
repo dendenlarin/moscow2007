@@ -162,6 +162,7 @@ class Room {
     if(peer){
       peer.socket?.close(4002,'replaced')
       peer.socket=socket
+      peer.name=cleanName(msg.name)||'Водитель '+(peer.slot+1)
       peer.pose=pose(msg.pose)
       peer.last=now;peer.until=Infinity;peer.refresh=true;peer.readyForImpact=now+800
     }else{
@@ -240,6 +241,21 @@ class Room {
   receive(peer:Peer,msg:Message,now:number){
     const fail=(text:string)=>send(peer.socket,{type:'error',text,fatal:false})
     if(msg.type==='ping'&&Number.isFinite(msg.t))return send(peer.socket,{type:'pong',t:msg.t,time:now})
+    if(msg.type==='name'){
+      if(typeof msg.name!=='string'||msg.name.length>64)return
+      const name=cleanName(msg.name)||'Водитель '+(peer.slot+1)
+      if(name===peer.name)return
+      peer.name=name
+      // Пассажир входит в список своего водителя. Обновим состав только у
+      // тех, кто уже видит эту машину. Дальние игроки узнают имя на M и Tab.
+      if(this.common){
+        const car=peer.driver||peer.id
+        for(const q of this.members.values())
+          if(q.id===car||q.driver===car||q.visible?.includes(car))q.view=undefined
+      }
+      this.roster()
+      return
+    }
     // Только по запросу карты или Tab. Не меняем набор игроков для физики
     // и обычных кадров. Даже в частной комнате не выдаём отключившихся.
     if(msg.type==='players'){
@@ -622,8 +638,8 @@ export function attachRooms(server:Server,options:RoomOptions={},load=loadGraph)
       }else if(peer.socket===socket) {
         if(msg.type==='hello')return reject('Повторный вход')
         // Перенос в другой район и смена места не могут идти с частотой поз.
-        if(room.common&&msg.type!=='leave'&&msg.type!=='bump'&&msg.type!=='players'&&
-           (msg.type!=='move'||msg.warp)&&--actions<0)return socket.close(4001,'rate')
+        if((msg.type==='name'||room.common&&msg.type!=='leave'&&msg.type!=='bump'&&msg.type!=='players'&&
+           (msg.type!=='move'||msg.warp))&&--actions<0)return socket.close(4001,'rate')
         if(msg.type==='leave'){
           room.leave(peer.id,now)
           if(!room.members.size)rooms.delete(room.code)

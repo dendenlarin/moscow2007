@@ -393,9 +393,10 @@ function clients(t:TestContext,options:RoomOptions={}){
     close(){this.wire.close(1000)}
   }
   const win={setTimeout:globalThis.setTimeout,__cityFiles:undefined as unknown}
+  const saved=new Map<string,string>()
   const stubs={window:win,location,WebSocket:BrowserSocket,document:{hidden:false},
     performance:{now:()=>Date.now()-96000},
-    localStorage:{getItem:()=>'',setItem(){}}}
+    localStorage:{getItem:(k:string)=>saved.get(k)??null,setItem:(k:string,v:string)=>saved.set(k,v)}}
   for(const [name,value] of Object.entries(stubs)){
     const original=Object.getOwnPropertyDescriptor(globalThis,name)
     Object.defineProperty(globalThis,name,{value,configurable:true})
@@ -420,7 +421,7 @@ function clients(t:TestContext,options:RoomOptions={}){
     return {hero,net,settings,motion,traffic}
   }
   const accept=()=>sockets.at(-1)!.onopen!()
-  return {...server,win,location,player,sockets,accept}
+  return {...server,win,location,player,sockets,accept,saved}
 }
 
 test('Поздний кадр и задержанный pong не сдвигают часы города и позы соседей',t=>{
@@ -488,6 +489,67 @@ test('Два новых клиента видят друг друга на ст�
   assert.equal(a.net.members.length,1)
   a.net.leave();b.net.leave()
   assert.equal(rooms.count(),0)
+})
+
+test('Старое имя комнаты остаётся подсказкой до выбора. Один раз можно выбрать и гостя',t=>{
+  const {player,accept,tick,saved}=clients(t)
+  saved.set('msk09.name','Прежнее')
+  const a=player().net
+  assert.equal(a.nickname,'Прежнее')
+  assert.equal(a.hasNickname,false)
+  a.start();accept();tick()
+  assert.equal(a.members[0].name,'Водитель 1')
+  a.saveName('  Дима   07! ')
+  a.leave()
+  const b=player().net
+  assert.ok(b.hasNickname)
+  assert.equal(b.nickname,'Дима 07')
+  b.start();accept();tick()
+  assert.equal(b.members[0].name,'Дима 07')
+  b.saveName('')
+  tick()
+  assert.equal(b.members[0].name,'Водитель 1')
+  const c=player().net
+  assert.ok(c.hasNickname)
+  assert.equal(c.nickname,'')
+})
+
+test('Смена ника в городе сохраняет сокет и пару, обновляет ближние подписи, карту и Tab',t=>{
+  const {player,accept,tick,sockets}=clients(t)
+  const a=player(),b=player(2),c=player(8),d=player(1500)
+  b.hero.walking=true
+  for(const p of [a,b,c,d]){p.net.start();accept()}
+  tick()
+  b.net.requestSeat(a.net.id)
+  tick()
+  const {id}=a.net,driver=c.net.friends.get(id)
+  assert.ok(driver)
+  d.net.requestPlayers(performance.now())
+  assert.ok(a.net.saveName('Водила'))
+  assert.ok(b.net.saveName('Попутчик'))
+  tick(150)
+  assert.equal(c.net.friends.get(id),driver)
+  assert.equal(driver.name,'Водила')
+  assert.equal(b.net.driver,id)
+  for(const p of [a,b,c])assert.equal(p.net.passengerOf(id)?.name,'Попутчик')
+  assert.equal(sockets.length,4)
+  assert.equal(d.net.friends.size,0)
+  tick(900)
+  d.net.requestPlayers(performance.now())
+  assert.deepEqual(d.net.cityPlayers.slice(0,2).map(p=>p.name),['Водила','Попутчик'])
+})
+
+test('Сервер принимает строку только за отправителя и сохраняет владельца частной комнаты',t=>{
+  const {join}=harness(t)
+  const owner=join(privateHello())
+  const guest=join(privateHello(owner.welcome.code))
+  guest.request({type:'name',id:owner.id,name:'Миша<> \u0000 77'})
+  guest.request({type:'name',name:123})
+  guest.request({type:'name',name:'А'.repeat(65)})
+  const update=owner.last('roster')
+  assert.equal(update.host,owner.id)
+  assert.deepEqual(update.members.map(p=>p.name),['Лена','Миша 77'])
+  assert.equal(guest.last('roster').host,owner.id)
 })
 
 test('Tab и карта делят запрос, а при смене режима сведения об игроках очищаются',t=>{
