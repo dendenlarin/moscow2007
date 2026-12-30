@@ -69,12 +69,16 @@ export function platform(m:Model,l:Layout){
       m.arch(0,y,z-1,r-.03,h-.03,2,0xffffe6)
     }
   }else for(const k of [-1,1]){
-    m.box(k*4.63,3.26,0,2.69,.37,edgeZ*2,0xc5ac87)
+    // У наклона карниз остаётся только со стороны путей. Полная
+    // балка и световая полоса иначе торчат внутрь свода над лентой.
+    m.box(k*4.63,3.26,(s.bottom+edgeZ)/2,2.69,.37,edgeZ-s.bottom,0xc5ac87)
+    const outer=4.63+2.69/2
+    m.box(k*(4.25+outer)/2,3.26,(s.bottom-edgeZ)/2,outer-4.25,.37,edgeZ+s.bottom,0xc5ac87)
     if(dmit||l.index===4){
       const x=k*5.94
       m.quad([x,3.5,-edgeZ],[x,3.5,edgeZ],[x,4.72,edgeZ],[x,4.72,-edgeZ],stone)
     }
-    m.box(k*3.47,3.39,0,.16,.28,164,0xfff8d3)
+    m.box(k*3.47,3.39,(s.bottom+end)/2,.16,.28,end-s.bottom,0xfff8d3)
     if(dmit)for(let z=-34;z<35;z+=1.02){
       m.box(k*3.33,3.52,z,.17,.7,.98,trim)
       m.box(k*3.23,3.57,z,.06,.6,.87,glow)
@@ -105,8 +109,11 @@ export function platform(m:Model,l:Layout){
   // За вазами Тимирязевской продолжаются оба пути.
   if(timir||petro){
     m.box(0,0,(end+edgeZ)/2,timir?7.2:2*r,9,edgeZ-end+.36,stone,'marble')
-    for(const x of [-3.6,3.6])
-      m.quad([x,0,s.bottom],[x,0,-edgeZ],[x,3.36,-edgeZ],[x,3.36,s.bottom],stone)
+    // У Петровско-Разумовской закрываем ленту снаружи до путевого торца.
+    // На Тимирязевской за торцом остаётся полметра до высокого свода.
+    const side=timir?3.6:4.25,high=timir?8.8:3.26
+    for(const x of [-side,side])
+      m.quad([x,0,s.bottom],[x,0,-edgeZ],[x,high,-edgeZ],[x,high,s.bottom],stone)
   }else m.box(0,0,end,2*r,9,.36,stone,'marble')
   m.box(0,.012,end-1.1,5.6,.15,1.8,trim)
   if(petro||timir)flowers(m,end-1,timir)

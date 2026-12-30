@@ -3,6 +3,7 @@ import {CELL} from '../world/roads.ts'
 import {ground,relief} from '../world/relief.ts'
 import {deepLevel} from '../world/metro-deep-doors.ts'
 import type {MetroStation} from '../world/metro.ts'
+import {streetCanopy} from '../render/metro-entrance.ts'
 import {Elevation} from '../render/architecture.ts'
 import type {Batch} from '../render/batch.ts'
 import type {Decor} from '../render/streets.ts'
@@ -62,6 +63,16 @@ export function entrances(b:Batch,key:number,d?:Pick<Decor,'obstacles'>,plates?:
     if(g.station===1){
       b.level=floor
       apron(a,porchHalf,-porchRun,0)
+      // Четыре крыльца выходят на разные отметки площади. Узкая
+      // отбортовка у выреза соединяет грунт с горизонтальным полом.
+      for(const k of [-1,1]){
+        const x=k*(porchHalf-.043),p=a.at(x,porchRun)
+        const h=ground(p.x,p.z)+pavement-floor
+        a.beam(x,h+.035,porchRun,x,.035,0,.082,metal)
+        if(!d)continue
+        for(const t of [.09,.91])a.box(x,h*t,porchRun*t,.052,.9,.052,metal)
+        a.beam(x,h+.89,porchRun,x,.89,0,.056,0xb7b9b1)
+      }
       b.level=base
       continue
     }
@@ -69,15 +80,14 @@ export function entrances(b:Batch,key:number,d?:Pick<Decor,'obstacles'>,plates?:
     b.level=y
     apron(a,stairsHalf,-.36,landing)
     flight(a,y-floor)
-    for(const k of [-1,1]){
-      for(let j=0;j<=4;j++)a.box(k*2.15,1,-j*run/4,.115,1.81,.12,metal)
-      a.box(k*2.15,2.4,-run/2,.085,.073,run+.1,metal)
-      a.beam(k*.63,3.09,0,k*.42,4.17,0,.2,0xd02219)
-      a.beam(k*.42,4.17,0,0,3.27,0,.2,0xd02219)
+    if(d)for(const k of [-1,1]){
+      const x=k*(stairsHalf-.12)
+      a.beam(x,.5,-landing,x,.5-y+floor,-run,.05,metal)
+      const face=a.at(k*(stairsHalf+.316),-run/2,k*Math.PI/2)
+      face.panel(0,.82,0,run,.068,0x897970)
+      for(let i=-3;i<=3;i++)face.panel(i*1.14,-.38,.006,.02,1.37,0x887d70)
     }
-    a.box(0,2.77,-run/2,4.74,.27,run+.72,metal,0x87a5a9)
-    a.box(0,2.41,.03,4.36,.41,.13,0x264663)
-    if(plates)a.sign(plates,0,y+2.42,.11,4.22,.37,stations[g.station].name.toUpperCase(),'#264663','#fff5dc')
+    streetCanopy(a,stairsHalf,run,true,stations[g.station].name,plates)
     b.level=base
     // Отступ до порога 44 см. Сначала срабатывает переход пешехода,
     // со стороны парапета и для машин закрыт весь проём.
@@ -97,6 +107,9 @@ export function deepSurface(b:Batch,s:MetroStation){
       flight(a,t.drop)
       a.box(0,-.12,-landing/2,stairsHalf*2,.12,landing,stone)
       a.box(0,2.77,-stairsRun/2,4.7,.24,stairsRun+.34,metal)
+      // Только в закрытой копии без города за окнами нет уличной сцены.
+      for(const k of [-1,1])a.at(k*stairsHalf,-stairsRun/2,k*Math.PI/2)
+        .panel(0,1.12,0,stairsRun,2.77-1.12,0x9caeb1)
     }
     a.box(0,0,.03,2*(t?stairsHalf:porchHalf),2.85,.08,0x9caeb1)
   }

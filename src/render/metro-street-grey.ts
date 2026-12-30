@@ -3,20 +3,13 @@ import type {MetroEntrance} from '../world/metro.ts'
 import {shallowEntrances} from '../world/metro-south.ts'
 import {relief} from '../world/relief.ts'
 import {Elevation} from './architecture.ts'
-import {FELT,LIT,METAL,SLABS,type Batch} from './batch.ts'
+import {FELT,SLABS,type Batch} from './batch.ts'
+import {canopySign,streetCanopy} from './metro-entrance.ts'
 import {southMouth} from './metro-south.ts'
 import type {Address} from './plates.ts'
 import type {Decor} from './streets.ts'
 
-const frame=0x516065,sky=0x90a7a9
-function sign(a:Elevation,e:MetroEntrance,plates:Address[],h:number){
-  a.box(0,h,-.14,4.59,.48,.21,0x243f58)
-  a.sign(plates,0,a.b.level!+h+.025,-.015,4.48,.42,e.name.toUpperCase(),'#243f58','#fffbe7')
-  for(const s of [-1,1]){
-    a.beam(s*.83,h+.63,0,s*.51,h+1.73,0,.224,0xd22922)
-    a.beam(s*.51,h+1.73,0,0,h+.77,0,.224,0xd22922)
-  }
-}
+const frame=0x516065
 
 // У северного павильона в плане восемь граней. У южного витраж
 // скруглён, по центру остекления оставляем свободную группу дверей.
@@ -52,7 +45,13 @@ function rotunda(a:Elevation,e:MetroEntrance,d:Pick<Decor,'obstacles'>,plates:Ad
     d.obstacles.push({x:axis.x,z:axis.z,w:len+.08,d:.72,heading:-v.turn})
   }
   b.plane(ring,5.04,0x545c5c,FELT)
-  sign(a,e,plates,2.64)
+  for(const s of [-1,1]){
+    const face=a.at(s*2.28,-.48,s*Math.PI/2)
+    face.glass(0,.1,0,.92,2.27,1,1,0x5c7579)
+    face.box(0,.89,0,.93,.079,.095,0xc3bbaa)
+    face.box(-s*.45,.03,0,.074,2.36,.095,frame)
+  }
+  canopySign(a.at(0,1.52),3.12,e.name,plates)
 }
 
 // Все корпуса и навесы входят в общий буфер квартала.
@@ -65,7 +64,8 @@ export function greyEntrances(b:Batch,key:number,d:Pick<Decor,'props'|'obstacles
     // Короткая площадка у верхней ступени повторяет уклон тротуара.
     const edge=a.at(0,2.38)
     b.level=null
-    b.strip(e.x,e.z,edge.x,edge.z,.014,.014,stairs?2*stairs.half+.54:5.25,0xcac1ab,SLABS,1,.46)
+    const start=stairs?a.at(0,.96):a
+    b.strip(start.x,start.z,edge.x,edge.z,.014,.014,stairs?2*stairs.half+.54:5.25,0xcac1ab,SLABS,1,.46)
     if(!stairs){
       b.level=e.inside.y
       rotunda(a,e,d,plates)
@@ -76,17 +76,7 @@ export function greyEntrances(b:Batch,key:number,d:Pick<Decor,'props'|'obstacles
     southMouth(b,stairs,d,!covered)
     if(!covered)continue
     b.level=stairs.top.y
-    const l=distance(stairs.top,stairs.bottom),w=stairs.half+.14
-    for(const k of [-1,1]){
-      const x=k*w
-      for(let j=0;j<=4;j++)a.box(x,.83,-j*l/4,.11,2.24,.11,frame)
-      a.box(x,2.53,-l/2,.12,.08,l,frame)
-    }
-    a.box(0,2.93,-l/2,2*w+.42,.21,l+.86,frame,sky)
-    a.ledge(0,2.91,-l/2,2*w+.36,.03,l+.84,0xc9c6b7)
-    a.panel(0,1.05,-l,2*w,1.87,sky,METAL,5,1)
-    a.panel(0,2.72,-l+.02,2.46,.11,0xfdf6d8,LIT)
-    sign(a,e,plates,2.5)
+    streetCanopy(a,stairs.half,distance(stairs.top,stairs.bottom),false,e.name,plates)
   }
   b.level=level
 }

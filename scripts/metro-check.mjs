@@ -102,7 +102,8 @@ try{
       await snap(platform,id)
       await platform.close()
     }
-    for(const [id,seed] of [['teplystan',4243],['novoyasenevskaya',11380],['tretyakovskaya',317],['cheryomushki',20736],['konkovo',11969]]){
+    for(const [id,seed] of [['akademicheskaya',189],['petro',3],['profsoyuznaya',17147],
+      ['teplystan',4243],['novoyasenevskaya',11380],['tretyakovskaya',317],['cheryomushki',20736],['konkovo',11969]]){
       const entry=await open(url+'?metro='+id+'&entrance='+seed,options,init)
       await wait(entry,()=>document.querySelector('#walking').textContent.includes('В метро'))
       await snap(entry,id+'-street')
