@@ -38,6 +38,10 @@ await withBrowser(async open=>{
     assert.equal(await b.locator('#room-code').inputValue(),code)
     await b.locator('#room-name').fill('Саша')
     await b.locator('#room-code').fill('AAAAA1')
+    let ready=0
+    b.on('websocket',socket=>socket.on('framesent',({payload})=>{
+      if(typeof payload==='string'&&JSON.parse(payload).type==='ready')ready++
+    }))
     await button(b,'join').click()
     await b.waitForFunction(()=>document.querySelector('.room-error')?.textContent.includes('не найдена'))
     await b.locator('#room-code').fill(code.toLowerCase())
@@ -85,8 +89,25 @@ await withBrowser(async open=>{
     await button(a,'pin').click()
     await b.waitForSelector('#guidance:visible')
     await a.keyboard.press('l')
+    // Друг начинает спринт, пока гость восстанавливает графику в гараже.
+    await b.keyboard.press('g')
+    await b.waitForSelector('.garage-view:visible')
+    const ext=await b.locator('#game').evaluateHandle(canvas=>{
+      const ext=canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+      ext.loseContext()
+      return ext
+    })
+    await b.waitForSelector('#reload:visible')
     await button(a,'race').click()
+    await b.locator('.garage-view').waitFor({state:'hidden'})
+    await ext.evaluate(e=>e.restoreContext())
+    await ext.dispose()
+    await b.locator('#loading').waitFor({state:'hidden'})
+    await button(b,'resume').waitFor()
+    assert.equal(ready,0,'Гость ещё на паузе')
+    await button(b,'resume').click()
     await a.waitForSelector('#start-count:visible')
+    assert.equal(ready,1,'Гость отправляет готовность один раз')
     await b.waitForSelector('#start-count:visible')
     await b.waitForFunction(()=>document.querySelector('#start-count').textContent==='3')
     await capture(b,'countdown')
