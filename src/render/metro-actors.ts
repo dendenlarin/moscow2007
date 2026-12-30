@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {clamp,dist2,ease,mix} from '../math.ts'
+import {acrossDoor,alongDoor} from '../game/metro-walk.ts'
+import type {MetroDoor} from '../world/metro-doors.ts'
 import type {Commute} from '../game/commute.ts'
 import {makePerson,posePerson,poseWaitingPerson,poseSeated} from '../models/street.ts'
 import type {Online} from '../net/client.ts'
@@ -12,7 +14,7 @@ import {MetroView} from './metro.ts'
 // Привязка в локальных координатах вагона. Проход напротив дверей свободен.
 const seats=[[1,4.32],[-1,-.38],[-1,5.2],[1,-4.76],[-1,-8.14],[1,8.35]]
 
-/** Один WebGL-контекст. Уличный кадр и подготовка кварталов под землёй остановлены. */
+/** На открытой лестнице обе сцены используют одну камеру и один буфер глубины. */
 export class MetroActors {
   private view?:MetroView
   get scene(){return this.view?.scene}
@@ -29,17 +31,22 @@ export class MetroActors {
     this.behind=0
   }
 
-  draw(stage:Stage,trip:Commute,net:Online,dt:number,rear:boolean){
+  draw(stage:Stage,trip:Commute,net:Online,dt:number,rear:boolean,opening?:MetroDoor){
     const view=this.view??=new MetroView(trip.metro)
-    const {scene,camera}=view,{hero,ride}=trip,r=ride.metroRide,p=hero.motion
+    const {scene}=view,{hero,ride}=trip,r=ride.metroRide,p=hero.motion
+    const camera=hero.inMetro?view.camera:stage.camera
     const reset=trip.look!==undefined
-    const look=stage.chase.indoor(trip.look)
-    trip.look=undefined
+    const look=hero.inMetro?stage.chase.indoor(trip.look):{yaw:stage.yaw,pitch:0}
+    if(hero.inMetro)trip.look=undefined
     this.clock+=dt
     const y=trip.y
     this.passengers.visible=!!r&&!trip.cab
     let yaw=look.yaw+(rear?Math.PI:0),pitch=look.pitch
-    if(r){
+    let outside=0
+    if(!hero.inMetro){
+      this.body.visible=false
+      this.behind=3.36*stage.zoom
+    }else if(r){
       const {distance}=r.train.state(ride.elapsed)
       const at=r.train.at(distance+(trip.cab?metroCars.at(-1)!+9.54:0))
       const sway=clamp(Math.min(ride.elapsed-1.35,r.duration-ride.elapsed-1.35)*.27,0,1)
@@ -77,23 +84,38 @@ export class MetroActors {
     }else{
       const dx=Math.sin(yaw),dz=-Math.cos(yaw)
       let max=0,floor=y,ceiling=trip.floor?.ceiling??y+3
-      // Резко укоротить луч у стены, отводить плавно. На верхней
-      // ступени глаза переходят вперёд, если за спиной уже нет пола.
+      // Луч может выйти с верхних ступеней на тротуар, но не сквозь парапет.
+      const along=opening?alongDoor(opening,p):Infinity
+      const side=opening?acrossDoor(opening,p):0
       for(let d=.12;d<3.36*stage.zoom;d+=.12){
-        const f=trip.metro.floor(p.x-d*dx,p.z-d*dz,floor)
+        const x=p.x-d*dx,z=p.z-d*dz
+        if(opening&&along-d*(dx*opening.ux+dz*opening.uz)<opening.hall+.05){
+          if(along-d*(dx*opening.ux+dz*opening.uz)>-.3&&
+            Math.abs(side-d*(dx*opening.uz-dz*opening.ux))>opening.half+.11)break
+          const h=ground(x,z)
+          if(Math.abs(h-floor)>.42)break
+          floor=h;ceiling=h+5;max=d
+          continue
+        }
+        const f=trip.metro.floor(x,z,floor)
         if(!f||Math.abs(f.y-floor)>.35)break
         max=d;floor=f.y;ceiling=f.ceiling
       }
+      if(opening){
+        const k=clamp((along-opening.street)/3.7,0,1)
+        outside=1-k*k*(3-2*k)
+      }
       this.behind=reset?max:Math.min(max,mix(this.behind,max,ease(7,dt)))
       const d=this.behind
-      this.body.visible=d>1.18
+      this.body.visible=d>1.18||outside>.66
       if(!this.body.visible){
         camera.position.set(p.x,y+1.58,p.z)
         pitch+=.14
       }else{
-        const h=clamp(y+1.36+d*(.22+pitch),floor+.48,Math.min(floor+2.25,ceiling-.25))
+        const rise=opening?clamp(floor-y,-1.7,1.7):0
+        const h=clamp(y+1.36+rise+d*(.22+pitch),floor+.48,Math.min(floor+2.25,ceiling-.25))
         camera.position.set(p.x-d*dx,h,p.z-d*dz)
-        pitch=Math.atan2(h-y-1.36,d)
+        pitch=Math.atan2(h-y-1.32,d)
         if(this.body.parent!==scene)scene.add(this.body)
         this.body.position.set(p.x,y,p.z)
         this.body.rotation.y=-p.heading
@@ -101,13 +123,21 @@ export class MetroActors {
       }
       camera.rotation.set(-pitch,-yaw,0,'YXZ')
     }
-    const fov=(stage.camera.aspect<1?79:66)+(r&&!trip.cab?9:0)
-    if(camera.aspect!==stage.camera.aspect||camera.fov!==fov){
-      camera.aspect=stage.camera.aspect
-      camera.fov=fov
-      camera.updateProjectionMatrix()
+    if(hero.inMetro){
+      const far=opening?stage.camera.far:190
+      const fov=mix((stage.camera.aspect<1?79:66)+(r&&!trip.cab?9:0),stage.camera.fov,outside)
+      if(outside){
+        camera.position.lerp(stage.camera.position,outside)
+        camera.quaternion.slerp(stage.camera.quaternion,outside)
+      }
+      if(camera.aspect!==stage.camera.aspect||camera.fov!==fov||camera.far!==far){
+        camera.aspect=stage.camera.aspect
+        camera.fov=fov
+        camera.far=far
+        camera.updateProjectionMatrix()
+      }
+      stage.yaw=yaw-(rear?Math.PI:0)
     }
-    stage.yaw=yaw-(rear?Math.PI:0)
     for(const f of this.friends)if(f)f.body.visible=false
     for(const f of net.friends.values()){
       const q=f.pose
@@ -123,8 +153,8 @@ export class MetroActors {
       posePerson(body,slot.steps,speed)
     }
     const {x,z}=camera.position
-    view.update(x,z,stage.lowDetail,r,ride.elapsed)
-    const station=trip.metro.stations.find(s=>dist2(s,camera.position)<135**2)
+    view.update(x,z,stage.lowDetail,r,ride.elapsed,!!opening)
+    const station=!opening&&trip.metro.stations.find(s=>dist2(s,camera.position)<135**2)
     let count=0
     if(station){
       for(const longitudinal of [-68,-58,-42,-37,-21,-8,5,12,24,33,45,56,69]){
@@ -146,7 +176,19 @@ export class MetroActors {
       }
     }
     for(let i=count;i<this.waiting.length;i++)this.waiting[i].visible=false
-    stage.renderer.render(scene,camera)
+    const {renderer}=stage
+    if(opening){
+      const bg=scene.background,clear=renderer.autoClear
+      renderer.render(stage.scene,camera)
+      try{
+        scene.background=null
+        renderer.autoClear=false
+        renderer.render(scene,camera)
+      }finally{
+        renderer.autoClear=clear
+        scene.background=bg
+      }
+    }else renderer.render(scene,camera)
     return camera
   }
 }

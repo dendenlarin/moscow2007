@@ -32,7 +32,7 @@ export function transitMap(g:Roads,metro:Metro,buses:readonly BusLine[]){
     // У обзорной метки один подъезд. С увеличением виден каждый реальный порог.
     const entries=[...s.entrances].sort((a,b)=>dist2(a,s)-dist2(b,s))
     for(const [i,e] of entries.entries()){
-      pin(tube,e,s.name,'Подойди к красной букве «М» и нажми E. На платформе выбери поезд по направлению.',{entrance:i!==0,station:s.id})
+      pin(tube,e.outside,s.name,'Пройди пешком по лестнице или через двери. У открытого вагона нажми E или F.',{entrance:i!==0,station:s.id})
     }
   }
   function street(line:MapLine,stops:readonly {s:number;name:string}[],at:(s:number)=>Vec & {heading:number},side:number){

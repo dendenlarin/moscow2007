@@ -5,7 +5,7 @@ import {fitness} from './fitness.ts'
 import {yardObject} from './yard-objects.ts'
 import {track} from './railway.ts'
 import {southMouth} from './metro-south.ts'
-import {southMouths} from '../world/metro-south.ts'
+import {southMouths,streetFlight} from '../world/metro-south.ts'
 import {streetEntrance} from '../world/metro.ts'
 import {metroExit} from '../world/academic.ts'
 import {embankment} from './quays.ts'
@@ -156,6 +156,8 @@ export function terrain(b: Batch, decor: Decor, g: Roads, city: CityData, f: Fea
       }
       const entry=streetEntrance(f.x,f.z,f.seed)
       if(entry){
+        const stairs=streetFlight(relief,f.seed)
+        if(stairs?.e.id===entry.id){southMouth(b,stairs,decor);return}
         if(pavilionAt(city,entry))return
         const {x,z,heading:h}=entry.outside
         for(const side of [1,-1]){

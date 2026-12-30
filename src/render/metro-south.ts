@@ -129,23 +129,28 @@ export function southDecor(b:Batch,signs:Signs,s:MetroStation,metro:Metro){
 
 /** Наружный марш на месте зарегистрированного выреза. Вызывать только в
  * ячейке соответствующего архивного узла, по одному разу на каждый вход. */
-export function southMouth(b:Batch,p:Portal,decor:Pick<Decor,'props'>){
+export function southMouth(b:Batch,p:Portal,decor:Pick<Decor,'props'>&Partial<Pick<Decor,'obstacles'>>){
   const {e,top,bottom,half:w}=p,run=distance(top,bottom),drop=top.y-bottom.y
   const a=new Elevation(b,top.x,top.z,-e.inside.heading),level=b.level
   const count=Math.max(1,Math.round(drop/.155)),step=drop/count,tread=run/count
+  // С улицы вырез закрыт для машин и бокового прохода. Радиус
+  // пешехода 31 см, поэтому при прямом шаге первым срабатывает порог.
+  if(decor.obstacles){
+    const [x,,z]=a.pt(0,0,-run/2-.31)
+    decor.obstacles.push({x,z,w:2*w+.54,d:run-.16,heading:e.inside.heading})
+  }
   b.level=null
   for(const side of sides){
     a.box(side*(w+.13),-drop-.2,-run/2,.27,drop+1.02,run+.25,0xbab1a1)
     a.box(side*(w+.13),.82,-run/2,.34,.11,run+.31,0x746963,0xb4a999)
   }
-  a.box(0,-drop-.2,-run-.09,2*w,.2+drop+1,.22,0x756961)
+  a.box(0,-.52,-run-.09,2*w,1.43,.22,0x756961)
   b.level=top.y
   for(let i=0;i<count;i++){
     const y=-(i+.5)*step
     a.box(0,y-step,-(i+.5)*tread,2*w,step,tread+.001,0x736d65,tint(0xd0c7b9,1-.75*i/count))
   }
-  a.panel(0,-drop,-run+.03,2*w,Math.min(drop,3.18),0x242322)
-  a.panel(0,Math.min(-.2,-drop+2.86),-run+.045,2*w-.28,.082,0xffe6ac,LIT)
+  a.panel(0,-.46,-run+.045,2*w-.28,.082,0xffe6ac,LIT)
   for(const x of [-w+.15,w-.15]){
     a.beam(x,.93,0,x,.93-drop,-run,.077,0xa6a7a5)
     for(let i=0;i<count;i+=5)a.box(x,-i*step-.1,-i*tread,.062,1.03,.062,0x777878)

@@ -1,3 +1,4 @@
+import {leninskySite} from './leninsky.ts'
 import {gagarinWalks} from './gagarin-block.ts'
 import {singleTrack} from './tramways.ts'
 import {siteBases} from './site-bases.ts'
@@ -229,6 +230,7 @@ export class CityData {
       if((o.kind===RAIL||o.kind===TRAMLINE||o.kind===PATH)&&bridgeWay(o.seed,o.x,o.z))continue
       // Архивная линия Кремля уже развёрнута в прясла с проходами.
       if(o.kind===WALL&&o.seed===wallSeed&&Math.abs(o.x)<600&&Math.abs(o.z)<600)continue
+      if(o.kind===HOUSE&&leninskySite(o))o.height=6.9
       register(o)
     }
     // Свод и малые формы рисуются вместе с моделью. Основания нужны

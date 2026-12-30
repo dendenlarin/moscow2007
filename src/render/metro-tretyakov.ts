@@ -216,7 +216,7 @@ function balustrades(b:Batch,r:MetroRoom){
 
 /** У поперечного марша меняется высота по X. Остальные ступени,
  * касса, турникеты и стены остаются в штатной сборке комнаты. */
-export function tretyakovRoom(b:Batch,r:MetroRoom){
+export function tretyakovRoom(b:Batch,r:MetroRoom,lid=b){
   if(!transverse(r)){
     if(r.zone!=='passage'||r.a.x===r.b.x)return false
     const {a,b:d,half:w}=r
@@ -227,8 +227,10 @@ export function tretyakovRoom(b:Batch,r:MetroRoom){
     return true
   }
   const p=r.profile,a=r.a.z-.31,d=r.b.z+.31,bridge=p[0].z===bridgeZ
+  const interior=b
   for(let j=1;j<p.length;j++){
     if(bridge&&(j===1||j===p.length-1))continue
+    b=!bridge&&j<=2?lid:interior
     const v=p[j-1],u=p[j],n=Math.max(1,Math.round(Math.abs(u.y-v.y)/.155))
     const end=!bridge&&j===p.length-1?u.x-.7:u.x
     const x=(i:number)=>mix(v.x,end,i/n),y=(i:number)=>mix(v.y,u.y,i/n)
@@ -284,14 +286,11 @@ export function tretyakovPlatform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation
   sign(b,signs,35.4,level,139.2,5.42,'ВЫХОД В ГОРОД',0)
   sign(b,signs,35.4,level,138.8,5.42,'К ПОЕЗДАМ  →',Math.PI)
   sign(b,signs,1.7,level,142,5.38,'К ПОЕЗДАМ  →',Math.PI/2)
-  // С первой ступени поворот за стеной не виден. Подвес между
-  // светильниками указывает на правый поворот внизу лестницы.
+  // Подвесы под перекрытием над нижней площадкой открытого марша.
   for(const r of s.rooms)if(transverse(r)&&r.profile[0].z!==bridgeZ){
-    const [,a,d]=r.profile
-    sign(b,signs,mix(a.x,d.x,.36),mix(a.y,d.y,.36)-.12,a.z,4.1,'К ПОЕЗДАМ  →',-Math.PI/2)
+    const d=r.profile[2]
+    sign(b,signs,d.x+.55,d.y-.12,d.z,4.1,'К ПОЕЗДАМ  →',-Math.PI/2)
+    signs.put(d.x+.62,d.y+2.46,d.z,Math.PI/2,5.91,.54,'Б. ОРДЫНКА  ·  КЛИМЕНТОВСКИЙ ПЕР.')
   }
-  const door=s.walls.find(w=>w.glass)!
-  signs.put(door.a.x+.03,door.a.y+2.46,(door.a.z+door.b.z)/2,Math.PI/2,5.91,.54,
-    'Б. ОРДЫНКА  ·  КЛИМЕНТОВСКИЙ ПЕР.')
   return true
 }

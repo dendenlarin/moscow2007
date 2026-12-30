@@ -1,3 +1,4 @@
+import {leninskySites,lenDoor} from './leninsky.ts'
 import {clamp,dist2,mix,type Vec} from '../math.ts'
 import {portals} from './academic.ts'
 import {yasenevoStations,yasenevoTunnels} from './metro-yasenevo.ts'
@@ -73,7 +74,8 @@ export const door=(seed:number,x:number,z:number,bottom?:Vec):Door=>({seed,x,z,b
 export function concourse(s:MetroStation,line:number,doors:Door[],height:Height,pavilionWidth=0){
   const sign=Math.sign(line),p=metroPoint(s,0,line)
   // Поперечный пол должен проходить над сводами высотой 3,38 м.
-  const y=pavilionWidth?height(doors[0].x,doors[0].z):Math.max(s.y+3.68,height(p.x,p.z)-4.08)
+  const base=doors[0]??p
+  const y=pavilionWidth?height(base.x,base.z):Math.max(s.y+3.68,height(p.x,p.z)-4.08)
   const compact=Math.abs(line)-s.halfLength<16
   const top=line-sign*(compact?6.35:pavilionWidth?7.2:10.4),front=line-sign*passageHalf
   const gate=(top+front)/2
@@ -108,9 +110,14 @@ export function concourse(s:MetroStation,line:number,doors:Door[],height:Height,
       outside=pose(s,pt(right+2,0,line),1,0)
     }else{
       const {a,b}=flights[i]
-      s.rooms.push({zone:'stairs',a,b,half:stairHalf,height:hallHeight})
       const length=Math.hypot(b.x-a.x,b.z-a.z),dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
-      inside=pose(s,pt(a.x+.85*dx,mix(a.y,b.y,.85/length),a.z+.85*dz),dx,dz)
+      // За парапетом Академической до перехода бывает ещё 11 м.
+      // Уклон заканчивается до перекрытия, под улицей идёт ровная площадка.
+      const run=s.id==='akademicheskaya'?Math.min(length,9.5):length
+      const foot=run===length?b:pt(a.x+run*dx,b.y,a.z+run*dz)
+      s.rooms.push({zone:'stairs',a,b:foot,half:stairHalf,height:hallHeight})
+      if(foot!==b)s.rooms.push({zone:'passage',a:foot,b,half:stairHalf,height:hallHeight})
+      inside=pose(s,pt(a.x+.85*dx,mix(a.y,b.y,.85/run),a.z+.85*dz),dx,dz)
       outside=pose(s,pt(a.x-2.15*dx,0,a.z-2.15*dz),-dx,-dz)
     }
     outside.y=height(outside.x,outside.z)
@@ -143,6 +150,27 @@ export function walls(s:MetroStation){
   }
 }
 
+// Пары боковых тамбуров вдоль главного фасада. У каждого есть
+// свободный поворот к кассам. Между дверями глухой простенок со схемами.
+function leninskyHalls(s:MetroStation,height:Height){
+  for(const {pin,u,v,line,edge} of leninskySites){
+    const c=metroPoint(s,edge,line),y=height(c.x,c.z)
+    concourse(s,line,[],()=>y,edge)
+    const half=Math.min(2.72,(edge-lobbyHalf-.2)/2)
+    for(const side of [1,-1]){
+      const x=edge-half,z=line+side*lenDoor
+      // Точно тот же торец, иначе walls оставит стенку на шве.
+      const near=line+side*passageHalf,far=line+side*(2*lenDoor-passageHalf)
+      s.rooms.push({zone:'passage',a:pt(x,y,Math.min(near,far)),b:pt(x,y,Math.max(near,far)),half,height:hallHeight})
+      const inside=pose(s,pt(edge-1.25,y,z),-1,0),outside=pose(s,pt(edge+2,0,z),1,0)
+      outside.y=height(outside.x,outside.z)
+      const seed=side===1?pin:pin+65536
+      s.entrances.push({id:s.id+'-'+seed,station:s.id,name:s.name,seed,inside,outside,
+        x:side===1?u:outside.x,z:side===1?v:outside.z})
+    }
+  }
+}
+
 function stationsFor(height:Height){
   // Середины коротких сторон контуров 206021244 и 294378134.
   const ak=station('akademicheskaya','Академическая',8.5,{x:-2882.7,z:6856.4},{x:-2965.9,z:6992.3},4.96,height)
@@ -163,8 +191,7 @@ function stationsFor(height:Height){
 
   // Оценка по направлению линии и двум наземным павильонам. Без пересадки на МЦК.
   const len=station('leninsky','Ленинский проспект',16,{x:-2071.6,z:4657.1},{x:-2177.6,z:4777.9},5.05,height)
-  concourse(len,-112.2,[door(44129,-2045,4638.1)],height,8.35)
-  concourse(len,121,[door(6969,-2200.2,4812.1)],height,14.45)
+  leninskyHalls(len,height)
   const stations=[len,ak,prof]
   for(const s of stations)walls(s)
   return [tretyakovStation(height),...northStations(height),...stations,...southStations(height),...belyaevoStations(height),

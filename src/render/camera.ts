@@ -199,7 +199,9 @@ export class ChaseCamera {
     // При показе адреса за камерой часто оказывается фасад на
     // другой стороне улицы. Оставляем место под балконы и козырьки.
     const margin=underground?.48:.58+inspect*3.41
-    let space=underground?want+margin:wallDistance(this.world,p,p.y+above,ux,uz,want+margin)
+    // У низкого парапета луч на высоте груди цеплял стенку за спиной
+    // при спуске. Для пешехода проверяем обзор на уровне глаз.
+    let space=underground?want+margin:wallDistance(this.world,p,p.y+(walking?1.65:above),ux,uz,want+margin)
     if(underground&&this.roads){
       const road=this.roads.nearest(p,32,undefined,p.y-baseY-.09)
       if(road){

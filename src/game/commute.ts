@@ -2,6 +2,7 @@ import {createMetro,type MetroId,type MetroEntrance,type MetroFloor,type MetroPo
 import {tretyakovHint} from '../world/metro-tretyakov.ts'
 import {northBelt} from '../world/metro-north.ts'
 import {ground} from '../world/relief.ts'
+import {MetroWalk} from './metro-walk.ts'
 import type {StreetTransit} from './street-transit.ts'
 import type {Player} from './player.ts'
 import type {Control} from './physics.ts'
@@ -10,18 +11,40 @@ import {TransitRide,type TransitFrame} from './transit.ts'
 /** Метро работает в абсолютных отметках. На улице и в сети y хранится над местным рельефом. */
 export class Commute {
   readonly metro=createMetro()
+  readonly paths=new MetroWalk(this.metro)
   readonly ride=new TransitRide()
   street?:StreetTransit
   floor?:MetroFloor
   cab=false
   private destination?:MetroId
   look?:number
-  constructor(readonly hero:Player){}
+  constructor(readonly hero:Player){
+    hero.onFootStep=(x,z,y)=>{
+      if(this.ride.active||Math.abs(y)>.45)return false
+      const m=hero.motion
+      const result=this.paths.step({x,z},y+ground(x,z),m,false,this.street?.blocked)
+      if(result===undefined)return false
+      if(!result||!result.floor){
+        m.x=x;m.z=z;m.stop()
+        return true
+      }
+      hero.inMetro=true
+      hero.invalidateCars()
+      this.look=undefined
+      this.floor=result.floor
+      m.y=this.floor.y-ground(m.x,m.z)
+      return true
+    }
+  }
 
   get station(){return this.metro.stations.find(s=>s.id===this.floor?.station)}
   get exit(){
     const m=this.hero.motion,e=this.hero.inMetro&&!this.ride.active?this.metro.exit(m.x,m.z):undefined
     if(e&&Math.abs(e.inside.y-this.y)<1.35)return e
+    if(this.hero.inMetro&&!this.ride.active){
+      const door=this.paths.closest(m,2.4)
+      if(door&&Math.abs(door.y-this.y)<1.35)return door.entry
+    }
   }
   get entrance(){
     const m=this.hero.motion
@@ -110,8 +133,8 @@ export class Commute {
       return 'C · '+(this.cab?'В салон':'В кабину')+'  ·  '+phase
     }
     const e=this.entrance
-    if(e)return 'E · В метро  /  '+e.name
-    if(this.exit)return 'E · Выход в город'
+    if(e)return 'В метро · '+e.name+'  /  Иди вперёд или нажми E'
+    if(this.exit)return 'Выход в город  /  Иди к выходу или нажми E'
     if(hero.inMetro&&ride.action){
       const other=this.otherPlatform
       if(other)return other
@@ -137,6 +160,7 @@ export class Commute {
 
   private place(p:MetroPose){
     const hero=this.hero
+    this.paths.reset()
     hero.motion.snap({...p,y:p.y-ground(p.x,p.z)})
     this.floor=hero.inMetro?this.metro.floor(p.x,p.z,p.y):undefined
     this.look=p.heading
@@ -159,14 +183,14 @@ export class Commute {
     if(r&&next!==this.metro.stations[end])this.destination=this.metro.stations[end].id
     hero.walking=true
     hero.inMetro=!!r
-    this.place(r?.departure??{...e.outside,heading:e.inside.heading})
+    this.place(r?.departure??this.paths.start(e))
     if(r)this.look=r.departure.heading+.97
     this.update(0)
     return true
   }
   enter(e:MetroEntrance){
     this.hero.inMetro=true
-    this.place(e.inside)
+    this.place(this.paths.inside(e))
     this.update(0)
   }
   leave(e:MetroEntrance){
@@ -177,6 +201,7 @@ export class Commute {
   reset(){
     this.hero.inMetro=this.hero.riding=this.cab=false
     this.floor=this.look=this.destination=undefined
+    this.paths.reset()
     this.ride.reset()
   }
   camera(){
@@ -251,6 +276,21 @@ export class Commute {
       }
       if(m.x===x&&m.z===z)continue
       const dx=m.x-x,dz=m.z-z
+      const result=this.paths.step({x,z},y,m,true,this.street?.doorBlocked)
+      if(result===false){m.x=x;m.z=z;m.stop();continue}
+      if(result){
+        if(!result.floor){
+          const hero=this.hero
+          this.reset()
+          hero.invalidateCars()
+          hero.road=hero.roads.byStop(result.door.entry.outside,true)??hero.road
+          m.y=.09
+          return
+        }
+        m.y=result.floor.y-ground(m.x,m.z)
+        this.floor=result.floor
+        continue
+      }
       if(this.step(m.x,m.z,y))continue
       const along=dx*s.tx+dz*s.tz,across=dx*s.tz-dz*s.tx
       const ax=along*s.tx,az=along*s.tz,bx=across*s.tz,bz=-across*s.tx

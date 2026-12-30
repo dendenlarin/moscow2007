@@ -14,7 +14,7 @@ const [tube,tram,bus,van]=transitMap(roads,metro,traffic.buses.lines)
 test('На схеме метро доступны все действующие входы и одна общая метка на каждую станцию',()=>{
   assert.equal(tube.stops.length,metro.entrances.length)
   assert.equal(tube.stops.filter(s=>!s.entrance).length,metro.stations.length)
-  for(const entry of metro.entrances)assert.ok(tube.stops.some(s=>distance(entry,s)<.01&&s.label===entry.name&&s.station===entry.station))
+  for(const entry of metro.entrances)assert.ok(tube.stops.some(s=>distance(entry.outside,s)<.01&&s.label===entry.name&&s.station===entry.station))
   for(const s of metro.stations)assert.ok(tube.path.some(p=>distance(p,s)<.01))
 })
 

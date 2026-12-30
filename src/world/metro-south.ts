@@ -3,7 +3,7 @@ import {bitzaNodes,bitzaPortals} from './metro-bitza.ts'
 import {belyaevoNodes} from './metro-belyaevo.ts'
 import {tretyakovStreet,tretyakovPortals} from './metro-tretyakov.ts'
 import type {Relief} from './relief.ts'
-import {mix,type Vec} from '../math.ts'
+import {dir,mix,type Vec} from '../math.ts'
 import {concourse,door,metroPoint,station,tunnel,walls,
   type MetroEntrance,type MetroRoom,type MetroStation,type MetroTunnel} from './metro.ts'
 
@@ -188,13 +188,30 @@ export function southTunnels(prof:MetroStation,ch:MetroStation,ka:MetroStation):
  * Верхняя ступень и подземная камера используют один и тот же план. */
 type Portal=ReturnType<typeof southPortals>[number]
 const installed=new WeakMap<Relief,Map<number,Portal>>()
+// Здесь узел карты и верхняя ступень могут не совпадать. Используем
+// настоящую ось марша, включая поперечный сдвиг у Нахимовского проспекта.
+function centralPortals(s:MetroStation):Portal[]{
+  const flights=s.rooms.filter(r=>r.zone==='stairs'&&r.a.y>r.b.y)
+  return s.entrances.map((e,i)=>{
+    const {a,b,half}=flights[i],u=dir(e.inside.heading)
+    const top={...metroPoint(s,a.x,a.z),y:a.y},bottom={...metroPoint(s,b.x,b.z),y:b.y}
+    const w=half+.12
+    const edge=(p:Vec,t:number,v:number)=>[p.x+t*u.x-v*u.z,p.z+t*u.z+v*u.x]
+    return {e,top,bottom,half,ring:[...edge(top,.15,-w),...edge(top,.15,w),
+      ...edge(bottom,0,w),...edge(bottom,0,-w)]}
+  })
+}
+export function streetFlight(model:Relief|undefined,seed:number){
+  return model&&installed.get(model)?.get(seed)
+}
 export function registerMouths(model:Relief,stations:MetroStation[]){
   const ready=installed.get(model)
   if(ready)return ready
   const mouths=new Map<number,Portal>()
-  for(const s of stations)for(const p of southPortals(s)){
+  for(const s of stations)for(const p of s.id==='akademicheskaya'||s.id==='profsoyuznaya'?centralPortals(s):southPortals(s)){
     mouths.set(p.e.seed,p)
-    model.cuts.add(p.ring,true)
+    // У Академической вырез до задней стенки уже сделан при загрузке дорог.
+    if(s.id!=='akademicheskaya')model.cuts.add(p.ring,true)
   }
   installed.set(model,mouths)
   return mouths
