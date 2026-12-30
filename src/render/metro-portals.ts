@@ -69,7 +69,7 @@ function innerEdge(s:MetroStation,dir:number){
 // торцевые стены подрезаем для отрисовки, границы движения не меняем.
 export function stationPortals(b:Batch,s:MetroStation,metro:Metro,tiles=b){
   const first=tiles.size
-  const walls=s.walls.slice(),tr=s.id==='tretyakovskaya'
+  const walls=s.walls.slice(),tr=s.id==='tretyakovskaya'||s.id==='kitaygorod'
   const islands=tr?[hallNorth,hallSouth]:[0]
   const vaulted=tr||s.id==='oktyabrskaya'||s.id==='shabolovskaya'
   const top=s.plan?s.id==='timir'?8.8:5.4:vaulted?4.85:s.rooms[0].height
@@ -94,7 +94,7 @@ export function stationPortals(b:Batch,s:MetroStation,metro:Metro,tiles=b){
         const key=side<0?'a':'b'
         if(Math.abs(w[key].x-edge)<.001)walls[i]={...w,[key]:{...w[key],x:axis-side*left}}
       }
-      // Оба действующих пути Третьяковской справа от своего острова.
+      // Оба действующих пути КРЛ справа от своего острова.
       // Две обратные кромки ведут в короткие служебные тоннели.
       const seam=path&&(!tr||side===1)
         ?joint(path.at(dir>0?0:-1)!,path.at(dir>0?1:-2)!,Math.sign(axis)):undefined

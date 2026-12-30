@@ -20,7 +20,7 @@ const metro=createMetro(),sides=[-1,1]
 
 test('Оба торца и входы каждой станции. Обшивка замкнута, из зала и с лестницы видно проход',()=>{
   const view=new MetroView(metro)
-  assert.equal(metro.stations.length,22)
+  assert.equal(metro.stations.length,23)
   try{
     for(const low of [false,true])for(const s of metro.stations){
       // Собираем только станцию. Закрытая копия маршей нужна без уличной сцены.
@@ -38,7 +38,7 @@ test('Оба торца и входы каждой станции. Обшивк�
         const hits=new Raycaster(eye,v.normalize(),.001,length).intersectObject(root,true)
         assert.equal(hits.length>0,solid,s.id+' '+(low?'низкая':'обычная')+' '+a+' → '+b)
       }
-      const l=s.plan,tr=s.id==='tretyakovskaya'
+      const l=s.plan,tr=s.id==='tretyakovskaya'||s.id==='kitaygorod'
       for(const c of tr?[hallNorth,hallSouth]:[0])for(const k of sides)for(const d of sides){
         const x=c+k*((tr?islandHalf:s.halfWidth)-.7),z=l?edgeZ:s.halfLength
         check([x,1.67,d*(z-1.11)],[x,1.67,d*(z+.28)])
@@ -118,7 +118,7 @@ test('Уличные марши. Просвет над потолком закр
   for(const p of mouths.values())if(p.e.station!=='akademicheskaya')southMouth(b,p,decor)
   const mesh=new Mesh(metroGeometry(b),mat)
   try{
-    assert.equal(mouths.size,92)
+    assert.equal(mouths.size,98)
     for(const {e,top,bottom} of mouths.values()){
       const u=dir(e.inside.heading),axis=new Vector3(u.x,0,u.z)
       const h=e.station==='tretyakovskaya'?3.05:e.station==='bibirevo'?3.34:3.28

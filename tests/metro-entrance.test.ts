@@ -31,16 +31,16 @@ const height=(m:Mesh,x:number,y:number,z:number)=>
 
 // Фиксированный исходный участок. Новые станции могут добавлять свои
 // выходы и менять порядок на линии, ключи между станциями повторяются.
-const ids=new Set(['tretyakovskaya','oktyabrskaya','shabolovskaya','leninsky','akademicheskaya',
+const ids=new Set(['kitaygorod','tretyakovskaya','oktyabrskaya','shabolovskaya','leninsky','akademicheskaya',
   'profsoyuznaya','cheryomushki','kaluzhskaya','belyaevo','konkovo','teplystan','yasenevo',
   'novoyasenevskaya','altufyevo','bibirevo','otradnoe','vladykino','petro','timir','dmit','savel','mendeleevskaya'])
 const stations=metro.stations.filter(s=>ids.has(s.id)),doors=metroDoors(stations)
 
-test('92 уличных марша. Линия ступеней, просвет, стык с улицей без автоматических указателей',()=>{
+test('98 уличных марша. Линия ступеней, просвет, стык с улицей без автоматических указателей',()=>{
   const flights=[...mouths.values()].filter(p=>ids.has(p.e.station))
-  assert.equal(stations.length,22)
-  assert.equal(new Set(doors.map(d=>d.entry.id)).size,122)
-  assert.equal(flights.length,92)
+  assert.equal(stations.length,23)
+  assert.equal(new Set(doors.map(d=>d.entry.id)).size,128)
+  assert.equal(flights.length,98)
   for(const p of flights){
     const {e,top,bottom}=p,b=batch(),d=patch(),u=dir(e.inside.heading)
     const ak=e.station==='akademicheskaya',covered=e.station==='altufyevo'||e.station==='bibirevo'

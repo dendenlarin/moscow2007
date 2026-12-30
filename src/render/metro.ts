@@ -5,6 +5,7 @@ import {RollingStock} from './metro-stock.ts'
 import {stationPortals} from './metro-portals.ts'
 import {tracks} from './metro-tube.ts'
 import {transverse} from '../world/metro-tretyakov.ts'
+import {kitayRoom} from './metro-kitay.ts'
 import {tretyakovRoom} from './metro-tretyakov.ts'
 import {bitzaFinish,bitzaPlatform} from './metro-bitza.ts'
 import {yasenevoFinish,yasenevoDecor} from './metro-yasenevo.ts'
@@ -183,11 +184,12 @@ function platform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,metro:Metro){
   }
 }
 
-function wall(b:Batch,signs:Signs|undefined,w:MetroWall,accent:number){
+function wall(b:Batch,signs:Signs|undefined,w:MetroWall,accent:number,bare=false){
   const {a,b:d,height}=w
   const at=(t:number,h:number):P3=>[mix(a.x,d.x,t),mix(a.y,d.y,t)+h,mix(a.z,d.z,t)]
   const strip=(low:number,high:number,c:Paint,top:Paint=c)=>
     b.quad(at(0,low),at(1,low),at(1,high),at(0,high),c,PLAIN,1,1,0,0,top)
+  if(bare){strip(-.11,height,0xbdbab6,0xe6e1d8);return}
   strip(-.11,.29,0x53504a)
   if(w.glass){
     strip(.29,2.38,0x8cabae,0xfffce4)
@@ -204,7 +206,7 @@ function wall(b:Batch,signs:Signs|undefined,w:MetroWall,accent:number){
   strip(1.19,height,0xd7d4ca,0xf6f0dc)
 }
 
-function room(b:Batch,signs:Signs,r:MetroRoom,boards=b){
+function room(b:Batch,signs:Signs,r:MetroRoom,boards=b,bare=false){
   const {a,b:d,half:w,height:h}=r
   const at=(t:number,x:number,dy:number):P3=>[mix(a.x,d.x,t)+x,mix(a.y,d.y,t)+dy,mix(a.z,d.z,t)]
   b.quad(at(0,-w,h),at(0,w,h),at(1,w,h),at(1,-w,h),0xd9d3be)
@@ -220,6 +222,7 @@ function room(b:Batch,signs:Signs,r:MetroRoom,boards=b){
       }
       prev=y
     }
+    if(bare)return
     for(const side of sides){
       const x=side*(w-.142)
       b.beam(at(0,x,.9),at(1,x,.9),.088,steel)
@@ -244,6 +247,7 @@ function room(b:Batch,signs:Signs,r:MetroRoom,boards=b){
   }
   // На косых площадках Академической пол идёт вдоль тех же стен, что и потолок.
   b.quad(at(0,-w,0),at(0,w,0),at(1,w,0),at(1,-w,0),0xa9a399)
+  if(bare)return
   const inset=Math.sign(d.z-a.z)*.31
   for(let x=a.x-w+1.5;x<a.x+w-.5;x+=3.1)
     b.beam([x,a.y+h-.09,a.z+inset],[x,a.y+h-.09,d.z-inset],.165,light,LIT)
@@ -313,6 +317,8 @@ function stationModel(s:MetroStation,metro:Metro,material:T.MeshBasicMaterial,lo
   // вариант нужен издали, пока город ещё не загружен у следующей станции.
   const lid=new Batch()
   const levels=new Set(s.rooms.filter(r=>r.zone==='stairs'&&r.a.y>r.b.y).map(r=>r.a.y))
+  const kitay=s.id==='kitaygorod'
+  if(kitay)for(const e of s.entrances)levels.add(e.inside.y)
   if(s.id==='tretyakovskaya')levels.add(s.entrances[0].inside.y)
   if(s.id==='bibirevo')for(const r of s.rooms)if(transverse(r)){
     levels.add(r.profile[0].y)
@@ -320,16 +326,17 @@ function stationModel(s:MetroStation,metro:Metro,material:T.MeshBasicMaterial,lo
   }
   for(const w of walls){
     const outside=levels.has(w.a.y)||levels.has(w.b.y)||s.id==='vladykino'&&w.glass
-    if(outside||!lobbyWall(b,s,w,low))wall(outside?lid:b,outside?undefined:signs,w,finish[s.id as keyof typeof finish].band)
+    if(outside||!lobbyWall(b,s,w,low))wall(outside?lid:b,outside?undefined:signs,w,finish[s.id as keyof typeof finish].band,kitay)
   }
   for(const r of s.rooms){
     if(r.zone==='platform'||s.id==='tretyakovskaya'&&tretyakovRoom(b,r,lid)||s.line===9&&crossRoom(b,r,lid,s))continue
+    if(kitay&&kitayRoom(b,r,lid))continue
     if(s.id==='vladykino'&&r.zone==='stairs'){
       const {x,y,z}=r.b,h=s.rooms.find(q=>q.zone==='lobby'&&q.a.z===z)!.height
       new Elevation(b,x,z,0).panel(0,y+r.height,0,2*r.half,h-r.height,0xd7d4ca)
     }
     if(!levels.has(r.a.y)&&lobbyRoom(b,signs,s,r,low))continue
-    room(levels.has(r.a.y)?lid:b,signs,r,b)
+    room(levels.has(r.a.y)?lid:b,signs,r,b,kitay)
   }
   furniture(b,signs,s,low)
   southDecor(b,signs,s,metro)
@@ -373,7 +380,7 @@ function ornaments(s:MetroStation){
     const x=side*trackOffset(s)
     for(let z=-l+.5;z<l;z+=1.1)flat(b,x-1.17,x+1.17,y-1.327,z+.13,z-.13,0x5b5047)
   }
-  for(const r of s.rooms)if(r.zone==='stairs'&&r.a.y<r.b.y){
+  if(s.id!=='kitaygorod')for(const r of s.rooms)if(r.zone==='stairs'&&r.a.y<r.b.y){
     const {a,b:d,half}=r,n=Math.max(1,Math.round(Math.abs(d.y-a.y)/.155))
     for(let i=0;i<n;i++){
       const t=(i+(d.y>a.y?.06:.94))/n,x=mix(a.x,d.x,t),z=mix(a.z,d.z,t)

@@ -1,3 +1,4 @@
+import {kitayFinish,kitayPlatform} from './metro-kitay.ts'
 import {tretyakovFinish,tretyakovPlatform} from './metro-tretyakov.ts'
 import {mix} from '../math.ts'
 import {trackOffset,type Metro,type MetroRoom,type MetroSection,type MetroStation} from '../world/metro.ts'
@@ -6,7 +7,7 @@ import {Elevation} from './architecture.ts'
 import {LIT,PLAIN,tint,type Batch,type P3,type Paint} from './batch.ts'
 
 export const northFinish={
-  ...tretyakovFinish,
+  ...tretyakovFinish,...kitayFinish,
   shabolovskaya:{marble:0xeeeae0,floor:0xad9b96,inlay:0x9b4838,wall:0xadb5bd,band:0x92867e,base:0x484449},
   oktyabrskaya:{marble:0xd9d8d0,floor:0x777677,inlay:0x865040,wall:0xf7edd3,band:0x966659,base:0x252326}
 }
@@ -146,6 +147,7 @@ function board(b:Batch,signs:Signs,x:number,y:number,z:number,width:number,h:num
 
 /** Общий рендер продолжает рисовать комнаты, кассу, турникеты и поезда. */
 export function northPlatform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,metro:Metro,tracks:Tracks){
+  if(kitayPlatform(b,tiles,signs,s,tracks))return true
   if(tretyakovPlatform(b,tiles,signs,s,metro,tracks))return true
   if(s.id!=='oktyabrskaya'&&s.id!=='shabolovskaya')return false
   const sh=s.id==='shabolovskaya',f=northFinish[s.id]

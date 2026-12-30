@@ -1,6 +1,6 @@
-# От «Третьяковской» до «Новоясеневской»
+# От «Китай-города» до «Новоясеневской»
 
-[Весь участок на юг](https://moscow2007.dendenlarin.online/?metro=tretyakovskaya&to=novoyasenevskaya) · [Весь участок на север](https://moscow2007.dendenlarin.online/?metro=novoyasenevskaya&to=tretyakovskaya) · [Начать у входа на площади Хо Ши Мина](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&entrance=18820)
+[Весь участок на юг](https://moscow2007.dendenlarin.online/?metro=kitaygorod&to=novoyasenevskaya) · [Весь участок на север](https://moscow2007.dendenlarin.online/?metro=novoyasenevskaya&to=kitaygorod) · [Начать у входа на площади Хо Ши Мина](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&entrance=18820)
 
 У красной буквы «М» иди пешком между парапетами или через открытый створ вестибюля. У порога также работают **E**, **F** и нажатие подсказки. На маленькой карте зелёные точки показывают выходы, оранжевые — места посадки. Пройди между турникетами и спустись. На «Третьяковской», «Шаболовской» и радиальной «Октябрьской» боковые ленты эскалатора движутся в разные стороны, средняя оставлена для ходьбы.
 
@@ -30,6 +30,7 @@
 
 | Станция | Входов | Глубина в игре, м | Ближайший перегон |
 | --- | ---: | ---: | --- |
+| [Китай-город](https://moscow2007.dendenlarin.online/?metro=kitaygorod&entrance=31090) | 6 | 29 | [Третьяковская](https://moscow2007.dendenlarin.online/?metro=kitaygorod&to=tretyakovskaya) |
 | [Третьяковская](https://moscow2007.dendenlarin.online/?metro=tretyakovskaya) | 1 | 46 | [Октябрьская](https://moscow2007.dendenlarin.online/?metro=tretyakovskaya&to=oktyabrskaya) |
 | [Октябрьская](https://moscow2007.dendenlarin.online/?metro=oktyabrskaya) | 1 | 50 | [Шаболовская](https://moscow2007.dendenlarin.online/?metro=oktyabrskaya&to=shabolovskaya) |
 | [Шаболовская](https://moscow2007.dendenlarin.online/?metro=shabolovskaya) | 1 | 46,5 | [Октябрьская](https://moscow2007.dendenlarin.online/?metro=shabolovskaya&to=oktyabrskaya) |
@@ -44,13 +45,15 @@
 | [Ясенево](https://moscow2007.dendenlarin.online/?metro=yasenevo) | 8 | 9,5 | [Новоясеневская](https://moscow2007.dendenlarin.online/?metro=yasenevo&to=novoyasenevskaya) |
 | [Новоясеневская](https://moscow2007.dendenlarin.online/?metro=novoyasenevskaya) | 2 | 7 | [Ясенево](https://moscow2007.dendenlarin.online/?metro=novoyasenevskaya&to=yasenevo) |
 
+На [«Китай-городе»](places/106-metro.md) поезд прибывает в восточный зал. Чтобы уехать обратно, перейди по мостику в западный. Посадки на фиолетовую линию пока нет.
+
 На **«Третьяковской» два зала**. Поезд с «Октябрьской» привезёт тебя в южный. Для обратной поездки поднимись на мостик в середине платформы, перейди в северный зал и спустись к открытым дверям. Оба эскалатора ведут к общему выходу в Климентовский переулок.
 
 Если задал в ссылке дальнюю станцию, герой проезжает промежуточные остановки в том же вагоне. Например, [с «Академической» до «Новых Черёмушек»](https://moscow2007.dendenlarin.online/?metro=akademicheskaya&to=cheryomushki) поезд сначала остановится на «Профсоюзной».
 
 ## Точность и ограничения
 
-- Участок М6 включает 13 станций, 76 уличных входов и 12 перегонов. На [М9](places/119-metro.md) от Алтуфьева до [Менделеевской](places/121-metro.md) доступны ещё девять станций, 46 входов и восемь перегонов.
+- Участок М6 включает 14 станций, 82 уличных входа и 13 перегонов. На [М9](places/119-metro.md) от Алтуфьева до [Менделеевской](places/121-metro.md) доступны ещё девять станций, 46 входов и восемь перегонов.
 - Интервал между поездами одного направления составляет 31 игровую секунду на М6 и 32 на М9. Стоянка длится шесть секунд. Интервалы, число людей и маршруты внутри зала подобраны для игры. На конечной с одного пути только выходят. За пределами участка показаны подача и уход состава.
 - В комнате расписание привязано ко времени сервера. Друзья видят друг друга на платформе и могут сесть на один рейс. В салоне видны игровые пассажиры. Фигуры других игроков в вагоне пока скрыты. В одиночной игре меню ставит движение на паузу.
 - Переходы на Кольцевую и Калининскую линии пока закрыты. Боковые ленты «Калужской» и три ленты «Беляева» статичны.

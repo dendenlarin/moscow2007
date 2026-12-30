@@ -6,7 +6,7 @@ import {pierInner,pierOuter,railHalf} from '../world/metro-north.ts'
 import {bridgeZ,bridgeHalf,hallNorth,hallSouth,hallEnd,islandHalf,
   transverse,transverseLevel} from '../world/metro-tretyakov.ts'
 import {Elevation} from './architecture.ts'
-import {LIT,PLAIN,tint,type Batch,type P3} from './batch.ts'
+import {LIT,PLAIN,tint,type Batch,type P3,type Paint} from './batch.ts'
 
 type Signs={put(x:number,y:number,z:number,angle:number,w:number,h:number,text:string,bg?:string,ink?:string):void}
 type Tracks=(b:Batch,a:MetroSection,d:MetroSection,covered:boolean)=>void
@@ -20,7 +20,8 @@ export const tretyakovFinish={
 // закрыты. Меняем активный борт в пути, когда все двери уже закрыты.
 export function metroDoorPair(left:InstancedMesh,right:InstancedMesh,tmp:Matrix4,car:Matrix4,
   index:number,train:MetroTrain,distance:number,doors:number){
-  const reverse=train.from.id==='tretyakovskaya'&&train.side===-1&&distance<train.tunnel.length/2
+  const s=distance<train.tunnel.length/2?train.from:train.to
+  const reverse=(s.id==='tretyakovskaya'||s.id==='kitaygorod')&&train.side===-1
   for(let i=0;i<2;i++){
     const opposite=reverse?i===0:i===1
     const x=opposite?-2.66:0,slide=i?0:.68*doors
@@ -29,14 +30,14 @@ export function metroDoorPair(left:InstancedMesh,right:InstancedMesh,tmp:Matrix4
   }
 }
 
-function strip(b:Batch,x:number,u:number,y:number,a:number,d:number,c:number,tile=PLAIN){
+export function strip(b:Batch,x:number,u:number,y:number,a:number,d:number,c:Paint,tile=PLAIN){
   if(x>u)[x,u]=[u,x]
   b.quad([x,y,a],[x,y,d],[u,y,d],[u,y,a],c,tile)
 }
 
 // В месте лестницы над боковым залом свод опускается под ступени.
 // Со стороны центрального зала проём, наоборот, поднимается над ними.
-function vault(b:Batch,x:number,r:number,y:number,h:number,a:number,d:number,shade:number,
+export function vault(b:Batch,x:number,r:number,y:number,h:number,a:number,d:number,shade:number,
   bridge?:MetroRoom,above=false){
   const n=14,p=bridgeZ-bridgeHalf,q=bridgeZ+bridgeHalf
   const at=(i:number,z:number,cut=false):P3=>{
@@ -106,7 +107,7 @@ function sign(b:Batch,signs:Signs,x:number,y:number,z:number,w:number,text:strin
   signs.put(a,y+2.55,d,angle,w-.04,.4,text,'#243444')
 }
 
-function hall(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,c:number,bridge:MetroRoom,destination:string){
+function hall(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,c:number,bridge:MetroRoom,destination:string,other:string){
   const north=c===hallNorth,{halfLength:l,y}=s,f=tretyakovFinish.tretyakovskaya
   const wall=islandHalf+1.47+2.55,inner=north?1:-1
   const floor=north?0x9d8b81:0x878789
@@ -173,7 +174,7 @@ function hall(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,c:number,bridge:Met
       const u=c+7.13
       for(const k of sides)b.box(u+k*1.08,y+2.99,z,.035,1.64,.035,metal)
       for(const a of [0,Math.PI])signs.put(u,y+2.56,z+.061*Math.cos(a),a,2.96,.4,
-        north?destination:'ТОЛЬКО ВЫСАДКА','#243444')
+        destination,'#243444')
       b.box(u,y+2.48,z,3,.51,.1,iron)
       b.box(u,y+2.48,z,3,.045,.114,0xe7862d)
     }
@@ -184,14 +185,14 @@ function hall(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,c:number,bridge:Met
   b.quad([c-2.84,y+3.28,end],[c+2.84,y+3.28,end],[c+2.84,y+5.75,end],[c-2.84,y+5.75,end],0xe8dfce)
   signs.put(c,y+3.38,end-.033,Math.PI,5.55,.47,'ВЫХОД В ГОРОД')
   const u=c+inner*.38,angle=north?-Math.PI/2:Math.PI/2
-  sign(b,signs,u,y,bridgeZ,3.75,north?'ЮЖНЫЙ ЗАЛ':destination,angle)
+  sign(b,signs,u,y,bridgeZ,3.75,other,angle)
   b.box(c+inner*.45,y+3.05,bridgeZ,.08,2.7,bridgeHalf*2,0xe3dccd)
 }
 
-function balustrades(b:Batch,r:MetroRoom){
+export function balustrades(b:Batch,r:MetroRoom,lights=true,lanes=3){
   const {a,b:d,half}=r
-  for(const side of sides){
-    const x=a.x+side*half/3
+  for(let i=1;i<lanes;i++){
+    const x=a.x+half*(2*i/lanes-1)
     for(const k of sides){
       const u=x+k*railHalf
       b.quad([u,a.y-.06,a.z],[u,d.y-.06,d.z],[u,d.y+.81,d.z],[u,a.y+.81,a.z],
@@ -199,7 +200,7 @@ function balustrades(b:Batch,r:MetroRoom){
       b.beam([u,a.y+.87,a.z],[u,d.y+.87,d.z],.09,0x2a2927)
     }
     b.beam([x,a.y+.75,a.z],[x,d.y+.75,d.z],railHalf*2,metal)
-    for(let i=0;i<10;i++){
+    if(lights)for(let i=0;i<10;i++){
       const t=(i+.5)/10,y=mix(a.y,d.y,t),z=mix(a.z,d.z,t)
       b.box(x,y+.8,z,.071,.38,.071,bronze)
       b.box(x,y+1.18,z,.19,.33,.19,lamp)
@@ -210,7 +211,7 @@ function balustrades(b:Batch,r:MetroRoom){
 
 /** У поперечного марша меняется высота по X. Остальные ступени,
  * касса, турникеты и стены остаются в штатной сборке комнаты. */
-export function tretyakovRoom(b:Batch,r:MetroRoom,lid=b){
+export function tretyakovRoom(b:Batch,r:MetroRoom,lid=b,details=true){
   if(!transverse(r)){
     if(r.zone!=='passage'||r.a.x===r.b.x)return false
     const {a,b:d,half:w}=r
@@ -244,9 +245,10 @@ export function tretyakovRoom(b:Batch,r:MetroRoom,lid=b){
     for(const side of sides){
       const z=(side===1?a:d)+side*.012,k=z+side*.145
       if(bridge)b.quad([v.x,v.y-.19,z],[end,u.y-.19,z],[end,u.y+h,z],[v.x,v.y+h,z],0xd1c9b9)
-      b.beam([v.x,v.y+.9,k],[end,u.y+.9,k],.081,metal)
+      if(details)b.beam([v.x,v.y+.9,k],[end,u.y+.9,k],.081,metal)
     }
     if(bridge)b.quad([v.x,v.y-.19,a],[v.x,v.y-.19,d],[end,u.y-.19,d],[end,u.y-.19,a],0x8e887e)
+    if(!details)continue
     const count=Math.ceil((end-v.x)/3.2)
     for(let i=0;i<count;i++){
       const t=(i+.5)/count,m=mix(v.x,end,t),l=mix(v.y,u.y,t)+h-.09
@@ -264,7 +266,6 @@ export function tretyakovPlatform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation
     tracks(b,section(a,x),section(d,x),true)
   }
   tracks(b,section(-l),section(l),false)
-  stub(0,-l-32,-l)
   // На обратных кромках только рельсы и тёмные порталы без указателей.
   tracks(b,section(-l,-offset),section(l,-offset),false)
   stub(-offset,-l-32,-l)
@@ -272,12 +273,14 @@ export function tretyakovPlatform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation
   const bridge=s.rooms.find(r=>transverse(r)&&r.profile[0].z===bridgeZ)!
   const train=metro.trains.find(t=>t.from===s&&t.side===-1)!
   const destination=train.to.name.toUpperCase()
-  for(const c of [hallNorth,hallSouth])hall(b,tiles,signs,s,c,bridge,destination)
+  const next=metro.trains.find(t=>t.from===s&&t.side===1)!.to.name.toUpperCase()
+  hall(b,tiles,signs,s,hallNorth,bridge,destination,next)
+  hall(b,tiles,signs,s,hallSouth,bridge,next,destination)
   for(const r of s.rooms)if(r.zone==='stairs')balustrades(b,r)
   const lobby=s.rooms.find(r=>r.zone==='lobby')!,level=lobby.a.y
   sign(b,signs,0,level,132.8,5.8,'←  6   '+destination,0)
   sign(b,signs,-22.6,level,127.13,5.16,destination,0)
-  sign(b,signs,hallSouth,level,127.13,5.03,'ЮЖНЫЙ ЗАЛ',0)
+  sign(b,signs,hallSouth,level,127.13,5.03,next,0)
   sign(b,signs,35.4,level,139.2,5.42,'ВЫХОД В ГОРОД',0)
   sign(b,signs,35.4,level,138.8,5.42,'К ПОЕЗДАМ  →',Math.PI)
   sign(b,signs,1.7,level,142,5.38,'К ПОЕЗДАМ  →',Math.PI/2)

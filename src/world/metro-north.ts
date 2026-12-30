@@ -6,9 +6,20 @@ const sides=[-1,1] as const
 
 // Метровые размеры отделки и коллизий общие для обоих модулей.
 export const pierInner=3.25,pierOuter=5.45,railHalf=.13
-const deep=(s:MetroStation)=>s.id==='shabolovskaya'||s.id==='oktyabrskaya'||s.id==='tretyakovskaya'
+const deep=(s:MetroStation)=>s.id==='shabolovskaya'||s.id==='oktyabrskaya'||s.id==='tretyakovskaya'||s.id==='kitaygorod'
+// У Китай-города наверху с севера общий четырёхленточный наклон,
+// к каждому залу с юга свой трёхленточный. Две нижние лестницы обычные.
+export function northLanes(s:MetroStation,r:MetroRoom){
+  if(r.zone!=='stairs'||!deep(s))return 0
+  if(s.id!=='kitaygorod')return 3
+  if(r.b.y<=r.a.y)return 0
+  return r.a.z>0?3:r.a.y>s.y?4:0
+}
 export function northRail(s:MetroStation,r:MetroRoom,x:number,margin:number){
-  return r.zone==='stairs'&&deep(s)&&Math.abs(Math.abs(x-r.a.x)-r.half/3)<railHalf+margin
+  const n=northLanes(s,r)
+  if(!n)return false
+  const dx=Math.abs(x-r.a.x)
+  return (n===4?Math.min(dx,Math.abs(dx-r.half/2)):Math.abs(dx-r.half/3))<railHalf+margin
 }
 
 // Скорость вдоль локальной Z в м/с. Боковые ленты идут навстречу друг
@@ -17,10 +28,10 @@ export function northRail(s:MetroStation,r:MetroRoom,x:number,margin:number){
 export function northBelt(s:MetroStation,p:Vec){
   if(!deep(s))return 0
   const dx=p.x-s.x,dz=p.z-s.z,u=dx*s.tz-dz*s.tx,z=dx*s.tx+dz*s.tz
-  const r=s.rooms.find(q=>q.zone==='stairs'&&Math.abs(u-q.a.x)<q.half&&(z-q.a.z)*(z-q.b.z)<=0)
+  const r=s.rooms.find(q=>northLanes(s,q)&&Math.abs(u-q.a.x)<q.half&&(z-q.a.z)*(z-q.b.z)<=0)
   if(!r)return 0
   const x=u-r.a.x
-  if(Math.abs(x)<=r.half/3+railHalf)return 0
+  if(northLanes(s,r)===3&&Math.abs(x)<=r.half/3+railHalf)return 0
   const run=Math.abs(r.b.z-r.a.z)
   return -Math.sign(x)*.75*run/Math.hypot(run,r.b.y-r.a.y)
 }
