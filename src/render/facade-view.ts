@@ -167,7 +167,12 @@ export function facadeView(world:CityData,car:Vec,to:Target,trees:Plant[]=[]):Fa
     const cx=x+s*64+c*31,cz=z+c*64-s*31
     return {x,z,cx,cz,y:ground(cx,cz)+4,base:ground(x,z),height:36,width:106}
   }
-  if(!to.no||!to.street||((to.flags??0)&STUDY)||dist2(car,to)>205**2)return
+  if(!to.no||!to.street||dist2(car,to)>205**2)return
+  // У этих адресов сверены номера, а ракурс выбираем по стенам того же корпуса.
+  if((to.flags??0)&STUDY){
+    const dubrovka=to.street==='1-я Дубровская улица'&&['2А','6Б','12'].includes(to.no)
+    if(!dubrovka&&!(to.street==='Сосинская улица'&&to.no==='43 с1'))return
+  }
   let home:Feature|undefined
   for(const f of world.at(to.x,to.z)){
     if(f.kind!==HOUSE||f.house?.street!==to.street||f.house.no!==to.no)continue

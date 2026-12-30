@@ -1,6 +1,6 @@
 import {decodeFeature,HOUSE,type Feature} from './tiles.ts'
 import type {AddressRow} from './addresses.ts'
-import {RESIDENTIAL,SCHOOL,STUDY} from './houses.ts'
+import {RESIDENTIAL,SCHOOL,STUDY,OUTLINE_2010} from './houses.ts'
 
 export type DubrovkaHome={
   way:number;street:string;no:string;year:number;levels:number;height:number
@@ -61,15 +61,55 @@ function dubrovkaNumbers(layers:(Feature|undefined)[][]){
     Math.hypot(original.x-3113.55,original.z-2808.95)<.05&&Math.hypot(copy.x-3112.55,copy.z-2802)<.05)copy.kind=-1
 }
 
+// Март 2010. Размеры в дм, высота по fallback_height без назначения
+// фактических этажей. Отсутствие улицы у 43 с3 сохраняем и в поиске.
+const sosinskaya='Сосинская улица'
+function marchPlan(layers:(Feature|undefined)[][]){
+  function add(way:number,street:string,no:string,points:number[]){
+    const apartment=way===52480657
+    const f=decodeFeature([HOUSE,apartment?3:5,apartment?159:104,way&65535,...points],0,0)
+    for(const rows of layers)for(const g of rows){
+      if(g?.kind===HOUSE&&(g.seed===f.seed||g.house?.street===street&&g.house.no===no)&&
+         g.minX<f.maxX&&g.maxX>f.minX&&g.minZ<f.maxZ&&g.maxZ>f.minZ)return
+    }
+    f.planOnly=true
+    const flags=OUTLINE_2010|(street?STUDY:0)|(apartment?RESIDENTIAL:0)
+    f.house={street,no,flags,year:0,levels:0,roof:0,material:0,walls:0,cover:0}
+    layers.push([f])
+  }
+  // 52480657 v1, 15.03.2010. В v2 от 19.06.2010 появились apartments и код улицы.
+  const annex=layers[1]?.[203]
+  if(annex?.kind===HOUSE&&annex.seed===(52480660&65535)&&annex.house?.street===dubrovskaya&&
+    annex.house.no==='2А с2'&&Math.hypot(annex.x-3004.6,annex.z-2440.9)<.05)
+    add(52480657,dubrovskaya,'2А',[
+      30360,24463,-22,-159,-76,10,-67,-496,-101,13,
+      -7,-50,-324,44,12,92,-54,8,22,164,
+      -54,8,23,169,-50,7,26,190,54,-7,
+      10,75,154,-21,-14,-98,-101,14,-24,-171,
+      47,-7,-22,-159,63,-8,-22,-156,274,-36,
+      59,439,69,-9,22,157])
+  // 16.03.2010. У 43 с1 код КЛАДР 77000000000031700 подтверждён v2.
+  add(52502880,sosinskaya,'43 с1',[
+    36687,26303,-329,-304,307,-335,42,30,20,-26,49,-23,42,2,34,12,
+    24,45,137,280,38,-17,19,34,-28,17,45,95])
+  add(52505157,'','43 с3',[37187,26250,403,886,-170,77,-402,-886])
+}
+
 export function dubrovkaRows(street:string,rows:AddressRow[]):AddressRow[]{
+  if(street===sosinskaya&&rows.some(([no,x,z])=>no==='43 с7'&&x===3625&&z===2634)&&
+      !rows.some(r=>r[0]==='43 с1'))return [...rows,['43 с1',3673,2598,0,0,STUDY|OUTLINE_2010,0]]
   if(street===melnikova&&rows.some(([no,x,z])=>no==='17C1'&&x===3114&&z===2809))
     return rows.filter(([no,x,z])=>no!=='17 с1'||x!==3113||z!==2802)
   if(street!==dubrovskaya)return rows
   const at=rows.findIndex(([no,x,z])=>no==='??'&&x===3212&&z===2913)
-  if(at<0)return rows
   const fixed=rows.filter((_,i)=>i!==at)
-  if(!fixed.some(row=>row[0]==='12'))fixed.push(['12',3212,2913,0,0,housingFlags(),0])
-  if(!fixed.some(row=>row[0]==='6Б'))fixed.push(['6Б',2995,2606,0,0,housingFlags(),0])
+  if(at>=0){
+    if(!fixed.some(row=>row[0]==='12'))fixed.push(['12',3212,2913,0,0,housingFlags(),0])
+    if(!fixed.some(row=>row[0]==='6Б'))fixed.push(['6Б',2995,2606,0,0,housingFlags(),0])
+  }
+  // Центр рамки во дворе, метка внутри восточного крыла.
+  if(fixed.some(([no,x,z])=>no==='2А с2'&&x===3005&&z===2441)&&!fixed.some(r=>r[0]==='2А'))
+    fixed.push(['2А',3018,2408,0,0,housingFlags()|OUTLINE_2010,0])
   const i=fixed.findIndex(([no,x,z])=>no==='16'&&x===3243&&z===2965)
   if(i>=0){
     fixed[i]=[...fixed[i]]
@@ -88,6 +128,7 @@ const school16:DubrovkaHome={
 
 export function dubrovkaPlan(layers:(Feature|undefined)[][]){
   dubrovkaNumbers(layers)
+  marchPlan(layers)
   const school=layers[0]?.[147]
   if(school?.house&&sameDubrovkaHome(school,school16))school.house.flags|=SCHOOL
   const home=layers[2]?.[9]

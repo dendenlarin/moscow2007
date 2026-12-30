@@ -1,6 +1,7 @@
 import {Courtyards,type AccessData} from './access.ts'
 import {academicCuts} from './academic.ts'
 import {garageMouth} from './rio.ts'
+import {dubrovkaAxes} from './dubrovka-streets.ts'
 import type {Relief} from './relief.ts'
 import { along, gridKey, mix, type Vec } from '../math.ts'
 
@@ -16,6 +17,16 @@ export function roadWidth(attr: number) {
   if (kind >= 10) return kind === 10 ? 3.8 : 6.5
   const w = kind < 2 ? 3.75 : kind < 4 ? 3.5 : 3.17
   return lanes === 1 ? (attr & LINK ? 5.2 : 4.8) : lanes * w + .7
+}
+
+// 1-я Дубровская и площадь Крестьянская Застава, узел OSM 252848021 v9
+// от 07.08.2009. При угле около 61° кромки сходятся в 12,5 м от узла.
+// Игровой отступ стоп-линии оставляет 15,5 м до центра каждой зебры.
+export function dubrovskayaStop(g:Roads,id:number){
+  if(id!==184228&&id!==192824)return 0
+  const n=g.b[id]
+  return n===178875&&g.a[id]===(id===184228?178874:186854)&&g.pointFlags[n]===1&&
+    g.attr[id]===67&&Math.hypot(g.x[n]-3095.8,g.z[n]-2018.3)<.03?18.1:0
 }
 
 export type RoadPoint = Vec & { id: number; t: number; distance: number; y: number; heading: number; court?:number }
@@ -83,6 +94,7 @@ export class Roads {
     const title = this.title = new Uint16Array(m)
     const len = this.len = new Float32Array(m)
     const width = this.width = new Float32Array(m)
+    const krutitsky=dubrovkaAxes(x,z,links)
     const offsets = this.offsets = new Uint32Array(n+1)
     for (let i=0; i<m; i++) {
       const u = a[i] = links[3*i], v = b[i] = links[3*i+1]
@@ -99,6 +111,9 @@ export class Roads {
       if (list) list.push(i)
       else this.grid.set(k,[i])
     }
+    // У угла 2А от оси остаётся 3,08 м. Две полосы по 2,4 м и 0,68 м
+    // до стены. Это игровой габарит, ширина на плане не указана.
+    if(krutitsky)width.fill(4.8,146847,146851)
     for (let i=0; i<n; i++) offsets[i+1] += offsets[i]
     const positions = offsets.slice()
     this.edges = new Uint32Array(offsets[n])
