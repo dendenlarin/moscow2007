@@ -5,7 +5,7 @@ import {city,places,roads} from './fixture'
 import {bases,founder} from '../src/world/landmarks'
 import {Router} from '../src/world/route'
 import {sights} from '../src/models/sights'
-import {distance} from '../src/math'
+import {angleDiff,distance} from '../src/math'
 import {wallDistance} from '../src/render/camera'
 import {HOUSE,WATER} from '../src/world/tiles'
 import {ground} from '../src/world/relief'
@@ -72,4 +72,22 @@ test('Передача геометрии ориентиров сохраняе�
     assert.ok(out.boundingBox!.equals(src.boundingBox!),s.id)
     assert.deepEqual(Object.entries(out.attributes).map(([name,a])=>[name,a.count,a.normalized,a.array[5]]),values,s.id)
   }
+})
+
+test('Уличный старт не стоит на перекрёстке поперёк следующей улицы',()=>{
+  const wrong:string[]=[]
+  for(const place of Object.values(places)){
+    const p=place.target
+    // У дворов и памятников точка у конца проезда выбрана намеренно.
+    if(place.view||p.court!==undefined||!roads.name(p.id))continue
+    if((1-p.t)*roads.len[p.id]>12)continue
+    const end=roads.b[p.id]
+    let turn=Math.PI
+    for(let k=roads.offsets[end];k<roads.offsets[end+1];k++){
+      const i=roads.edges[k]
+      if(i!==p.id&&roads.canGo(i,end))turn=Math.min(turn,Math.abs(angleDiff(p.heading,roads.heading(i,roads.b[i]===end))))
+    }
+    if(turn>Math.PI/4)wrong.push(place.key)
+  }
+  assert.deepEqual(wrong,[])
 })
