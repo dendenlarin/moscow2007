@@ -72,7 +72,7 @@ test('К порталу можно подойти, а двор не мешает
     keys.add(gridKey(Math.floor((station.x+x)/CELL),Math.floor((station.z+z)/CELL)))
   for(const key of keys)stationYard(new Batch(),key,{decor:all,roads})
   assert.ok(!all.plants.some(p=>p.seed===1),'берёза перед порталом')
-  assert.equal(all.obstacles.length,20)
+  assert.equal(all.obstacles.length,22)
   for(const p of [...all.plants,...all.obstacles]){
     assert.ok(clearOfRoads(roads,p.x,p.z,.5),p.x+' '+p.z)
     assert.ok(!w.onTrack(p.x,p.z,1))
