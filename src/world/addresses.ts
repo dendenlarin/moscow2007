@@ -1,6 +1,8 @@
 import {readData} from '../assets.ts'
 import {southAddress} from './cheryomushki-south.ts'
+import {moskvaStoreAddress} from './moskva-store.ts'
 import {dist2, type Vec} from '../math.ts'
+import {simonovskyAddress} from './simonovsky-val.ts'
 import {drivable, LINK, ONE, TUNNEL, type Roads} from './roads.ts'
 import {novoRows} from './cheryomushki-south-03.ts'
 import {AGES_YEAR,AGES_FLOORS,APPROX,CITY_YEAR, DISPUTED, EDUCATION, HAS_HEIGHT, STUDY, WORKSITE, outlineYear,type DesignInfo} from './houses.ts'
@@ -51,6 +53,8 @@ export class AddressBook {
         const address={street:entry.street,no:row[0],x:row[1],z:row[2],year:row[3],
           levels:row[4],flags:row[5],height:row[6]*.1,design:row[7],designYear:row[8],entranceCount:row[9],entranceYear:row[10]}
         southAddress(address)
+        simonovskyAddress(address)
+        moskvaStoreAddress(address)
         // Точный номер важнее всего. Если нет отдельного дома «10»,
         // первый корпус или строение показываем до дворовых корпусов.
         const first=no!==''&&(id===no+'с1'||id===no+'к1')
