@@ -1,5 +1,6 @@
 import {readData} from '../assets.ts'
 import {southAddress} from './cheryomushki-south.ts'
+import {kotlovkaEastAddress} from './kotlovka-east.ts'
 import {moskvaStoreAddress} from './moskva-store.ts'
 import {dist2, type Vec} from '../math.ts'
 import {simonovskyAddress} from './simonovsky-val.ts'
@@ -53,6 +54,7 @@ export class AddressBook {
         const address={street:entry.street,no:row[0],x:row[1],z:row[2],year:row[3],
           levels:row[4],flags:row[5],height:row[6]*.1,design:row[7],designYear:row[8],entranceCount:row[9],entranceYear:row[10]}
         southAddress(address)
+        kotlovkaEastAddress(address)
         simonovskyAddress(address)
         moskvaStoreAddress(address)
         // Точный номер важнее всего. Если нет отдельного дома «10»,
@@ -118,7 +120,7 @@ export function evidence(h:AddressInfo){
     const projects=Array.from(new Set(h.design.split(';').map(d=>d.trim()))).filter(Boolean)
     const name=projects.length>2?projects.slice(0,2).join(' и ')+'…':projects.join(' и ')
     facts.push('Проект '+name)
-    note.push('Проект по OSM '+h.designYear)
+    if(h.designYear)note.push('Проект по OSM '+h.designYear)
   }
   if(h.entranceCount)note.push('Входов на плане '+h.entranceYear+' г. — '+h.entranceCount)
   return {facts:facts.join(' · ')||'Год и этажность неизвестны',note:note.join(' · ')}

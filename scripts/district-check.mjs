@@ -57,6 +57,11 @@ const tours={
     office:'address=Новочерёмушкинская 56 к3',phone:'address=Новочерёмушкинская 58'
   },
   'transport-academic':{lines:'place=academy',phone:'place=academy'},
+  'east-academic':{
+    ii32:'address=Дмитрия Ульянова 45 к1',panel:'address=Дмитрия Ульянова 47 к2',
+    corner:'address=Дмитрия Ульянова 51',sevastopol:'address=Севастопольский проспект 22',
+    vin:'address=Винокурова 26 к2',phone:'address=Дмитрия Ульянова 51'
+  },
   'prof-academic':{
     inion:'place=inion',library:'metro=profsoyuznaya&entrance=18073',
     northern:'metro=akademicheskaya&entrance=18820',das:'place=das',vavilova10:'address=Вавилова 10'
