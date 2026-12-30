@@ -1,17 +1,20 @@
 import {clamp,type Vec} from '../math.ts'
 import {gates,type Gate} from './gates.ts'
-import {lobbyHeight,offset,stations} from './line.ts'
+import {offset,stations} from './line.ts'
 
 export interface Rect {x:number,z:number,w:number,d:number}
 const rect=(x1:number,z1:number,x2:number,z2:number):Rect=>({x:(x1+x2)/2,z:(z1+z2)/2,w:x2-x1,d:z2-z1})
 const contains=(r:Rect,x:number,z:number,p=0)=>Math.abs(x-r.x)<r.w/2+p&&Math.abs(z-r.z)<r.d/2+p
-export const lanes=[-2.7,-.9,.9,2.7],stairsRun=9,stairsRise=4,edgeZ=81.5
+export const lanes=[-2.7,-.9,.9,2.7],edgeZ=81.5
+export const stairsRun=9,stairsHalf=2,landing=.34,pavement=.09
+export const stairClear=stairsHalf-.16-.31-.03,porchHalf=2.12,porchRun=.84
+export const porchClear=porchHalf-.09-.31-.03
 export const aisle=4.7,escalatorWidth=7.2
 export const stairPoint=(g:Gate,d:number,x=0)=>offset({...g.door,yaw:g.face},x,d)
 
 // Стены, пол и навигация используют одно сечение переходов. Коридоры
 // спрямлены между лестничными площадками, без позднейших вестибюлей.
-function passages(index:number,top:number){
+function passages(index:number,top:number,entrances:Gate[]){
   const paths:Rect[]=[]
   const across=(a:number,b:number,z:number)=>{
     paths.push(rect(a-2.5,z-2.5,b+2.5,z+2.5))
@@ -25,24 +28,24 @@ function passages(index:number,top:number){
     const main=index===2?-217:index===3?-167:-181
     paths.push(rect(-12,main,12,top))
     if(index===2){
-      across(-61,67,main)
-      for(const x of [-61,-22,67])along(x,-228,x===67?-210:-206)
+      across(-68,70.5,main)
+      for(const g of entrances){
+        const {x,z}=g.door,end=z+(g.face===0?stairsRun:-stairsRun)
+        paths.push(rect(x-2.5,Math.min(end,main),x+2.5,Math.max(end,main)))
+      }
     }else if(index===3){
-      across(-51,29,main)
-      along(-41,main,-160)
+      across(-50.5,29,main)
       along(29,-179,main)
-      across(20,37,-179)
+      paths.push(rect(-53,-173,-48,main),rect(16,-181.5,29,-176.5),rect(26.5,-184,34,-176.5))
     }else{
       across(-22,36,main)
-      along(-22,-188,main)
+      paths.push(rect(-24.5,-191,-19.5,main))
       along(36,main,-158)
       across(36,96,-158)
-      along(82,-171,-158)
+      paths.push(rect(77,-187.5,80.5,-182.5),rect(77,-182.5,83.5,-158))
       along(96,-158,-119)
-      across(96,134,-119)
-      along(134,-123,-119)
-      along(121,-119,-95)
-      across(121,139,-100)
+      across(96,121,-119)
+      paths.push(rect(114,-138.5,119,-133.5),rect(114,-133.5,121,-119),rect(118.5,-119,124.5,-95),rect(118.5,-105,139,-97.5))
     }
   }
   return paths
@@ -72,7 +75,7 @@ export class Layout {
   readonly station
   readonly entrances
   readonly rooms
-  readonly stairs:{gate:Gate,box:Rect}[]=[]
+  readonly stairs:{gate:Gate,box:Rect,drop:number}[]=[]
   readonly piers:Rect[]=[]
   readonly obstacles:Rect[]=[]
   readonly openings:number[]=[]
@@ -80,23 +83,24 @@ export class Layout {
   readonly end:number
   readonly turn:number
   readonly seats:number[]=[]
-  constructor(readonly index:number){
+  constructor(readonly index:number,height:(x:number,z:number)=>number){
     const s=this.station=stations[index]
     this.entrances=gates.filter(g=>g.station===index)
-    this.concourse=lobbyHeight(s)
+    const levels=this.entrances.map(g=>height(g.x,g.z))
+    // Платформу и поезда оставляем на прежнем уровне. Под низким краем
+    // площади помещается свод, у каждого верхнего марша свой перепад.
+    const low=Math.min(...levels),platform=height(s.x,s.z)-s.depth
+    const floor=index===1?(low+Math.max(...levels)+pavement)/2:low-3.95
+    this.concourse=floor-platform
     this.end=Math.min(80,-s.bottom)
     this.turn=s.top-5.8
-    const paths=passages(index,s.top)
-    for(const gate of this.entrances){
-      if(index===1)continue
-      const a=stairPoint(gate,stairsRun),b=stairPoint(gate,stairsRun/2)
-      const horizontal=Math.abs(Math.sin(gate.face))>.5
-      const w=horizontal?stairsRun:5,d=horizontal?5:stairsRun
-      const box={x:Math.round(b.x*2)/2,z:Math.round(b.z*2)/2,w,d}
-      this.stairs.push({gate,box})
+    const paths=passages(index,s.top,this.entrances)
+    if(index!==1)for(const [i,gate] of this.entrances.entries()){
+      const p=stairPoint(gate,stairsRun/2),horizontal=Math.abs(Math.sin(gate.face))>.5
+      const w=horizontal?stairsRun:stairsHalf*2,d=horizontal?stairsHalf*2:stairsRun
+      const box={x:Math.round(p.x*2)/2,z:Math.round(p.z*2)/2,w,d}
+      this.stairs.push({gate,box,drop:levels[i]+pavement-floor})
       paths.push(box)
-      const x=Math.round(a.x),z=Math.round(a.z)
-      paths.push(horizontal?rect(x-.5,z-2.5,x+.5,z+2.5):rect(x-2.5,z-.5,x+2.5,z+.5))
     }
     this.rooms=paths
     if(index===1){
@@ -129,17 +133,20 @@ export class Layout {
 
   upper(x:number,z:number){
     return z<this.station.top||this.index===1&&z< -161&&Math.abs(x)>6.9||
-      this.index===4&&z< -81&&x>15
+      this.index===2&&z< -179&&Math.abs(x)>14||this.index===4&&z< -81&&x>15
   }
   onSlope(x:number,z:number){
     return z>=this.station.top&&z<this.station.bottom&&Math.abs(x)<escalatorWidth/2
   }
+  stairAt(x:number,z:number,pad=0){
+    for(const t of this.stairs)if(contains(t.box,x,z,pad))return t
+  }
   rise(x:number,z:number){
-    for(const {box,gate} of this.stairs)if(contains(box,x,z)){
-      const d=(x-gate.door.x)*Math.sin(gate.face)+(z-gate.door.z)*Math.cos(gate.face)
-      return stairsRise*clamp(1-d/stairsRun,0,1)
-    }
-    return 0
+    const step=this.stairAt(x,z,1e-7)
+    if(!step)return 0
+    const {gate,drop}=step
+    const d=(x-gate.door.x)*Math.sin(gate.face)+(z-gate.door.z)*Math.cos(gate.face)
+    return drop*clamp((stairsRun-d)/(stairsRun-landing),0,1)
   }
   height(x:number,z:number){
     const s=this.station
@@ -147,16 +154,30 @@ export class Layout {
     return this.onSlope(x,z)?this.concourse*(s.bottom-z)/(s.bottom-s.top):0
   }
   canWalk(x:number,z:number){
-    const s=this.station,r=.27,u=Math.abs(x)
+    const s=this.station,r=.31,u=Math.abs(x)
     if(this.upper(x,z)){
       if(this.obstacles.some(b=>contains(b,x,z,r)))return false
+      // Площадка павильона продолжается за проёмом до тротуара.
+      if(this.index===1)for(const {door,face} of this.entrances){
+        const a=x-door.x,b=z-door.z,d=face===0?b:a
+        const q=Math.abs(face===0?a:b)
+        if(d>=-1e-7&&d<.71+r&&q<porchHalf+r){
+          if(q>porchClear+1e-7)return false
+          if(d<r)return true
+        }
+      }
+      const step=this.stairAt(x,z)
+      if(step){
+        const {door,face}=step.gate
+        if(Math.abs((x-door.x)*Math.cos(face)-(z-door.z)*Math.sin(face))>stairClear+1e-7)return false
+      }
       for(const i of [-r,r])for(const j of [-r,r]){
         if(z+j>=s.top&&Math.abs(x+i)<3.54)continue
         if(!this.rooms.some(b=>contains(b,x+i,z+j,.001)))return false
       }
       return true
     }
-    if(this.onSlope(x,z))return lanes.some(t=>Math.abs(t-x)<.59)
+    if(this.onSlope(x,z))return lanes.some(t=>Math.abs(t-x)<.42)
     if(u>s.edge-.36||Math.abs(z)>edgeZ-r&&!(u<3.6&&z>=s.bottom&&z<0))return false
     if(u<6&&(z<s.bottom||z>this.end-3.1))return false
     if(this.index===2&&u<1&&this.seats.some(v=>Math.abs(v-z)<2.35))return false

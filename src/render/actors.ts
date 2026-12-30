@@ -256,7 +256,7 @@ export class Actors {
     for(const mesh of this.autos.values())mesh.count=0
     for(const d of this.allDecals)d.reset()
     if(this.playerCar)this.playerCar.visible=false
-    this.playerBody.visible=hero.walking&&!hero.riding
+    this.playerBody.visible=hero.walking&&!hero.riding&&!hero.inMetro
     if(this.playerBody.visible) {
       this.playerBody.position.set(m.x,m.y+ground(m.x,m.z),m.z)
       this.playerBody.rotation.y=-m.heading

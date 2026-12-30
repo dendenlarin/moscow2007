@@ -6,7 +6,8 @@ import {squareGarden,terrace} from './square-garden.ts'
 import {gornyak} from './gornyak.ts'
 import {ninthBlock} from './ninth-block.ts'
 import {academic} from '../world/landmarks.ts'
-import {ground} from '../world/relief.ts'
+import {ground,relief} from '../world/relief.ts'
+import {streetFlight} from '../world/metro-south.ts'
 import {CELL} from '../world/roads.ts'
 import {Elevation} from './architecture.ts'
 import {Batch,GRAIN,LIT,SLABS,tint} from './batch.ts'
@@ -34,7 +35,8 @@ function stairs(b:Batch,p:typeof exits[number],detail?:Detail){
     a.box(3.065*s,-4.75,0,.32,5.62,10.84,stone)
     a.box(3.065*s,.87,0,.39,.105,10.91,granite,0xbfb5ac)
   }
-  a.box(0,-4.75,-5.32,5.92,5.62,.26,stone)
+  // Перемычка над открытым проходом, ниже неё продолжается переход.
+  a.box(0,-.55,-5.32,5.92,1.42,.26,stone)
   a.box(0,.87,-5.32,5.95,.105,.32,granite)
   const [x,,z]=a.pt(0,0,5.26)
   b.level=ground(x,z)
@@ -44,17 +46,21 @@ function stairs(b:Batch,p:typeof exits[number],detail?:Detail){
     b.level=null
     return
   }
-  for(let i=0;i<26;i++){
-    const c=tint(0xb1a795,1-i*.034)
-    a.box(0,-.25-i*.157,5.05-i*.339,5.9,.18,.346,tint(c,.73),c)
+  const drop=b.level-(streetFlight(relief,p.seed)?.bottom.y??(b.level-4.08))
+  const run=9.5,n=Math.round(drop/.155),rise=drop/n,tread=run/n
+  for(let i=0;i<n;i++){
+    const c=tint(0xb9b0a1,.97-i*.49/n)
+    a.box(0,-(i+1.5)*rise,5.26-(i+.5)*tread,5.9,rise+.004,tread+.001,tint(c,.73),c)
+    if(!i||i===n-1)a.box(0,-(i+.5)*rise,5.26-(i+.91)*tread,5.62,.012,.044,0xf2c24b)
   }
-  a.box(0,-4.42,-4.46,5.92,.34,1.63,0x312922)
-  a.panel(0,-4.09,-5.18,5.83,3.21,0x201e1c)
-  a.panel(0,-.95,-5.15,5.58,.096,0xffdb9c,LIT)
-  for(const x of [-2.77,0,2.77]){
-    for(let i=0;i<=24;i+=4)a.box(x,-i*.157-.17,5.1-i*.339,.068,1.06,.068,steel)
-    a.beam(x,.91,5.44,x,-3.18,-3.38,.086,steel)
-    a.beam(x,.51,5.44,x,-3.58,-3.38,.047,steel)
+  a.box(0,-drop-.21,-4.98,5.92,.196,1.49,0x847b70)
+  a.panel(0,-.48,-5.16,4.7,.105,0xffe6bc,LIT)
+  for(const x of [-2.77,2.77]){
+    for(let i=0;i<=6;i++)a.box(x,-drop*i/6-.1,5.26-run*i/6,.068,1.01,.068,steel)
+    for(const h of [.91,.51]){
+      a.beam(x,h,5.26,x,h-drop,5.26-run,.068,steel)
+      a.beam(x,h-drop,5.26-run,x,h-drop,-5.18,.068,steel)
+    }
   }
   const [mx,,mz]=a.pt(0,0,-5.55)
   detail.decor.props.push({x:mx,z:mz,y:.965,kind:'metro',heading:-p.rotation})
@@ -71,6 +77,7 @@ function stairs(b:Batch,p:typeof exits[number],detail?:Detail){
   for(const s of [-1,1]){
     const side=a.at(3.065*s,0,Math.PI*s/2)
     for(let n=-4;n<=4;n++)side.panel(n*1.14,-.27,.166,.024,1.12,granite)
+    side.sign(detail.plates,0,level+.36,.17,2.72,.33,s>0?'ВХОД  ←':'→  ВХОД','#164364','#fffbe1')
   }
   b.level=null
 }

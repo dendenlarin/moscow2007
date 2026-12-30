@@ -30,10 +30,13 @@ function crossStairs(s:MetroStation,height:Height,y:number,z:number,left:number,
     const k=i===0?-1:1,seed=keys[i]
     const p=metroPoint(s,x,z),outside=metroPoint(s,x+2*k,z)
     const h=height(p.x,p.z),heading=Math.atan2(k*s.tz,k*s.tx)
-    const u=x-k*8
+    // Ширина площадки за левой лестницей оставляет свободным
+    // поворот на X=37. Правая лестница длиннее на высоком берегу.
+    const run=Math.min(k<0?36-x:x-40,Math.max(8,1.94*(h-y)))
+    const u=x-k*run
     points.push(pt(x,h,z),pt(u,y,z))
     s.entrances.push({id:s.id+'-'+seed,station:s.id,name:s.name,seed,...p,
-      inside:{...metroPoint(s,x-k,z),y:h+(y-h)/8,heading:heading+Math.PI},
+      inside:{...metroPoint(s,x-k,z),y:h+(y-h)/run,heading:heading+Math.PI},
       outside:{...outside,y:height(outside.x,outside.z),heading}})
   }
   const room:Crossing={zone:'passage',a:pt((right+left)/2,y,z-2.5),b:pt((right+left)/2,y,z+2.5),
@@ -108,7 +111,9 @@ export function greyLine(height:Height){
   mouths(alt,height,-120,[[13069,-58,-93.8],[119102,-57.5,-156.8],[119103,29,-146.5],[43807,28.7,-92]])
   mouths(alt,height,119,[[13066,29.3,94.8],[119106,29.1,144.6],[119107,-47.7,142.4],[119108,-47.4,93.5]])
   bibirevo(bib,height)
-  mouths(otr,height,-125,[[51615,-56,-111],[22415,-27,-145],[26878,20,-144],[22416,34,-86]])
+  // Над поперечным переходом идёт проезжая часть. До бордюра
+  // оставляем место за последней ступенью и стенкой парапета.
+  mouths(otr,height,-125,[[51615,-56,-111],[22415,-27,-145],[26878,20,-144],[22416,34,-83]])
   mouths(otr,height,102,[[63179,23,81],[26876,24,120],[39319,-30,119],[63220,-30,78]])
   rotunda(vla,height,-1,15710)
   rotunda(vla,height,1,15698)
@@ -126,7 +131,7 @@ export function greyLine(height:Height){
   // Владыкино — общая точка двух участков. Готовые планы глубоких
   // станций используют метры относительно платформы, поезд и карта — общие.
   for(let i=1;i<deepStations.length;i++){
-    const p=deepStations[i],l=new Layout(i)
+    const p=deepStations[i],l=new Layout(i,height)
     const s=greyStation(p.id,p.name,p.x,p.z,p.yaw,p.depth,p.edge,height)
     s.plan=l
     s.blocks=l.piers.map(o=>({...o,y:s.y,kind:'column'}))

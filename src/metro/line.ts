@@ -10,7 +10,6 @@ export const stations=[
   {id:'savel',name:'Савёловская',x:-1955.7,z:-4731,y:-38,yaw:.443,depth:52,edge:9.55,bottom:-61,top:-148}
 ] as const
 export type Station=typeof stations[number]
-export const lobbyHeight=(s:Station)=>s.depth-(s.id==='petro'?0:4)
 export function offset(p:Vec&{yaw:number},x:number,z:number){
   const u=Math.cos(p.yaw),v=Math.sin(p.yaw)
   return {x:p.x+x*u+z*v,z:p.z-x*v+z*u}

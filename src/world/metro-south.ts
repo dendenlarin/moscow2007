@@ -1,9 +1,10 @@
 import {yasenevoNodes} from './metro-yasenevo.ts'
 import {bitzaNodes,bitzaPortals} from './metro-bitza.ts'
 import {belyaevoNodes} from './metro-belyaevo.ts'
-import {tretyakovStreet,tretyakovPortals} from './metro-tretyakov.ts'
+import {tretyakovStreet,tretyakovPortals,transverse} from './metro-tretyakov.ts'
 import type {Relief} from './relief.ts'
-import {mix,type Vec} from '../math.ts'
+import {CELL} from './roads.ts'
+import {dir,gridKey,mix,type Vec} from '../math.ts'
 import {concourse,door,metroPoint,station,tunnel,walls,
   type MetroEntrance,type MetroRoom,type MetroStation,type MetroTunnel} from './metro.ts'
 
@@ -188,14 +189,65 @@ export function southTunnels(prof:MetroStation,ch:MetroStation,ka:MetroStation):
  * Верхняя ступень и подземная камера используют один и тот же план. */
 type Portal=ReturnType<typeof southPortals>[number]
 const installed=new WeakMap<Relief,Map<number,Portal>>()
+// Здесь узел карты и верхняя ступень могут не совпадать. Используем
+// настоящую ось марша, включая поперечный сдвиг у Нахимовского проспекта.
+function centralPortals(s:MetroStation):Portal[]{
+  const flights=s.rooms.filter(r=>r.zone==='stairs'&&r.a.y>r.b.y)
+  // У двух поперечных спусков Бибирева профиль задаётся по оси X.
+  // Оба конца ведут на улицу. Их порядок совпадает с crossStairs.
+  if(s.id==='bibirevo')for(const r of s.rooms)if(transverse(r)){
+    const [a,b,c,d]=r.profile,half=(r.b.z-r.a.z)/2
+    flights.push({...r,a,b,half},{...r,a:d,b:c,half})
+  }
+  return s.entrances.map((e,i)=>{
+    const {a,b,half}=flights[i],u=dir(e.inside.heading)
+    const top={...metroPoint(s,a.x,a.z),y:a.y},bottom={...metroPoint(s,b.x,b.z),y:b.y}
+    const w=half+.12
+    const edge=(p:Vec,t:number,v:number)=>[p.x+t*u.x-v*u.z,p.z+t*u.z+v*u.x]
+    return {e,top,bottom,half,ring:[...edge(top,.15,-w),...edge(top,.15,w),
+      ...edge(bottom,0,w),...edge(bottom,0,-w)]}
+  })
+}
+export function streetFlight(model:Relief|undefined,seed:number){
+  return model&&installed.get(model)?.get(seed)
+}
+type StreetSite={e:MetroEntrance;stairs?:Portal}
+const greyCells=new WeakMap<Relief,Map<number,StreetSite[]>>()
+export function shallowEntrances(model:Relief|undefined,key:number){
+  return model&&greyCells.get(model)?.get(key)
+}
+
 export function registerMouths(model:Relief,stations:MetroStation[]){
   const ready=installed.get(model)
   if(ready)return ready
   const mouths=new Map<number,Portal>()
-  for(const s of stations)for(const p of southPortals(s)){
-    mouths.set(p.e.seed,p)
-    model.cuts.add(p.ring,true)
+  const cells=new Map<number,StreetSite[]>()
+  for(const s of stations){
+    const shallow=s.line===9&&!s.plan
+    const central=s.id==='akademicheskaya'||s.id==='profsoyuznaya'||shallow&&s.id!=='vladykino'
+    for(const p of central?centralPortals(s):southPortals(s)){
+      mouths.set(p.e.seed,p)
+      // У Академической вырез до задней стенки уже сделан при загрузке дорог.
+      if(s.id!=='akademicheskaya')model.cuts.add(p.ring,true)
+    }
+    // В исходном тайле у двух встречных спусков бывает один значок.
+    // Ячейку с настоящим верхом лестницы определяем один раз при загрузке.
+    if(shallow)for(const e of s.entrances){
+      if(s.id==='vladykino'){
+        // Вырез в основании ротонды до низа эскалатора. Широкая
+        // площадка переходит в узкий наклон за линией турникетов.
+        const u=dir(e.inside.heading),c=e.seed===15710?-4:1
+        const pt=(t:number,v:number)=>[e.x+t*u.x+(v+c)*u.z,e.z+t*u.z-(v+c)*u.x]
+        for(const [a,b,w] of [[.06,11,9.58],[11,19,5.78],[19,32,3.23]])
+          model.cuts.add([...pt(a,w),...pt(a,-w),...pt(b,-w),...pt(b,w)],true)
+      }
+      const key=gridKey(Math.floor(e.x/CELL),Math.floor(e.z/CELL))
+      const list=cells.get(key)??[]
+      list.push({e,stairs:mouths.get(e.seed)})
+      cells.set(key,list)
+    }
   }
+  greyCells.set(model,cells)
   installed.set(model,mouths)
   return mouths
 }
