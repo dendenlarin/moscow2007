@@ -7,6 +7,7 @@ import {dubrovkaPlan} from './dubrovka-plan.ts'
 import {simonovskyHouses} from './simonovsky-val.ts'
 import {gagarinWalks} from './gagarin-block.ts'
 import {moskvaStoreProfile} from './moskva-store.ts'
+import {raiseDiet} from './cheryomushkinskaya-11.ts'
 import {singleTrack} from './tramways.ts'
 import {siteBases} from './site-bases.ts'
 import {isFillingStation,stationBases} from './academic-fuel.ts'
@@ -240,6 +241,7 @@ export class CityData {
       alignPetroNorth(layers)
       layers.push(petroPaths(PATH))
     }
+    if(file==='-1_3')for(const layer of layers)layer.forEach(raiseDiet)
     // Старый сплошной прямоугольник арки перекрывал центральный пролёт.
     // Два каменных устоя и выступы колонн зарегистрированы ниже.
     if(file==='-4_0')for(const layer of layers)for(const obj of layer){
