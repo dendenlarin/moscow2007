@@ -3,6 +3,7 @@ import {cheryomushkiHouses} from './cheryomushki-houses.ts'
 import {cheryomushkiYards} from './cheremushkinskaya.ts'
 import {parkingWalk} from './cheremushki-walk.ts'
 import {rinkYards} from './rink-courts.ts'
+import {ulyanovaWalks} from './ulyanova.ts'
 import {inside} from '../math.ts'
 
 /** Два младших бита задают год контура, остальные — происхождение сведений.
@@ -91,7 +92,10 @@ export function patchHouses(data:Housing,layers:(Feature|undefined)[][],x:number
       return {x:(x0+x1)*.05,z:(z0+z1)*.05,half:r*.1,length:d*.1,c:dz/d,s:dx/d}
     })}
   }
-  if(x===-4096&&z===6144&&layers[2])rinkYards(layers[2],layers[3])
+  if(x===-4096&&z===6144&&layers[2]){
+    rinkYards(layers[2],layers[3])
+    ulyanovaWalks(layers[2],layers[3])
+  }
   if(x===-4096&&z===8192)cheryomushkiHouses(layers)
 }
 

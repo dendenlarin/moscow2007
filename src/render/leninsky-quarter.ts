@@ -1,7 +1,8 @@
 import {RESIDENTIAL} from '../world/houses.ts'
 import {ground} from '../world/relief.ts'
 import {HOUSE,PITCH,type Feature} from '../world/tiles.ts'
-import {eachWall,type Elevation} from './architecture.ts'
+import {ulyanova510} from './ulyanova-510.ts'
+import {doorwayOffsets,eachWall,type Elevation} from './architecture.ts'
 import {BARE,GRAIN,LOGGIA,METAL,WINDOWS,tint,type Batch,type P3} from './batch.ts'
 import type {houseCourt,PlayPlan} from './cheremushki-courts.ts'
 import {oldBalcony,porch,services} from './housing-details.ts'
@@ -47,6 +48,8 @@ function entries(f:Feature){
 // У №20 ближайшая кромка проезда всего в пяти метрах от стены.
 // Лавки и полосы к проездам остаются в штатной landing.
 export function leninskyGarden(f:Feature):ReturnType<typeof houseCourt>{
+  const block=ulyanova510(f)
+  if(block)return {x:f.x,z:f.z,seed:f.seed,beds:block.beds}
   const site=home(f)
   if(!site)return
   const [a,b,c]=entries(f),{bed,depth}=site
@@ -61,7 +64,7 @@ export function leninskyPlay(f:Feature):PlayPlan|undefined{
     seats:[[-7.6,-1.8],[3.6,4]],bin:[-9.7,-2]}
 }
 
-function balconies(a:Elevation,x:number,step:number,key:number,near:boolean){
+function balconies(a:Elevation,x:number,step:number,key:number,near:boolean,base:number){
   if(!near){
     a.panel(x,base+step,.08,2.52,4*step,0xaaa99f,LOGGIA,1,4,key%83,1,0xd7d8ce)
     return
@@ -71,38 +74,53 @@ function balconies(a:Elevation,x:number,step:number,key:number,near:boolean){
 
 // Цоколь выше самой верхней точки грунта на углу №16. Только крыльца
 // повторяют уклон, ряды окон и конёк остаются на одной отметке.
-const base=1.28
 export function leninskyQuarter(b:Batch,f:Feature,plates?:Address[]){
-  const site=home(f)
+  const block=ulyanova510(f),site=block??home(f)
   if(!site)return false
-  const {face,trim,roof}=site,p=f.p,shade=tint(face,.74)
+  const {face,trim,roof}=site,shade=tint(face,.74),base=block?.base??1.28
+  const p=block?block.corners.flatMap(k=>[f.p[2*k],f.p[2*k+1]]):f.p
+  const count=f.entrances!.length/2,hip=block?.shape===2
   const eaves=f.height-1.42,h=eaves-.2-base,step=h/5
   const ridge=(i:number,j:number):P3=>[(p[i]+p[j])/2,f.height,(p[i+1]+p[j+1])/2]
   const north=ridge(0,6),south=ridge(2,4)
+  if(hip){
+    // Конёк укорачивается с обоих торцов, кромки скатов остаются общими.
+    const dx=(south[0]-north[0])*.109,dz=(south[2]-north[2])*.109
+    north[0]+=dx;north[2]+=dz;south[0]-=dx;south[2]-=dz
+  }
   // Верх штатного фундамента на −0,075 м. На спуске виден сам стык.
-  b.walls(p,-.075,base+.075,tint(trim,.68),GRAIN,4,.4,trim)
+  b.walls(f.p,-.075,base+.075,tint(trim,.68),GRAIN,4,.4,trim)
   b.walls(p,eaves-.2,.2,0xece7da)
   eachWall(b,p,(a,w,i)=>{
+    // До 9 см между прямым фасадом и узлами подъездов. Отлив закрывает шов.
+    if(block){
+      if(plates)a.ledge(0,base-.11,0,w,.11,.26,tint(trim,.85))
+      else b.quad(a.pt(-w/2,base,.13),a.pt(w/2,base,.13),a.pt(w/2,base,-.13),a.pt(-w/2,base,-.13),trim)
+    }
     const key=(f.seed+i*31)%113
     if(i===0||i===4){
       // Парные балконы I-510 и глухой простенок между ними.
       a.panel(0,base,0,w,h,shade,BARE,4,5,0,0,face)
-      b.triangle(a.pt(-w/2,eaves,0),a.pt(w/2,eaves,0),a.pt(0,f.height,0),face)
+      if(hip)b.triangle(a.pt(-w/2,eaves,0),a.pt(w/2,eaves,0),i===0?north:south,roof,METAL,w/6,1)
+      else b.triangle(a.pt(-w/2,eaves,0),a.pt(w/2,eaves,0),a.pt(0,f.height,0),face)
+      // У внутреннего угла 9/11 корпуса соприкасаются.
+      if(i===block?.closed)return
       for(const s of [-1,1]){
         const x=s*w*.25
         a.panel(x,base,.024,3.04,h,shade,WINDOWS,1,5,key+5+s,1,face)
-        balconies(a,x,step,key+17+s,!!plates)
-        if(plates)a.beam(0,f.height,.065,s*w/2,eaves,.065,.115,roof)
+        balconies(a,x,step,key+17+s,!!plates,base)
+        if(plates&&!hip)a.beam(0,f.height,.065,s*w/2,eaves,.065,.115,roof)
       }
       if(!plates)return
+      if(i===(block?.tag??4))a.tag(plates,0,3.61,.12,f.house!.street+'|'+site.no,block?3.62:3.15,.52)
+      if(hip){a.ledge(0,eaves-.16,.12,w+.19,.15,.43,roof);return}
       a.panel(0,eaves+.31,.034,.93,.43,0x4e5050)
       for(let k=0;k<3;k++)a.panel(0,eaves+.36+k*.13,.057,.96,.04,0xb7b6ac)
-      if(i===4)a.tag(plates,0,3.61,.12,'улица Вавилова|'+site.no,3.15,.52)
       return
     }
     const yard=i===6
     b.quad(a.pt(-w/2,eaves,0),a.pt(w/2,eaves,0),yard?south:north,yard?north:south,roof,METAL,w/6,1)
-    const doors=yard?entries(f):[]
+    const doors=!yard?[]:block?doorwayOffsets(b,f)(a,w).sort((u,v)=>u-v):entries(f)
     if(yard){
       // На №20 расстояния между подъездами 14,3 и 15 м. Нарезаем
       // простенки между лестницами, чтобы окно не попало за козырёк.
@@ -124,12 +142,12 @@ export function leninskyQuarter(b:Batch,f:Feature,plates?:Address[]){
       }
       windows(w/2)
     }else{
-      a.panel(0,base,0,w,h,shade,WINDOWS,18,5,key,1,face)
-      for(let k=0;k<6;k++)balconies(a,w*((k+.5)/6-.5),step,key+k*17,!!plates)
+      a.panel(0,base,0,w,h,shade,WINDOWS,count*6,5,key,1,face)
+      for(let k=0;k<2*count;k++)balconies(a,w*((k+.5)/(2*count)-.5),step,key+k*17,!!plates,base)
     }
     if(!plates)return
     a.ledge(0,eaves-.16,.12,w+.19,.15,.43,roof)
-    services(a,w,eaves,yard?15:18,step,key,doors,yard,trim)
+    services(a,w,eaves,count*(yard?5:6),step,key,doors,yard,trim)
   })
   return true
 }
