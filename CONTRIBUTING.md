@@ -4,6 +4,8 @@
 
 [Открыть путеводитель по задачам](https://github.com/dendenlarin/moscow2007/issues/61) · [Завести свою](https://github.com/dendenlarin/moscow2007/issues/new/choose) · [Проверить игру](https://moscow2007.dendenlarin.online/?place=academy)
 
+[Критерии качества карты](docs/map-quality.md) общие для участников и агентов. Дворы во всех районах Москвы заслуживают той же подробности, что и [Академический](docs/academic-2009.md). Для одного крыльца имеют значение высота над двором, ширина прохода, масштаб ступеней и вид с тротуара. Выбор способа работы остаётся за автором.
+
 ## Выбери участок
 
 - [Вся карта работ](https://github.com/dendenlarin/moscow2007/issues?q=is%3Aissue+label%3Aкарта) · [Для первого раза](https://github.com/dendenlarin/moscow2007/issues?q=is%3Aissue+is%3Aopen+label%3A%22первый+вклад%22+no%3Aassignee) · [Изменения на проверке](https://github.com/dendenlarin/moscow2007/pulls)
