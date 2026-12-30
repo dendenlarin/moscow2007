@@ -5,6 +5,7 @@ import {ground} from '../world/relief.ts'
 import {localWalks} from './residents.ts'
 import {sidewalk} from './sidewalk.ts'
 import {roadside} from './roadside.ts'
+import {gubkinYard} from './gubkin-65.ts'
 import {kapitolyStreet} from './kapitoly.ts'
 import {dietYard} from './cheryomushkinskaya-11.ts'
 import {terminus} from './petro-square.ts'
@@ -208,6 +209,7 @@ export class City {
       patch.cars[used++]=p
     }
     patch.cars.length=used
+    gubkinYard(b,key,patch)
     kapitolyStreet(key,{decor:patch})
     dietYard(key,patch)
     plaza(b,key,patch.plates)
