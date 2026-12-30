@@ -3,8 +3,9 @@ import {portals} from '../world/academic.ts'
 import {ground} from '../world/relief.ts'
 import {CELL,type Roads} from '../world/roads.ts'
 import {STOP,type CityData} from '../world/tiles.ts'
-import {ADVERT,Batch,LIT,POSTER,SLABS,white} from './batch.ts'
+import {ADVERT,Batch,LIT,POSTER,white} from './batch.ts'
 import {Elevation} from './architecture.ts'
+import {streetFixtures} from './street-fixtures.ts'
 import {boarding} from './tram-stop.ts'
 import type {Address} from './plates.ts'
 import type {Decor,Prop} from './streets.ts'
@@ -133,29 +134,13 @@ function hoarding(b:Batch,p:typeof boards[number],decor:Decor){
   b.level=null
 }
 
-export function roadside(b:Batch,k:number,d:Decor,_g:Roads,world:CityData,plates:Address[]){
-  // Навесы и указатели остановок уже поставлены в terrain по точкам платформ.
+export function roadside(b:Batch,k:number,d:Decor,g:Roads,world:CityData,_plates:Address[]){
   const reserved:Vec[]=[]
-  for(const p of d.props)if(p.kind==='stop'){
-    reserved.push(p)
-    const a=new Elevation(b,p.x,p.z,-p.heading)
-    b.level=null
-    // С двух сторон навеса оставляем полосу для прохода вдоль улицы.
-    b.quad(a.pt(-3.81,.039,2.16),a.pt(3.81,.039,2.16),a.pt(3.81,.039,-2.16),a.pt(-3.81,.039,-2.16),
-      0xe9e4da,SLABS,.75,.425)
-    if(p.stopName)a.sign(plates,.008,ground(p.x,p.z)+p.y+2.264,1.167,3.38,.442,
-      p.stopName.toUpperCase(),'#184688','#fffdeb')
-  }
-  for(const p of d.props)if(p.kind==='busSign'&&p.stopName){
-    reserved.push(p)
-    const a=new Elevation(b,p.x,p.z,-p.heading-Math.PI/2)
-    b.level=null
-    b.quad(a.pt(-4,.039,1.05),a.pt(3,.039,1.05),a.pt(3,.039,-1.05),a.pt(-4,.039,-1.05),0xe2ddce,SLABS,.7,.21)
-    a.sign(plates,0,ground(p.x,p.z)+1.77,.066,2.1,.29,p.stopName.toUpperCase(),'#184688','#fffdeb')
-  }
-  for(const f of world.owned(k))if(f.kind===STOP&&f.p.length===10){
-    const platform=boarding(b,d,plates,f,world)
-    reserved.push(platform,{x:platform.poleX,z:platform.poleZ})
+  streetFixtures(b,k,d,g,world,reserved)
+  for(const f of world.owned(k))if(f.kind===STOP){
+    // Зарезервировать место у дверей и полосу для ожидающих, в том числе
+    // там, где неизвестно, как выглядел остановочный пункт.
+    reserved.push(f.p.length===10?boarding(d,f,world):f)
   }
   for(const p of boards)if(p.key===k)hoarding(b,p,d)
   for(const p of spans)if(key(p.x,p.z)===k)banner(b,p,d)

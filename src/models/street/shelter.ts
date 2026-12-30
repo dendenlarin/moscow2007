@@ -3,8 +3,8 @@ import { sign } from './atlas.ts'
 
 const frame = 0x26546f, enamel = 0x2d83ad, edge = 0xbac8c7
 
-export function stop(m: Geometry, label: Geometry) {
-  // Стояки, матовая задняя стенка, поперечины и деревянное сиденье.
+export function stop(m: Geometry) {
+  // shelter=yes подтверждает навес. Для сидений, стоек и рекламы нужны отдельные данные.
   for (const x of [-2.15, -0.747, 0.68, 2.15]) {
     m.box(x, 0.067, -0.831, 0.192, 0.134, 0.21, frame)
     m.box(x, 1.218, -0.831, 0.087, 2.384, 0.096, enamel)
@@ -16,13 +16,6 @@ export function stop(m: Geometry, label: Geometry) {
             [x + 0.65, 2.126, -0.809], [x - 0.657, 1.584, -0.809]], 0xa2c2c6)
   }
   for (const y of [0.373, 1.01, 2.308]) m.box(0, y, -0.83, 4.36, 0.077, 0.093, frame)
-  for (const x of [-1.742, -0.118, 0.72]) {
-    m.box(x, 0.228, -0.453, 0.083, 0.456, 0.106, frame)
-    m.box(x, 0.424, -0.445, 0.077, 0.067, 0.651, frame)
-    m.box(x, 0.034, -0.453, 0.146, 0.068, 0.289, frame)
-  }
-  for (let i = 0; i < 4; i++) m.box(-0.49, 0.486, -0.657 + i * 0.144, 2.975, 0.065, 0.124, i % 2 ? 0xbe763b : 0xd69551)
-  for (const y of [0.794, 0.962]) m.box(-0.49, y, -0.745, 2.975, 0.139, 0.075, 0xc07b40)
   for (const x of [-2.15, 2.15]) {
     m.box(x, 0.066, 0.704, 0.183, 0.132, 0.199, frame)
     m.box(x, 1.252, 0.704, 0.091, 2.424, 0.089, enamel)
@@ -30,11 +23,6 @@ export function stop(m: Geometry, label: Geometry) {
     m.beam([x, 1.965, 0.708], [x, 2.381, 0.349], 0.069, frame)
   }
   m.box(-2.148, 1.356, -0.061, 0.046, 1.954, 1.442, 0x87a9b5)
-  for (const s of [-1, 1]) label.panel(sign.timetable, -2.186 * s, 1.63, -0.077, 0.735, 0.989, 0, -s * Math.PI / 2)
-  m.box(1.603, 0.142, 0.318, 0.762, 0.284, 0.262, frame)
-  m.box(1.606, 1.286, 0.318, 1.049, 2.083, 0.18, edge)
-  for (const s of [-1, 1]) label.panel(sign.soda, 1.606, 1.289, 0.318 + s * 0.095, 0.978, 1.973, 0, s < 0 ? Math.PI : 0)
-
   // Изогнутый поликарбонат. Чередование листов и стыков читается сверху
   // без прозрачности, сортировки и второго прохода для обратных граней.
   const profile = [[-1.026, 2.364], [-0.748, 2.617], [-0.393, 2.775],
@@ -51,8 +39,6 @@ export function stop(m: Geometry, label: Geometry) {
   }
   m.box(0, 2.37, -1.016, 4.425, 0.133, 0.118, frame)
   m.box(0, 2.474, 1.032, 4.697, 0.137, 0.142, frame)
-  m.box(-0.239, 2.485, 1.143, 3.949, 0.503, 0.096, edge)
-  label.panel(sign.stop, -0.239, 2.485, 1.198, 3.88, 0.451)
 }
 
 export function garage(m: Geometry, label: Geometry) {

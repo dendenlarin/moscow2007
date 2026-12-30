@@ -80,8 +80,8 @@ test('Юг. Десять архивных точек дают 18 отдельн�
 test('Уличные маршруты обходят проём и борт, соседний тротуар остаётся',async()=>{
   const world=city(),mouths=registerMouths(model,metro.stations)
   // 81765 пересекает лестницу между контрольными точками. На 267928 задевает только габарит тела.
-  // 239301 укорачивается при обходе деревьев и заканчивается до проёма.
-  for(const [seed,id,kept] of [[20736,81765,0],[20636,267928,0],[20636,267929,1],[82766,239301,1],[87608,251964,1]]){
+  // На 239301 в проём заходил короткий участок у конца линии.
+  for(const [seed,id,minLength] of [[20736,81765,29],[20636,267928,16],[20636,267929,33],[82766,239301,45],[87608,251964,48]]){
     const {top}=mouths.get(seed)!
     await world.load(top,220)
     const d:Decor={walks:[],props:[],cars:[],plants:[],obstacles:[]},b=new Batch()
@@ -92,7 +92,8 @@ test('Уличные маршруты обходят проём и борт, с�
     // Как при сборке квартала. Сначала обход предметов, затем проверка у лестницы.
     d.walks=d.walks.flatMap(l=>sidewalk(l,d,(x,z)=>world.blocked(x,z,.3),(x,z)=>!clearOfRoads(roads,x,z,.3))??[])
     localWalks(d.walks,top,d.cars,d.props,d.plants)
-    assert.equal(d.walks.length,kept,String(id))
+    assert.equal(d.walks.length,1,String(id))
+    assert.ok(distance(d.walks[0].a,d.walks[0].b)>=minLength,String(id))
     for(const {a,b} of d.walks)assert.ok(!model.cuts.nearStairs(a.x,a.z,b.x,b.z,.66),String(id))
   }
 })
