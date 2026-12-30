@@ -1,5 +1,6 @@
 import type {Feature} from './tiles.ts'
 import {cheryomushkiHouses} from './cheryomushki-houses.ts'
+import {kotlovkaEast} from './kotlovka-east.ts'
 import {cheryomushkiYards} from './cheremushkinskaya.ts'
 import {parkingWalk} from './cheremushki-walk.ts'
 import {rinkYards} from './rink-courts.ts'
@@ -93,6 +94,7 @@ export function patchHouses(data:Housing,layers:(Feature|undefined)[][],x:number
   }
   if(x===-4096&&z===6144&&layers[2])rinkYards(layers[2],layers[3])
   if(x===-4096&&z===8192)cheryomushkiHouses(layers)
+  if(x===-2048&&z===6144)kotlovkaEast(layers)
 }
 
 export function inFeature(f:Feature,x:number,z:number){
