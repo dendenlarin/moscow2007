@@ -162,3 +162,21 @@ test('В плотном потоке № 196 возвращается к мет�
   assert.equal(stops,12)
   assert.ok(distance(start,bus)<.01)
 })
+
+test('Разворот 196 у Ферсмана. Поперечный ряд освобождает путь стоящему автобусу',()=>{
+  const service=new BusService(roads)
+  // 12,46 м по дуге. Впереди автомобиль на встречном полотне проспекта.
+  service.receive([[1,1246,0,0]])
+  service.interpolate(0,0)
+  const bus=service.cars[0]
+  assert.equal(bus.route,'196')
+  const car={id:1,x:-2670.966,z:5860.975,y:.09,heading:-2.921,edge:279308,from:264485,lane:2,
+    done:11.026,speed:0,cruise:1,kind:'police' as const,color:1,phase:0,stop:0,steer:0,brake:true,active:true,patrol:false}
+  const u=Math.sin(car.heading),v=-Math.cos(car.heading)
+  service.simulate([{...car,riding:true}],[car],[],.05,0)
+  assert.equal(bus.speed,0)
+  assert.ok(service.limit(car,u,v,10)>0)
+  // В соседнем ряду траектория пересекает нос стоящего автобуса.
+  const inside={...car,x:car.x+2.6,z:car.z-1.7}
+  assert.equal(service.limit(inside,u,v,10),0)
+})

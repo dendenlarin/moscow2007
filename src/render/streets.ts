@@ -260,6 +260,7 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
   if(paint){
     if(paint.marks&1)zebra(0)
     if(paint.marks&2)zebra(len)
+    if(paint.crossing)zebra(paint.crossing.at)
     if(paint.marks&4)stop(begin-.17,1,true)
     if(paint.marks&8)stop(end+.17,-1,true)
   }else{
@@ -450,6 +451,9 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
         if(p && Math.hypot(p.x+533,p.z+988)>27){
           const pavingAngle=paint&&offset+.89<shoulder&&!city.onPath(p.x,p.z,.89)?h:undefined
           decor.plants.push({...p,r:2.5+rnd()*2.3,seed:(i*17+Math.floor(j*7))|0,pavingAngle})
+        }else if(i===279127&&entries?.some(e=>e.side===s&&Math.abs(e.at-j)<e.half)){
+          // Въезд на Ферсмана вытеснил дерево. Сохраняем посев и ключи стоянки дальше по улице.
+          rnd()
         }
       }
     }
@@ -466,13 +470,17 @@ export function roadSegment(b: Batch, decor: Decor, g: Roads, city: CityData, i:
       }
       if(rnd()<(kind>=4?.74:.33)) {
         const shift=half+(main?1.15:.45)
-        for(let j=begin+4.3;j<end-3;j+=6.2) {
+        // Сохраняем ключи стоянки за переходом. Пропущенное место
+        // тоже расходует свои случайные числа для второй стороны.
+        const parking=paint?.crossing
+        for(let j=(parking?.parkFrom??begin)+4.3;j<(parking?.parkTo??end)-3;j+=6.2) {
           if(rnd()<.4)continue
           const d=s*shift
           const p=outside(j,d,1.04)
           if(!p || !outside(j-2.2,d,.91) || !outside(j+2.2,d,.91))continue
           const kind=parkedModels[Math.floor(rnd()*parkedModels.length)]
           const color=paints[Math.floor(rnd()*paints.length)],heading=h+(s===-1?Math.PI:0)+rnd()*.045-.022
+          if(parking&&(j<begin+4.3||j>=end-3))continue
           if([0,-2.09,2.09].some(t=>city.onPath(p.x+Math.sin(heading)*t,p.z-Math.cos(heading)*t,.51)))continue
           decor.cars.push({...p,kind,key:parkingKey(p.x,p.z),color,heading,y:groundY})
         }
