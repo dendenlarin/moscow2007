@@ -6,6 +6,7 @@ import {metroPavilion} from './metro-pavilions.ts'
 import {gagarinBuilding} from './gagarin-houses.ts'
 import {kanatchikovoBox} from './kanatchikovo-box.ts'
 import {kanatchikovoOffice} from './kanatchikovo-office.ts'
+import {novyeHomes} from './profsoyuznaya-58.ts'
 import {kanatchikovoStation} from './kanatchikovo-station.ts'
 import {leninskyQuarter} from './leninsky-quarter.ts'
 import {schoolLaneHall} from './school-lane.ts'
@@ -199,6 +200,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(babushkinaHouse(b,f,plates))return true
   if(dietBlock(b,f,plates))return true
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
+  if(novyeHomes(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
   if(leninskyQuarter(b,f,plates))return true
   if(moskvaStore(b,f,plates))return true
