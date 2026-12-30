@@ -2,6 +2,8 @@ import * as T from 'three'
 import {mix} from '../math.ts'
 import {lobbyWall,lobbyRoom,lobbyFurniture} from './metro-lobbies.ts'
 import {RollingStock} from './metro-stock.ts'
+import {stationPortals} from './metro-portals.ts'
+import {tracks} from './metro-tube.ts'
 import {transverse} from '../world/metro-tretyakov.ts'
 import {tretyakovRoom} from './metro-tretyakov.ts'
 import {bitzaFinish,bitzaPlatform} from './metro-bitza.ts'
@@ -111,80 +113,6 @@ class Signs{
   }
 }
 
-const arch=[[-2.25,-1.34],[-2.47,.62],[-2.28,1.94],[-1.54,2.96],[-.64,3.38],
-  [.64,3.38],[1.54,2.96],[2.28,1.94],[2.47,.62],[2.25,-1.34]]
-
-// Общие сечения на стыках сохраняют непрерывность и рельсов, и обделки
-// в поворотах. На платформе используем тот же профиль пути без свода.
-function tracks(b:Batch,a:MetroSection,d:MetroSection,covered:boolean){
-  for(const side of sides){
-    const at=(p:MetroSection,x:number,h:number):P3=>{
-      const u=side*p.offset+x
-      return [p.x+u*p.tz,p.y+h,p.z-u*p.tx]
-    }
-    const strip=(x:number,y:number,u:number,v:number,c:Paint,end?:Paint)=>
-      b.quad(at(a,x,y),at(d,x,y),at(d,u,v),at(a,u,v),c,PLAIN,1,1,0,0,end)
-    strip(-2.25,-1.34,2.25,-1.34,0x353639)
-    for(const rail of [-.76,.76]){
-      strip(rail-.052,-1.08,rail+.052,-1.08,0xaab3b1)
-      strip(rail,-1.32,rail,-1.08,0x57534f)
-    }
-    if(!covered)continue
-    // Отсечки по общей пикетной сетке, чтобы шаг шпал не прыгал на стыках.
-    const span=d.distance-a.distance
-    for(let i=Math.ceil(a.distance);i<d.distance;i++){
-      const sleeper=(u:number,t:number):P3=>{
-        const m=at(a,u,-1.28),n=at(d,u,-1.28)
-        return [mix(m[0],n[0],t),mix(m[1],n[1],t),mix(m[2],n[2],t)]
-      }
-      const t=(i-a.distance)/span,k=t+.22/span
-      b.quad(sleeper(-1.22,t),sleeper(1.22,t),sleeper(1.22,k),sleeper(-1.22,k),0x554d42)
-    }
-    for(const h of [.31,.44,.57,1.22])strip(-side*2.32,h,-side*2.32,h+.058,0x141920,0x36393b)
-    // Прорези кабельных кронштейнов и пикетные полосы повторяются в метрах.
-    for(let i=Math.ceil(a.distance/4)*4;i<d.distance;i+=4){
-      const t=(i-a.distance)/span
-      const ip=(x:number,y:number):P3=>{
-        const m=at(a,x,y),n=at(d,x,y)
-        return [mix(m[0],n[0],t),mix(m[1],n[1],t),mix(m[2],n[2],t)]
-      }
-      const x=-side*2.3
-      b.beam(ip(x,.18),ip(x,1.34),.043,i%40?0x414348:0xe9c887)
-      if(i%120===0){
-        const edge=side*1.98
-        b.beam(ip(edge,.22),ip(edge,1.23),.28,0x15181b)
-        // Передняя сторона щита смещена вдоль пути, огни видны из кабины.
-        const alpha=side*.16/span
-        const lens=(y:number,c:Paint)=>{
-          const p=ip(edge,y),q=at(a,edge,y),r=at(d,edge,y)
-          const u=p[0]+alpha*(r[0]-q[0]),v=p[2]+alpha*(r[2]-q[2])
-          b.box(u,p[1]-.075,v,.15,.15,.15,c)
-        }
-        lens(.99,0x50ffab);lens(.71,0x393e3d);lens(.43,0x4e3431)
-      }
-    }
-    strip(side*1.35,-1.13,side*1.58,-1.13,0xa0855f)
-    for(let i=1;i<arch.length;i++){
-      const [x,y]=arch[i-1],[u,v]=arch[i]
-      const shade=i===1||i===9?0x282b30:i===5?0x373a40:0x44464a
-      // Тёплая кромка под плафоном и плавное затемнение в середине звена.
-      const k=(x+u)*side>2?1.52:1.04
-      const lit=tint(shade,k),dark=tint(shade,.61)
-      const m=(x:number,h:number):P3=>{
-        const p=at(a,x,h),q=at(d,x,h)
-        return [mix(p[0],q[0],.54),mix(p[1],q[1],.54),mix(p[2],q[2],.54)]
-      }
-      const from=m(x,y),to=m(u,v)
-      b.quad(at(a,x,y),at(a,u,v),to,from,lit,PLAIN,1,1,0,0,dark)
-      b.quad(from,to,at(d,u,v),at(d,x,y),dark,PLAIN,1,1,0,0,lit)
-      b.beam(at(a,x*.991,y),at(a,u*.991,v),.066,0x292d32)
-    }
-    const t=.1,x=side*2.18
-    const p=at(a,x,1.64),q=at(d,x,1.64)
-    b.beam(p,[mix(p[0],q[0],t),mix(p[1],q[1],t),mix(p[2],q[2],t)],.135,0xffd69a,LIT)
-  }
-}
-
 function platform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,metro:Metro){
   if(greyPlatform(b,tiles,signs,s,metro,tracks))return
   if(bitzaPlatform(b,tiles,signs,s,tracks))return
@@ -246,13 +174,8 @@ function platform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,metro:Metro){
         signs.put(boardX,y+2.67,z+facing*.068,facing>0?0:Math.PI,2.48,.38,label,'#262c32')
       b.box(boardX,y+2.63,z,2.58,.045,.15,orange)
     }
-    if(!metro.trains.some(t=>t.from===s&&t.side===-side)){
-      const end=side*(l+45)
-      tracks(b,section(side*l),section(end),true)
-      b.quad([-wall,y-1.35,end],[wall,y-1.35,end],[wall,top,end],[-wall,top,end],0x090c11)
-    }
-    // Перемычка над лестничным проёмом в торце.
-    b.quad([-wall,y+3.28,l*side],[wall,y+3.28,l*side],[wall,top,l*side],[-wall,top,l*side],0xbdb9ac)
+    if(!metro.trains.some(t=>t.from===s&&t.side===-side))
+      tracks(b,section(side*l),section(side*(l+45)),true)
     signs.put(0,y+3.38,(l-.05)*side,side>0?Math.PI:0,4.14,.55,'ВЫХОД В ГОРОД')
   }
 }
@@ -361,8 +284,10 @@ function stationModel(s:MetroStation,metro:Metro,material:T.MeshBasicMaterial,lo
   group.name=s.name
   group.position.set(s.x,0,s.z)
   group.rotation.y=Math.atan2(s.tx,s.tz)
+  const walls=stationPortals(b,s,metro,tiles)
   if(s.plan){
     const model=new Model(signs,low)
+    model.marbleEnds(tiles,s.y)
     deepPlatform(model,s.plan)
     lobby(model,s.plan)
     const hall=model.group()
@@ -389,7 +314,7 @@ function stationModel(s:MetroStation,metro:Metro,material:T.MeshBasicMaterial,lo
     levels.add(r.profile[0].y)
     levels.add(r.profile.at(-1)!.y)
   }
-  for(const w of s.walls){
+  for(const w of walls){
     const outside=levels.has(w.a.y)||levels.has(w.b.y)||s.id==='vladykino'&&w.glass
     if(outside||!lobbyWall(b,s,w,low))wall(outside?lid:b,outside?undefined:signs,w,finish[s.id as keyof typeof finish].band)
   }
@@ -541,7 +466,8 @@ export class MetroView{
         }
       }else if(!chunk.mesh){
         const b=new Batch()
-        for(let i=chunk.start;i<chunk.end;i++)tracks(b,chunk.path[i],chunk.path[i+1],true)
+        for(let i=chunk.start;i<chunk.end;i++)
+          tracks(b,chunk.path[i],chunk.path[i+1],true,i===0?1:i===chunk.path.length-2?-1:0)
         chunk.mesh=new T.Mesh(geometry(b),this.material)
         this.tracks.add(chunk.mesh)
       }

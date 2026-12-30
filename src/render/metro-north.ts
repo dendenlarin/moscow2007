@@ -181,17 +181,8 @@ export function northPlatform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,met
     const train=metro.trains.find(t=>t.from===s&&t.side===side)
     if(train)for(const z of [-49,0,49])
       board(b,signs,side*(w+pierOuter)/2,y,z,2.54,4.62,train.to.name.toUpperCase())
-    if(!metro.trains.some(t=>t.from===s&&t.side===-side)){
-      const end=side*(l+45)
-      tracks(b,section(side*l),section(end),true)
-      b.quad([-wall,y-1.35,end],[wall,y-1.35,end],[wall,y+5,end],[-wall,y+5,end],0x090c11)
-    }
-    // У торцов боковых залов оставляем открытым только профиль тоннеля.
-    for(const end of [-l,l]){
-      b.quad([edge,y+3.38,end],[x,y+3.38,end],[x,y+4.85,end],[edge,y+4.85,end],0xbeb9ad)
-      b.triangle([edge,y+.91,end],[edge,y+3.38,end],[side*(offset+1.18),y+3.38,end],0xbeb9ad)
-      b.triangle([x,y+2.67,end],[x,y+3.38,end],[side*(offset-.74),y+3.38,end],0xbeb9ad)
-    }
+    if(!metro.trains.some(t=>t.from===s&&t.side===-side))
+      tracks(b,section(side*l),section(side*(l+45)),true)
   }
   board(b,signs,0,y,sh?8:0,4.26,5.85,s.name.toUpperCase())
   const slope=s.rooms.find(r=>r.zone==='stairs')!,dir=sh?1:-1,z=slope.a.z

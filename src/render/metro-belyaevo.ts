@@ -90,10 +90,6 @@ function vault(b:Batch,s:MetroStation,radius:number){
       strip(mid+.15,mid+.32,.2,0,0x94a096)
       strip(mid+.32,z+step,0,0,shade)
     }
-    // Над лестницей и устьями путей доводим торец до профиля свода.
-    const foot=(p:typeof a,z:number):P3=>[p.x,y+Math.min(p.h,Math.abs(p.x)<5?3.28:3.38),z]
-    for(const z of [-l,l])if(a.h>3.28||d.h>3.28)
-      b.quad(foot(a,z),foot(d,z),point(d,z),point(a,z),0xbfc4b7)
   }
 }
 
@@ -120,7 +116,7 @@ export function konkovoPlatform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,m
     band(w-.62,w-.48,.008,0xffedb5)
     band(w-.28,w,.008,0xddd4bf)
     b.quad([x,y-1.35,l],[x,y-1.35,-l],[x,y,-l],[x,y,l],0x383537)
-    tiles.quad([edge,y-1.35,-l],[edge,y-1.35,l],[edge,y+.82,l],[edge,y+.82,-l],
+    tiles.quad([edge,y-1.35,-l],[edge,y-1.35,l],[edge,y+1.02,l],[edge,y+1.02,-l],
       tint(f.base,.53),PLAIN,2*l/.34,12,0,0,f.band)
     const train=metro.trains.find(t=>t.from===s&&t.side===side)
     if(train)for(const z of [-54,0,54]){
@@ -132,11 +128,8 @@ export function konkovoPlatform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,m
         signs.put(u,y+2.8,z+d*.07,d>0?0:Math.PI,2.5,.4,train.to.name.toUpperCase(),'#283237')
       }
     }
-    if(!metro.trains.some(t=>t.from===s&&t.side===-side)){
-      const end=side*(l+45)
-      tracks(b,section(side*l),section(end),true)
-      b.quad([-wall,y-1.35,end],[wall,y-1.35,end],[wall,y+3.4,end],[-wall,y+3.4,end],0x090c11)
-    }
+    if(!metro.trains.some(t=>t.from===s&&t.side===-side))
+      tracks(b,section(side*l),section(side*(l+45)),true)
     exitBoard(b,signs,s,side,side<0?'ул. Островитянова  •  Профсоюзная ул.':'Профсоюзная ул.  •  Ярмарка «Коньково»')
     signs.put(0,y+3.39,(l-.05)*side,side>0?Math.PI:0,4.14,.55,'ВЫХОД В ГОРОД')
   }

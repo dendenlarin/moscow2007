@@ -169,12 +169,6 @@ function hall(b:Batch,tiles:Batch,signs:Signs,s:MetroStation,c:number,bridge:Met
       const u=c+side*7.42
       strip(b,u-.16,u+.16,y+4.49,z-1.87,z+1.87,lamp,LIT)
     }
-    for(const z of [-l,l]){
-      b.quad([edge,y+3.38,z],[x,y+3.38,z],[x,y+4.85,z],[edge,y+4.85,z],0xbcb7aa)
-      b.quad([pier,y,z],[pier,y+4.85,z],[x,y+4.85,z],[x,y,z],0xcac6b9)
-      b.triangle([edge,y+.91,z],[edge,y+3.38,z],[edge-side*1.37,y+3.38,z],0xbcb7aa)
-      b.triangle([x,y+2.67,z],[x,y+3.38,z],[x+side*.73,y+3.38,z],0xbcb7aa)
-    }
     if(side===1)for(const z of [-52,4,52]){
       const u=c+7.13
       for(const k of sides)b.box(u+k*1.08,y+2.99,z,.035,1.64,.035,metal)
@@ -265,8 +259,6 @@ export function tretyakovPlatform(b:Batch,tiles:Batch,signs:Signs,s:MetroStation
   const section=(z:number,x=0):MetroSection=>({x,y,z,offset,tx:0,tz:1,distance:z})
   const stub=(x:number,a:number,d:number)=>{
     tracks(b,section(a,x),section(d,x),true)
-    const z=a< -l?a:d
-    for(const side of sides)b.box(x+side*offset,y-1.35,z,5.1,4.9,.15,0x0b0c11)
   }
   tracks(b,section(-l),section(l),false)
   stub(0,-l-32,-l)

@@ -23,13 +23,13 @@ function flowers(m:Model,z:number,metal:boolean){
 export function platform(m:Model,l:Layout){
   const s=l.station,w=s.edge,end=l.end,petro=l.index===1,timir=l.index===2,dmit=l.index===3
   const wall=w+3.33,stone=dmit?0xae7862:0xe9ddc9
-  m.box(0,-1.15,0,w*2,1.15,edgeZ*2,petro?0xa89885:dmit?0xc6a494:0xb6aea1,'tile')
+  m.box(0,-1.35,0,w*2,1.35,edgeZ*2,petro?0xa89885:dmit?0xc6a494:0xb6aea1,'tile')
   for(const k of [-1,1]){
     m.box(k*(w-.24),.001,0,.47,.008,163,0xe3d7c6,'marble')
     m.box(k*(w-.65),.002,0,.108,.009,163,0xf8e8bd)
-    m.box(k*wall,-1.2,0,.2,4.6,167,stone,'marble')
+    m.box(k*wall,-1.35,0,.2,5.35,edgeZ*2,stone,'marble')
     for(const [y,h] of [[-.85,1.12],[1.45,.077],[2.65,.06]])
-      m.box(k*(wall-.135),y,0,.08,h,167,trim)
+      m.box(k*(wall-.135),y,0,.08,h,edgeZ*2-.08,trim)
     for(let z=-67;z<80;z+=33.5){
       m.sign(k*(wall-.16),2.02,z,petro?10:7,.71,-k*Math.PI/2,s.name.toUpperCase(),dmit?'#8f5e54':'#ded5c4',dmit?'#fff1d2':'#453f36')
     }
@@ -38,14 +38,9 @@ export function platform(m:Model,l:Layout){
       if(!timir)m.box(k*8.15,5.1,z,.042,.08,1.62,glow)
     }
     if(!timir){
-      m.arch(k*(wall-4.1),2.8,-83,4.25,2.53,166,0xf2e5d0,18)
+      m.arch(k*(wall-4.1),2.8,-edgeZ,4.25,2.53,edgeZ*2,0xf2e5d0,18)
       m.box(k*(wall-3.98),5.03,0,.28,.085,165,glow)
       m.box(k*(wall-3.98),5.12,0,.45,.16,165,trim)
-    }
-    for(const e of [-1,1]){
-      const z=82.5*e
-      m.box(k*(w-1.4),-1.15,z,2.8,6.7,.35,0x6a594e,'marble')
-      m.box(k*(w+1.5),3.7,z,3.8,1.8,.35,0x544e41)
     }
     if(l.index===4)for(const z of [-50,-17,17,50]){
       m.box(k*(wall-.18),.45,z,.08,2.4,4.3,0x477080,'tile')
@@ -58,7 +53,7 @@ export function platform(m:Model,l:Layout){
     }
   }
   const r=timir?wall:3.72,h=timir?5.9:2.66,y=timir?2.9:3.48
-  m.arch(0,y,s.bottom,r,h,end-s.bottom,0xf7ecda)
+  m.arch(0,y,s.bottom,r,h,(timir?edgeZ:end)-s.bottom,0xf7ecda)
   for(let z=s.bottom;z<end;z+=m.low?6:timir?3:1.55)
     m.arch(0,y,z,r-.018,h-.02,.022,0xbdb199)
   if(timir){
@@ -74,7 +69,11 @@ export function platform(m:Model,l:Layout){
       m.arch(0,y,z-1,r-.03,h-.03,2,0xffffe6)
     }
   }else for(const k of [-1,1]){
-    m.box(k*4.63,3.26,0,2.69,.37,164,0xc5ac87)
+    m.box(k*4.63,3.26,0,2.69,.37,edgeZ*2,0xc5ac87)
+    if(dmit||l.index===4){
+      const x=k*5.94
+      m.quad([x,3.5,-edgeZ],[x,3.5,edgeZ],[x,4.72,edgeZ],[x,4.72,-edgeZ],stone)
+    }
     m.box(k*3.47,3.39,0,.16,.28,164,0xfff8d3)
     if(dmit)for(let z=-34;z<35;z+=1.02){
       m.box(k*3.33,3.52,z,.17,.7,.98,trim)
@@ -103,7 +102,12 @@ export function platform(m:Model,l:Layout){
       if(dmit)for(const v of [-1,1])m.box(x-k*1.24,.13,z+v*(d/2-.17),.16,3.17,.34,0x864633)
     }
   }
-  m.box(0,0,end,2*r,9,.36,stone,'marble')
+  // За вазами Тимирязевской продолжаются оба пути.
+  if(timir||petro){
+    m.box(0,0,(end+edgeZ)/2,timir?7.2:2*r,9,edgeZ-end+.36,stone,'marble')
+    for(const x of [-3.6,3.6])
+      m.quad([x,0,s.bottom],[x,0,-edgeZ],[x,3.36,-edgeZ],[x,3.36,s.bottom],stone)
+  }else m.box(0,0,end,2*r,9,.36,stone,'marble')
   m.box(0,.012,end-1.1,5.6,.15,1.8,trim)
   if(petro||timir)flowers(m,end-1,timir)
   else m.sign(0,2.22,end-.21,4.8,1.7,Math.PI,dmit?'★   1941   ★':'САВЁЛОВСКАЯ','#755143','#dfbd86')
