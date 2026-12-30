@@ -1,3 +1,4 @@
+import {academicEastHorizon} from './academic-east.ts'
 import {unpack} from '../assets.ts'
 import {gridKey} from '../math.ts'
 import {northHorizon} from './academic-north.ts'
@@ -25,6 +26,11 @@ export class Panorama {
       this.houses.set(key,bins)
       this.count+=n
       i+=8*n
+    }
+    const east=this.houses.get(gridKey(-5,13))
+    if(east)for(const [i,rows] of east.entries()){
+      east[i]=academicEastHorizon(rows)
+      this.count-=(rows.length-east[i].length)/8
     }
   }
   static async load(){

@@ -194,7 +194,8 @@ test('Расчётные подъезды ведут к дорожкам и не
       count++
     }
   }
-  assert.equal(marked,765)
+  // Из 765 точек плана один вход относится к школе 2014 года на Гримау, 11А с3.
+  assert.equal(marked,764)
   assert.ok(houses>=160&&count>=350,[houses,count].join(' / '))
 })
 
