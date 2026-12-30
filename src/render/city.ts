@@ -3,6 +3,7 @@ import {entrances,byStairs} from '../metro/street.ts'
 import * as T from 'three'
 import {ground} from '../world/relief.ts'
 import {localWalks} from './residents.ts'
+import {sidewalk} from './sidewalk.ts'
 import {roadside} from './roadside.ts'
 import {terminus} from './petro-square.ts'
 import {academicSquare} from './academic-square.ts'
@@ -33,7 +34,7 @@ import { building } from './buildings.ts'
 import { terrain, tree } from './land.ts'
 import {type Materials} from './materials.ts'
 import {Monuments} from './monuments.ts'
-import { roadSegment, type Decor, type Plant, type Prop, type Block, type Parked, type WalkerLine } from './streets.ts'
+import { clearOfRoads, roadSegment, type Decor, type Plant, type Prop, type Block, type Parked, type WalkerLine } from './streets.ts'
 
 interface Patch extends Decor {
   plates:Address[]
@@ -213,6 +214,10 @@ export class City {
     for(const p of patch.props) {
       if(solids.has(p.kind)) patch.obstacles.push({x:p.x,z:p.z,w:PROP_SIZE[p.kind].width,d:PROP_SIZE[p.kind].depth,heading:p.heading})
     }
+    // Предметы и машины уже на своих местах. Обычным прохожим подбираем свободную полосу.
+    patch.walks=patch.walks.flatMap(line=>line.kind?[line]:sidewalk(line,patch,
+      (x,z)=>this.world.blocked(x,z,.3),
+      (x,z)=>this.world.onPath(x,z,.3,true)||this.world.onTrack(x,z,.3)||!clearOfRoads(this.roads,x,z,.3))??[])
     const add=(batch:Batch,mat:T.Material)=>{
       if(!batch.size)return
       const mesh=new T.Mesh(batch.geometry(),mat)

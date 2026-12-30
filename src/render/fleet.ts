@@ -39,6 +39,8 @@ export class Fleet{
   private light=new T.Color()
   private foam?:T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>
   private visible=false
+  /** Ближайшее судно в кадре. По нему звучит двигатель. */
+  nearest?:Vec&{slow:boolean;distance:number}
   constructor(private stage:Stage){}
   private create(){
     if(!this.prototype){
@@ -66,10 +68,14 @@ export class Fleet{
   update(p:Vec,clock:number){
     const far=this.stage.lowDetail?455:655
     let visible=0
+    this.nearest=undefined
     if(p.x> -5200-far&&p.x<2300+far&&p.z> -150-far&&p.z<4650+far){
       for(let i=0;i<Math.round(period/interval);i++){
         const point=shipAt(clock+interval*i)
-        if(dist2(p,point)>far*far)continue
+        const d2=dist2(p,point)
+        if(d2>far*far)continue
+        const distance=Math.sqrt(d2)
+        if(!this.nearest||distance<this.nearest.distance)this.nearest={x:point.x,z:point.z,slow:point.slow,distance}
         const ship=this.ships[visible++]??this.create()
         ship.visible=true
         ship.position.set(point.x,waterline-DATUM,point.z)
