@@ -145,7 +145,7 @@ export class MetroActors {
     }
     const {x,z}=camera.position
     view.update(x,z,stage.lowDetail,r,ride.elapsed,!!opening,trip.now)
-    this.people.update(scene,trip,camera.position,stage.lowDetail,!!opening,trip.now)
+    this.people.update(scene,trip,camera.position,stage.lowDetail,!!opening,trip.now,yaw)
     const {renderer}=stage
     if(opening){
       const bg=scene.background,clear=renderer.autoClear

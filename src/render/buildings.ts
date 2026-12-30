@@ -1,12 +1,15 @@
+import {profQuarterBuilding} from './prof-quarter.ts'
 import {profSquare} from './prof-square.ts'
 import {metroPavilion} from './metro-pavilions.ts'
 import {gagarinBuilding} from './gagarin-houses.ts'
 import {kanatchikovoStation} from './kanatchikovo-station.ts'
+import {leninskyQuarter} from './leninsky-quarter.ts'
 import {schoolLaneHall} from './school-lane.ts'
 import {hospital} from './kanatchikova.ts'
 import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
 import {courtyardPassages} from './courtyard-passages.ts'
 import {frontage,storefronts} from './storefronts.ts'
+import {babushkinaHouse} from './babushkina.ts'
 import {kedrovaHouse} from './kedrova-six.ts'
 import {northBuilding} from './petro-north.ts'
 import {petroBuilding} from './petro.ts'
@@ -173,8 +176,10 @@ const academicSites=new Map<number,[string,string,typeof novator]>([
 // Назначение из плана имеет приоритет и над типовым фасадом, и над
 // витринами. Одинаковая развилка для ближнего и дальнего планов.
 function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
+  if(babushkinaHouse(b,f,plates))return true
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
+  if(leninskyQuarter(b,f,plates))return true
   const flags=f.house?.flags??0
   if(flags&CURRENT&&f.house){
     if(kiosk(b,f,plates))return true
@@ -184,7 +189,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
       return true
     }
   }
-  if(schoolLaneHall(b,f,!!plates)||kanatchikovoStation(b,f,plates))return true
+  if(schoolLaneHall(b,f,!!plates))return true
   if(flags&GARAGE)garageRows(b,f,plates,world)
   else if(flags&EDUCATION){
     const label=flags&COLLEGE?(f.house?.street==='Профсоюзная улица'?'ИНСТИТУТ':'КОЛЛЕДЖ'):
@@ -213,7 +218,8 @@ export function farBuilding(b:Batch,f:Feature,world?:CityData) {
   if(custom(f)||kapitoly(b,f))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f)
-  if(cheryomushkiBuilding(b,f)||rioMall(b,f))return
+  if(cheryomushkiBuilding(b,f)||rioMall(b,f)||kanatchikovoStation(b,f))return
+  if(profQuarterBuilding(b,f))return
   const first=b.index.length
   foundation(b,f)
   if(!purpose(b,f,world))skyline(b,f)
@@ -236,7 +242,8 @@ export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?
   if(custom(f)||kapitoly(b,f,plates))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
   if(isFillingStation(f))return gasStation(b,f,plates)
-  if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates))return
+  if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates)||kanatchikovoStation(b,f,plates))return
+  if(profQuarterBuilding(b,f,plates))return
   const offset=plates.length,first=b.index.length
   const y=foundation(b,f)
   if(!purpose(b,f,world,plates)){

@@ -14,6 +14,28 @@ const sides=[-1,1] as const
 const start=(s:MetroStation,side:MetroTrain['side'])=>clock.at(s,side,0)!.delta-metroDwell
 const rotation=(at:ReturnType<MetroTrain['at']>)=>new T.Euler(-at.pitch,Math.PI-at.heading,0,'YXZ')
 
+test('На слабой графике пассажиры у соседней двери остаются в кадре при выходе и посадке',()=>{
+  const people=new MetroPeople(),scene=new T.Scene()
+  const r=metro.rides.find(r=>r.id==='akademicheskaya-profsoyuznaya-3-0')!
+  const p=r.departure,yaw=p.heading-.97
+  const trip={metro,station:ak,hero:{motion:p},ride:{elapsed:0},cab:false} as Commute
+  const eye={x:p.x-3.1*Math.sin(yaw),z:p.z+3.1*Math.cos(yaw),y:p.y+2}
+  const at=r.train.at(r.car),start=clock.start(r.train)
+  const local=new T.Matrix4().makeRotationFromEuler(rotation(at)).setPosition(at.x,at.y,at.z).invert()
+  for(const t of [2.1,3.8]){
+    people.update(scene,trip,eye,true,false,start+t,yaw)
+    scene.updateMatrixWorld()
+    let visible=false
+    scene.traverseVisible(o=>{
+      if(!(o instanceof T.SkinnedMesh))return
+      const q=new T.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(local)
+      if(Math.abs(q.z-metroDoors[1])<.17&&q.x>1&&q.x<2.1)visible=true
+    })
+    assert.ok(visible,'На пороге соседнего проёма в '+t+' с')
+  }
+  people.leave()
+})
+
 test('Оба пути М6 и М9. Сначала выпускают, затем садятся через открытый проём. Пол и кромки двух залов Третьяковской',()=>{
   for(const s of metro.stations)for(const side of sides){
     const from=metro.rides.filter(r=>r.train.from===s&&r.train.side===side)

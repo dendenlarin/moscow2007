@@ -95,15 +95,18 @@ test('ЗиС-5 стоит на постаменте у въезда и соби�
     const key=cellOf({x:zis.x+x,z:zis.z+z})
     if(key===cellOf(zis)&&(x||z))continue
     const b=new Batch(),decor:Decor={props:[],cars:[],walks:[],plants:[],obstacles:[]}
-    zisMonument(b,key,decor)
+    const plates:Address[]=[]
+    zisMonument(b,key,decor,plates)
     if(!b.size)continue
     built++
     assert.ok(b.pos.every(Number.isFinite))
-    assert.equal(decor.obstacles.length,1)
+    // Постамент и два фонаря.
+    assert.equal(decor.obstacles.length,3)
     let top=-Infinity
     for(let i=1;i<b.pos.length;i+=3)top=Math.max(top,b.pos[i])
     const height=top-ground(zis.x,zis.z)
-    assert.ok(height>4&&height<5,String(height))
+    assert.ok(height>4.5&&height<5.2,String(height))
+    assert.deepEqual(plates.map(p=>p.name.split('|')[3]),['ВОДИТЕЛЯМ-ВОИНАМ','ВОДИТЕЛЯМ-','ТРУЖЕНИКАМ'])
   }
   assert.equal(built,1)
 })
