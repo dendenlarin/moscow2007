@@ -480,8 +480,8 @@ function barn(b:Batch,f:Feature,near:boolean){
   const slate=0xaaa9a2
   for(const [x,d,k,half] of [[0,w,0,l],[0,-w,Math.PI,l],[l,0,Math.PI/2,w],[-l,0,-Math.PI/2,w]]){
     const e=a.at(x,d,k),gable=half===w
-    e.panel(0,-.3,0,half*2,.8,tint(red,.7),BARE_BRICK,half/6.24,.064)
-    e.panel(0,.5,0,half*2,.95,tint(red,.95),BARE_BRICK,half/6.24,.076)
+    e.panel(0,-.3,0,half*2,.8,tint(red,.7),BARE_BRICK,half/1.56,.29)
+    e.panel(0,.5,0,half*2,.95,tint(red,.95),BARE_BRICK,half/1.56,.34)
     e.panel(0,1.45,0,half*2,h-1.45,red,GRAIN,half/1.3,.5,0,0,tint(red,.7))
     if(gable){
       e.b.triangle(e.pt(-half,h,0),e.pt(half,h,0),e.pt(0,h+rise,0),tint(white,.86))
