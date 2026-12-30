@@ -8,14 +8,16 @@
 - [Снимок с путей, 8 сентября 2004 года](https://commons.wikimedia.org/wiki/File:Kanatchikovo_2004.jpg). Красные стены с белым декором, башенка с названием станции, портал, три окна под арками, слепая дверь под сандриком, фонари, вазоны и кусты.
 - [Снимок с проезда, 4 ноября 2007 года](https://commons.wikimedia.org/wiki/File:Kanatchikovo_station_1.jpg), автор Andrey Volykhov. Те же цвета, фронтон с круглым окном, заложенная арка, номер 6 на стене, сетка у южного угла.
 - [Снимок портала](https://commons.wikimedia.org/wiki/File:Academic_District,_Moscow,_Russia_-_panoramio_(61).jpg), автор Svetlov Artem, загружен в 2013 году с меткой «2011». Стены уже голубые, двери серые.
+- Другие кадры той же серии, у всех автор поставил метку «2011»: [дом с юга](https://commons.wikimedia.org/wiki/File:Academic_District,_Moscow,_Russia_-_panoramio_(66).jpg), [сад с откоса](https://commons.wikimedia.org/wiki/File:Academic_District,_Moscow,_Russia_-_panoramio_(57).jpg), [сарай](https://commons.wikimedia.org/wiki/File:Academic_District,_Moscow,_Russia_-_panoramio_(56).jpg), перрон [на юг](https://commons.wikimedia.org/wiki/File:Academic_District,_Moscow,_Russia_-_panoramio_(64).jpg) и [на север](https://commons.wikimedia.org/wiki/File:Academic_District,_Moscow,_Russia_-_panoramio_(65).jpg). Видны глубокие уступы дома к путям, окна на южной стенке ризалита, асфальтовый перрон с оградой, фонарями и живой изгородью, дорожка с бордюром, клумба между дорожкой и изгородью, яблони у сарая, бирюзовый сарай с белыми лопатками.
 - [Карточка на mosculture.ru](https://mosculture.ru/object/kompleks-zdanij-i-sooruzhenij-stantsii-kanatchikovo-1903-1908-gg-arh-a-n-pomerantsev-inzh-s-karejsha-a-d-proskuryakov-passazhirskoe-zdanie-vokzala/). 1903–1908 годы, архитектор А. Н. Померанцев.
 - [m24.ru, 6 мая 2015 года](https://www.m24.ru/articles/06052015/72327). Табличка над входом «Надъ уровнемъ моря 66,30 саж.».
 
 ## Что оценено
 
-- Цвет. Взят вид 2004–2007 годов. Когда именно до 2011 года стены перекрасили в голубой, не установлено, для 2009 года возможны оба варианта.
+- Цвет. Дом красный, как на снимке 4 ноября 2007 года. Когда именно до лета 2011 года его перекрасили в голубой, не установлено, для 2009 года возможны оба варианта. Сарай виден только на снимке 2011 года, поэтому он бирюзовый. Фонари и ограда чёрные, как в 2004 году, к 2011 году их тоже покрасили в бирюзовый.
 - Высоты и ширина частей дома посчитаны по снимкам и контуру. Обмеров не нашлось.
-- Окна северного и южного торцов, трубы на крыше, длина мощёной площадки, точки фонарей, кустов и сетки.
+- Уступы дома к путям, 2,3 и 2,5 м, посчитаны по шагу кронштейнов на снимке с юга. Контур в OpenStreetMap прямоугольный, поэтому у уступов дом упирается раньше стены.
+- Окна северного торца, длина перрона, точные места фонарей, кустов, яблонь и сетки.
 - Львиные маски, завитки и кронштейны собраны из простых форм, резьба на них не повторена.
 - Цвет сарая под откосом. На снимке с меткой «2011» он уже светлый, вместе с вокзалом. Для 2004–2007 годов взят красный с белыми лопатками.
 - Перила вдоль откоса видны на снимке, их длина и шаг стоек подобраны.
@@ -30,6 +32,8 @@
 
 ## Чего нет
 
+Убраны две трубы на крыше, ни на одном снимке их нет. Не показан синий световой короб на столбе у южного угла, на снимке 2007 года виден только его торец.
+
 Жилые дома станции, пакгауз и памятник железнодорожным войскам не сделаны. [Будка централизации с автосервисом](kanatchikovo-box.md) описана отдельно. Соседние дома остались обычными.
 
-[До, с путей](kanatchikovo-station/before.jpg), [после, с путей](kanatchikovo-station/after.jpg), [до, с проезда](kanatchikovo-station/street-before.jpg), [после, с проезда](kanatchikovo-station/street-after.jpg), [портал](kanatchikovo-station/portal.jpg), [выемка и сад](kanatchikovo-station/yard.jpg), [кирпич сарая до и после](kanatchikovo-station/barn.jpg).
+[До, с путей](kanatchikovo-station/before.jpg), [после, с путей](kanatchikovo-station/after.jpg), [до, с проезда](kanatchikovo-station/street-before.jpg), [после, с проезда](kanatchikovo-station/street-after.jpg), [портал](kanatchikovo-station/portal.jpg), [выемка и сад](kanatchikovo-station/yard.jpg), [сарай](kanatchikovo-station/barn.jpg), [с юга до](kanatchikovo-station/south-before.jpg), [с юга после](kanatchikovo-station/south.jpg), [площадка до](kanatchikovo-station/portal-before.jpg), [перрон](kanatchikovo-station/platform.jpg).

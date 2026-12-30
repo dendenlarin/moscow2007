@@ -3,7 +3,7 @@ import {ground} from '../world/relief.ts'
 import {CELL,type Roads} from '../world/roads.ts'
 import type {Feature} from '../world/tiles.ts'
 import {Elevation} from './architecture.ts'
-import {BARE_BRICK,Batch,GRAIN,LIT,METAL,PARAPET,SLABS,tint,type P3,type Paint} from './batch.ts'
+import {ASPHALT,BARE_BRICK,Batch,GRAIN,LIT,METAL,PARAPET,SLABS,tint,type P3,type Paint} from './batch.ts'
 import type {Address} from './plates.ts'
 import {clearOfRoads,type Decor} from './streets.ts'
 
@@ -12,8 +12,10 @@ import {clearOfRoads,type Decor} from './streets.ts'
  * отсчитаны от площадки перед порталом и оценены по снимкам. */
 export const station={x:-1776.65,z:5343.1,turn:2.015}
 type Block=[x0:number,x1:number,d0:number,d1:number,eave:number]
-const wing:Block=[1.4,6.8,-5.6,5.4,10.5],end:Block=[6.8,10.4,-5.9,5.7,10.5]
-const bay:Block=[-8.2,-4.2,-6.1,1.8,10.5],back:Block=[-10.4,-8.2,-5,1.5,10.2]
+// Уступы к путям сняты со снимка южной стороны 2011 года: башенка выходит
+// вперёд ризалита на 2,3 м, сам ризалит вперёд южного угла на 2,5 м.
+const wing:Block=[1.4,6.8,-4.1,5.4,10.5],end:Block=[6.8,10.4,-4.4,5.7,10.5]
+const bay:Block=[-8.2,-4.2,-4.6,1.8,10.5],back:Block=[-10.4,-8.2,-2.1,1.5,10.2]
 const hall:Block=[-5.6,1.6,-3,6.9,10.5],tower:Block=[-4.4,.6,-6.9,-1,11.2]
 const middle=-1.9,floor=4.95
 
@@ -186,9 +188,9 @@ function pediment(e:Elevation,x:number,y:number,w:number,h:number){
     e.beam(x+s*(w/2+.04),y+.22,.2,x,y+h+.08,.2,.07,tint(white,.9))
   }
 }
-function keystone(e:Elevation,x:number,y:number,h:number,s=1){
+function keystone(e:Elevation,x:number,y:number,h:number,s=1,mid=red){
   // Средний камень красный, крайние расходятся веером.
-  for(const [k,c] of [[-1,white],[0,red],[1,white]]){
+  for(const [k,c] of [[-1,white],[0,mid],[1,white]]){
     const u=x+k*.21*s,v=x+k*.33*s,w=.1*s,z=k?.12:.09
     e.b.quad(e.pt(u-w,y,z),e.pt(u+w,y,z),e.pt(v+w*1.35,y+h,z),e.pt(v-w*1.35,y+h,z),k?white:tint(c,1.15))
   }
@@ -281,16 +283,19 @@ function trackside(a:Elevation,near:boolean,plates?:Address[]){
   }
   const small=(x:number):Opening=>({x,w:.92,y:1.3,top:2.95,kind:'window'})
   const plain=(x:number):Opening=>({x,w:.88,y:sill,top:sill+1.75,kind:'window'})
-  const north=plane(-10.4,-6.8,5.9,10.5,[small(-9.35),small(-7.8)],[plain(-9.35),plain(-7.8)])
-  const three=plane(-6.8,-.6,5.6,10.5,[-5.6,-3.7,-1.8].map(small),arches([-5.6,-3.7,-1.8],floor+.6,8.05,1.26,'half'))
+  const north=plane(-10.4,-6.8,4.4,10.5,[small(-9.35),small(-7.8)],[plain(-9.35),plain(-7.8)])
+  const three=plane(-6.8,-.6,4.1,10.5,[-5.6,-3.7,-1.8].map(small),arches([-5.6,-3.7,-1.8],floor+.6,8.05,1.26,'half'))
   const front=plane(-.6,4.4,6.9,11.2,[{x:-middle,w:1.86,y:.02,top:2.62,kind:'door'}],[{x:-middle,w:1.74,y:floor+.6,top:8.4,kind:'arch'}])
-  const side=plane(4.4,8.2,6.1,10.5,[{x:6.2,w:1.3,y:.1,top:2.75,kind:'blind'}],[{x:6.2,w:1.08,y:sill,top:sill+2,kind:'window'}])
-  const last=plane(8.2,10.4,5,10.2,[],[{...plain(9.35),top:sill+1.6}])
+  const side=plane(4.4,8.2,4.6,10.5,[{x:6.2,w:1.3,y:.1,top:2.75,kind:'blind'}],[{x:6.2,w:1.08,y:sill,top:sill+2,kind:'window'}])
+  const last=plane(8.2,10.4,2.1,10.2,[],[{...plain(9.35),top:sill+1.6}])
   // Боковые стенки уступов.
-  for(const [x,d0,d1,eave,dir] of [[.6,-6.9,-5.6,11.2,1],[-4.4,-6.9,-6.1,11.2,-1],[-8.2,-6.1,-5,10.5,-1],[6.8,-5.9,-5.6,10.5,-1]]){
-    const s=a.at(x,(d0+d1)/2,dir*Math.PI/2),w=(d1-d0)/2
-    wall(s,-w,w,[{y0:-.2,y1:mid,c:red},{y0:mid,y1:eave,c:white}],upper(eave),near)
-  }
+  const steps=([[.6,-6.9,-4.1,11.2,1],[-4.4,-6.9,-4.6,11.2,-1],[-8.2,-4.6,-2.1,10.5,-1],[6.8,-4.4,-4.1,10.5,-1]] as const).map(([x,d0,d1,eave,dir])=>{
+    const q=a.at(x,(d0+d1)/2,dir*Math.PI/2),w=(d1-d0)/2,open=x===-8.2
+    const lower=open?[small(.12)]:[],higher:Opening[]=open?[{x:.12,w:1.08,y:sill,top:sill+2,kind:'window'}]:[]
+    wall(q,-w,w,[{y0:-.2,y1:mid,c:red,open:lower},{y0:mid,y1:floor+.1,c:white},
+      {y0:floor+.1,y1:eave-.98,c:red,open:higher},{y0:eave-.98,y1:eave,c:white}],upper(eave),near)
+    return {q,w,eave,dir,lower,higher}
+  })
   // Башенка поднимается над кровлей соседних частей.
   const [x0,x1,d0,d1,top]=tower
   a.box((x0+x1)/2,10.2,(d0+d1)/2,x1-x0,top-10.2,d1-d0,tint(white,.7))
@@ -311,6 +316,10 @@ function trackside(a:Elevation,near:boolean,plates?:Address[]){
   }
   for(const v of [north,three])for(const o of v.lower)heavy(v.q,o)
   heavy(side.q,side.lower[0])
+  for(const v of steps){
+    for(const o of v.lower)heavy(v.q,o)
+    for(const o of v.higher)casing(v.q,o,true)
+  }
   for(const o of north.higher)casing(north.q,o,false)
   casing(side.q,side.higher[0],true);casing(last.q,last.higher[0],false)
   for(const v of [three,front]){
@@ -327,13 +336,16 @@ function trackside(a:Elevation,near:boolean,plates?:Address[]){
   }
   pier(front.q,-2.12,.72,11.2);pier(front.q,2.12,.72,11.2)
   pier(north.q,-1.6,.4,10.5);pier(north.q,1.6,.4,10.5);pier(side.q,1.55,.66,10.5);pier(last.q,.88,.4,10.2)
+  for(const v of steps)if(v.w>1){
+    pier(v.q,v.dir*(v.w-.3),.6,v.eave);brackets(v.q,-v.w+.18,v.w-.18,v.eave)
+  }
   for(const [v,eave] of [[north,10.5],[three,10.5],[front,11.2],[side,10.5],[last,10.2]] as const)brackets(v.q,-v.w+.18,v.w-.18,eave)
-  for(const [x,d,w] of [[-4.12,-6.62,.74],[.32,-6.62,.74],[-7.95,-5.86,.62],[10.2,-5.7,.5],[7,-5.7,.5]])quoins(a,x,d,w,.72,mid)
+  for(const [x,d,w] of [[-4.12,-6.62,.74],[.32,-6.62,.74],[-7.95,-4.36,.62],[10.2,-4.2,.5],[7,-4.2,.5]])quoins(a,x,d,w,.72,mid)
   portal(front.q)
-  for(const [x,d,eave] of [[.78,-5.78,10.5],[-4.58,-6.28,10.5],[-8.38,-5.18,10.2],[10.52,-6.02,10.5]])pipe(a,x,d,eave,-.55)
+  for(const [x,d,eave] of [[.78,-4.28,10.5],[-4.58,-4.78,10.5],[-8.38,-2.28,10.2],[10.52,-4.52,10.5]])pipe(a,x,d,eave,-.55)
   // Снегозадержатель над северным крылом.
-  for(const y of [10.86,11.1])e.beam(-9.9,y,5.2,-.9,y,5.2,.035,0x3f4446)
-  for(let x=-9.9;x<=-.8;x+=1.5)e.beam(x,10.5,5.3,x,11.12,5.2,.04,0x3f4446)
+  for(const y of [10.86,11.1])e.beam(-9.9,y,3.7,-.9,y,3.7,.035,0x3f4446)
+  for(let x=-9.9;x<=-.8;x+=1.5)e.beam(x,10.5,3.8,x,11.12,3.7,.04,0x3f4446)
 }
 /** Ромбическая решётка в арочных окнах над путями. */
 function lattice(e:Elevation,o:Opening){
@@ -406,9 +418,9 @@ function streetside(a:Elevation,near:boolean,plates?:Address[]){
   plane(a.at(1.6,6.15,Math.PI/2),.75,h,[]);plane(a.at(6.8,5.55,-Math.PI/2),.15,h,[])
   const small=(x:number):Opening=>({x,w:.88,y:sill+.1,top:sill+1.8,kind:'window'})
   // Внизу торец смотрит в сад, к проезду его постепенно закрывает откос.
-  const cellar:Opening={x:-1.7,w:.92,y:1.3,top:2.95,kind:'window'}
-  const south=a.at(-10.4,-1.75,-Math.PI/2),sw=[small(-1.6),small(1.4)];plane(south,3.25,10.2,sw,red,[cellar])
-  const north=a.at(10.4,-.1,Math.PI/2),nw=[-4,-1.35,1.35,4].map(small);plane(north,5.8,h,nw)
+  const cellar:Opening={x:-.85,w:.92,y:1.3,top:2.95,kind:'window'}
+  const south=a.at(-10.4,-.3,-Math.PI/2),sw=[small(-.85),small(.85)];plane(south,1.8,10.2,sw,red,[cellar])
+  const north=a.at(10.4,.65,Math.PI/2),nw=[-3.6,-1.2,1.2,3.6].map(small);plane(north,5.05,h,nw)
 
   g.b.triangle(g.pt(-3.7,h,0),g.pt(3.7,h,0),g.pt(0,h+peak-.2,0),tint(red,1.05),GRAIN,2.8,1)
   for(const k of [-1,1]){
@@ -435,7 +447,7 @@ function streetside(a:Elevation,near:boolean,plates?:Address[]){
     const t=i/7,x=k*(eave-.75)*(1-t),y=h+(peak-.5)*t
     g.box(x,y-.02,.2,.14,.2,.34,tint(white,.82))
   }
-  heavy(south,cellar);quoins(a,-10.18,-4.78,.5,.72,mid);quoins(a,-10.18,1.28,.5,.72,mid)
+  heavy(south,cellar);quoins(a,-10.18,-1.88,.5,.72,mid);quoins(a,-10.18,1.28,.5,.72,mid)
   spandrels(g,-2.95,2.95,9.38,pair)
   for(const o of pair)order(g,o)
   spandrels(n,-2.5,2.5,9.38,trio)
@@ -443,11 +455,11 @@ function streetside(a:Elevation,near:boolean,plates?:Address[]){
   spandrels(s,-2.3,-.05,9.38,[hidden[0]]);order(s,hidden[0]);casing(s,hidden[1],true)
   for(const o of sw)casing(south,o,false)
   for(const o of nw)casing(north,o,false)
-  for(const [q,x,w,e] of [[g,-3.27,.62,h],[g,3.27,.62,h],[s,2.24,.6,h],[c,-1.55,.42,h],[c,1.55,.42,h],[south,-3,.44,10.2],[south,3,.44,10.2],[north,-5.55,.44,h],[north,5.55,.44,h],[b2,-.86,.42,10.2]] as const){
+  for(const [q,x,w,e] of [[g,-3.27,.62,h],[g,3.27,.62,h],[s,2.24,.6,h],[c,-1.55,.42,h],[c,1.55,.42,h],[south,-1.6,.36,10.2],[south,1.6,.36,10.2],[north,-4.8,.44,h],[north,4.8,.44,h],[b2,-.86,.42,10.2]] as const){
     skin(q,x-w/2,x+w/2,mid,e-.98,white,upper(e),.09)
     q.box(x,floor+.1,.06,w+.08,.24,.14,white);q.box(x,e-1.12,.06,w+.06,.12,.14,white)
   }
-  for(const [q,w,e] of [[g,3.45,h],[n,2.4,h],[c,1.65,h],[s,2.35,h],[b1,1.1,h],[b2,.95,10.2],[south,3.05,10.2],[north,5.6,h]] as const)brackets(q,-w,w,e)
+  for(const [q,w,e] of [[g,3.45,h],[n,2.4,h],[c,1.65,h],[s,2.35,h],[b1,1.1,h],[b2,.95,10.2],[south,1.62,10.2],[north,4.85,h]] as const)brackets(q,-w,w,e)
   pipe(a,1.82,5.6,h,.55);pipe(a,-5.78,2,h,.55);pipe(a,10.5,5.86,h,.55)
 }
 
@@ -464,25 +476,22 @@ export function kanatchikovoStation(b:Batch,f:Feature,plates?:Address[]){
   hip(a,[wing[0]-3,end[1],end[2],end[3],end[4]]);hip(a,bay);hip(a,back)
   trackside(a,near,near?own:undefined)
   streetside(a,near,near?own:undefined)
-  if(near)for(const [x,d] of [[4,-1],[-6.6,-2.4]]){
-    a.box(x,10.6,d,.8,2.4,.8,tint(red,1.1))
-    a.box(x,12.7,d,.96,.14,.96,white);a.box(x,12.84,d,.86,.12,.86,tint(red,.9));a.box(x,13.2,d,1,.05,1,0x5d6263)
-  }
   for(const p of own)plates!.push({...p,y:p.y+level})
   b.level=null
   return true
 }
 
-/** Старый сарай под откосом: кирпичный низ, белые лопатки, шиферная крыша. */
+/** Старый сарай под откосом: крашеный кирпич внизу, белые лопатки, шиферная
+ * крыша. Цвет со снимка 2011 года, более ранних не нашлось. */
 function barn(b:Batch,f:Feature,near:boolean){
   const a=new Elevation(b,f.x,f.z,1.9933),l=6,w=2.8,h=2.7,rise=1.75
   b.level=yardLevel()
-  const slate=0xaaa9a2
+  const slate=0xaaa9a2,mint=0x9dbcb1,base=0x7fae9f
   for(const [x,d,k,half] of [[0,w,0,l],[0,-w,Math.PI,l],[l,0,Math.PI/2,w],[-l,0,-Math.PI/2,w]]){
     const e=a.at(x,d,k),gable=half===w
-    e.panel(0,-.3,0,half*2,.8,tint(red,.7),BARE_BRICK,half/1.56,.29)
-    e.panel(0,.5,0,half*2,.95,tint(red,.95),BARE_BRICK,half/1.56,.34)
-    e.panel(0,1.45,0,half*2,h-1.45,red,GRAIN,half/1.3,.5,0,0,tint(red,.7))
+    e.panel(0,-.3,0,half*2,.8,base,BARE_BRICK,half/1.56,.29)
+    e.panel(0,.5,0,half*2,.95,tint(mint,1.12),BARE_BRICK,half/1.56,.34)
+    e.panel(0,1.45,0,half*2,h-1.45,mint,GRAIN,half/1.3,.5,0,0,tint(mint,.75))
     if(gable){
       e.b.triangle(e.pt(-half,h,0),e.pt(half,h,0),e.pt(0,h+rise,0),tint(white,.86))
       if(near)for(let y=.18;y<rise-.2;y+=.19)e.panel(0,h+y,.012,(1-y/rise)*half*2-.05,.018,tint(white,.55))
@@ -492,7 +501,7 @@ function barn(b:Batch,f:Feature,near:boolean){
     for(const s of gable?[-1,1]:[-1,-.34,.34,1])e.box(s*(half-.26),-.3,.03,.52,h+.24,.12,tint(white,.92))
     if(gable){
       e.panel(0,1.45,.05,.96,.62,tint(white,.95));e.panel(0,1.5,.07,.84,.5,tint(white,.8))
-      keystone(e,0,2.06,.36,1.3);e.ledge(0,1.37,.08,1.15,.08,.2,white)
+      keystone(e,0,2.06,.36,1.3,0xb9bdb6);e.ledge(0,1.37,.08,1.15,.08,.2,white)
     }
   }
   const o=.42,top=h+rise+.1,low=h-.13
@@ -530,14 +539,15 @@ export function stationYard(b:Batch,key:number,{decor,roads:g}:{decor:Decor;road
   }
   const block=(p:Vec,w:number,d:number)=>decor.obstacles.push({...p,w,d,heading:-station.turn})
   b.level=null
-  const lane=(x:number,d:number,u:number,v:number,w:number,color:number,y=.03)=>{
+  const lane=(x:number,d:number,u:number,v:number,w:number,color:number,y=.03,kind=SLABS)=>{
     const n=Math.ceil(Math.hypot(u-x,v-d)/2.2)
     for(let i=0;i<n;i++){
       const at=(t:number)=>atStationHouse(x+(u-x)*t,d+(v-d)*t),p=at(i/n),q=at((i+1)/n)
-      if(own(at((i+.5)/n)))b.strip(p.x,p.z,q.x,q.z,y,y,w,color,SLABS,w/3,Math.hypot(u-x,v-d)/n/3)
+      if(own(at((i+.5)/n)))b.strip(p.x,p.z,q.x,q.z,y,y,w,color,kind,w/3,Math.hypot(u-x,v-d)/n/3)
     }
   }
-  lane(middle,-7.6,middle,-19,4.6,0xb9b4aa)
+  // Перед порталом асфальт (2004, 2011), он выходит на перрон вдоль путей (2011).
+  lane(middle,-7.6,middle,-20.6,5.4,0xf2ebe2,.03,ASPHALT);lane(-36,-23,15,-23,4.8,0xf2ebe2,.028,ASPHALT)
   // Дорожка из розоватой плитки к сараю, белый бордюр по краям.
   const path=[[middle-2,-10.6],[-13,-10.4],[-19,-12.4],[-31.5,-12.2]]
   for(let i=1;i<path.length;i++){
@@ -549,8 +559,8 @@ export function stationYard(b:Batch,key:number,{decor,roads:g}:{decor:Decor;road
     draw(new Elevation(b,p.x,p.z,station.turn))
     b.level=null
   }
-  // Чугунные фонари с гранёными стёклами стоят парами вдоль сада.
-  for(const [x,d] of [[middle-3.1,-12.6],[middle+3.1,-12.6],[-12.4,-15.6],[-14.6,-15.6],[-21,-17.4],[-27,-18.6]]){
+  // Чугунные фонари: две пары у площадки (2004) и ряд вдоль перрона (2011).
+  for(const [x,d] of [[middle-3.2,-11.6],[middle+3.2,-11.6],[middle-3.2,-18.6],[middle+3.2,-18.6],[-16,-20.2],[-27,-20.2],[6,-20.2],[14,-20.2]]){
     const p=place(x,d)
     if(!p)continue
     at(p,a=>{
@@ -582,29 +592,34 @@ export function stationYard(b:Batch,key:number,{decor,roads:g}:{decor:Decor;road
     block(p,.72,.72)
   }
   // Низкая ограда площадки со светлыми шариками на стойках.
-  for(const s of [-1,1])for(let i=0;i<4;i++){
-    const p=place(middle+s*2.95,-10.2-i*2.1)
+  const rail=(x:number,d:number,turn:number)=>{
+    const p=place(x,d)
     if(p)at(p,a=>{
-      const e=a.at(0,0,Math.PI/2)
+      const e=a.at(0,0,turn)
       for(const y of [.12,.5])e.beam(-1.05,y,0,1.05,y,0,.03,iron)
-      for(let k=0;k<3;k++){const x=-1.05+k*.7;e.beam(x,.12,0,x+.7,.5,0,.02,iron);e.beam(x,.5,0,x+.7,.12,0,.02,iron)}
+      for(let k=0;k<3;k++){const x=-1.05+k*.7;e.beam(x,.12,0,x+.35,.5,0,.02,iron);e.beam(x+.35,.5,0,x+.7,.12,0,.02,iron)}
       e.box(-1.05,0,0,.05,.6,.05,iron);e.box(-1.05,.6,0,.09,.09,.09,0xdeddd8)
     })
+  }
+  for(const s of [-1,1]){
+    for(let i=0;i<5;i++)rail(middle+s*2.95,-10.2-i*2.1,Math.PI/2)
+    for(let i=0;i<(s<0?14:6);i++)rail(middle+s*(4+i*2.1),-20.5,0)
   }
   const shrub=(x:number,d:number,r:number,seed:number)=>{
     const p=place(x,d)
     if(p)decor.plants.push({...p,r,seed,type:8})
   }
   for(const s of [-1,1])for(let i=0;i<7;i++)shrub(middle+s*4.3,-9.2-i*1.35,1.1+(i*7%3)*.12,2004+i*13+s)
-  for(let i=0;i<14;i++)shrub(-9.4-i*1.5,-19.6-(i%2)*.4,1.15+(i*5%3)*.14,2110+i*17)
-  // Клумбы: приземистые кусты с красными и белыми цветами.
+  for(let i=0;i<17;i++)shrub(-7.9-i*1.5,-18.9-(i%2)*.3,1.15+(i*5%3)*.14,2110+i*17)
+  for(let i=0;i<8;i++)shrub(3.6+i*1.5,-18.9-(i%2)*.3,1.15+(i*5%3)*.14,2410+i*17)
+  // Клумбы между дорожкой и живой изгородью: приземистые кусты с красными и белыми цветами.
   for(let i=0;i<26;i++){
-    const x=-15-(i*4.13%14),d=-7.2-(i*2.71%2.6),p=place(x,d)
+    const x=-15-(i*4.13%14),d=-14.4-(i*2.71%2.4),p=place(x,d)
     if(!p)continue
     decor.plants.push({...p,r:.34+(i%4)*.05,seed:3300+i*7,type:8})
     at(p,a=>{
       for(let k=0;k<7;k++){
-        const t=k*2.4+i,r=.1+k*.03,x=Math.cos(t)*r,z=Math.sin(t)*r,y=.3+(k*.37%1)*.16
+        const t=k*2.4+i,r=.1+k*.03,x=Math.cos(t)*r,z=Math.sin(t)*r,y=.52+(k*.37%1)*.2
         for(const h of [0,Math.PI/2])a.at(x,z,h).disk(0,y,0,.045,[0xb83a2e,0xe2ddd2,0xc9708f][(i+k)%3],.04,5)
       }
     })
@@ -635,8 +650,8 @@ export function stationYard(b:Batch,key:number,{decor,roads:g}:{decor:Decor;road
     block(p,side?.12:w,side?w:.12)
   }
   fence(-9.2,6.85,2.4,false);fence(-6.8,6.85,2.4,false)
-  // Яблоня в саду и деревья у проезда есть на снимках, точки подобраны.
-  for(const [x,d,r] of [[-8.6,4.4,2.6],[-24,-8,2.7],[-29,-22,3.2],[13.2,-19,3.2]]){
+  // Яблони в саду и деревья у проезда есть на снимках, точки подобраны.
+  for(const [x,d,r] of [[-8.6,4.4,2.6],[-26,-16.4,1.9],[-32,-17,1.8],[13.2,-19,3.2]]){
     const p=place(x,d)
     if(p)decor.plants.push({...p,r,seed:Math.round(2007+x*11+d*5)})
   }

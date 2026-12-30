@@ -99,8 +99,8 @@ test('ЗиС-5 стоит на постаменте у въезда и соби�
     if(!b.size)continue
     built++
     assert.ok(b.pos.every(Number.isFinite))
-    // Постамент и два фонаря.
-    assert.equal(decor.obstacles.length,3)
+    // Постамент и один фонарь, как на снимке 2013 года.
+    assert.equal(decor.obstacles.length,2)
     let top=-Infinity
     for(let i=1;i<b.pos.length;i+=3)top=Math.max(top,b.pos[i])
     const height=top-ground(zis.x,zis.z)
