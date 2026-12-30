@@ -16,6 +16,7 @@ export const areas={
 }
 const bounds:number[]=catalog.bounds
 const xy=(x:number,z:number)=>x.toFixed(1)+','+z.toFixed(1)
+let prepared=false
 
 // Приоритет для проверки по источникам. Эвристика не устанавливает число этажей.
 export function heightCandidate(f:Feature):Hit|undefined{
@@ -34,9 +35,12 @@ export async function survey(box:number[]){
   if(box.length!==4||!box.every(Number.isFinite)||x0>=x1||z0>=z1||
     x0<bounds[0]||z0<bounds[1]||x1>bounds[2]||z1>bounds[3])throw Error('Нужны границы внутри карты '+bounds.join(','))
   const world=city(),rows=new Map<string,Hit>()
-  const stations=createMetro().stations
-  registerMouths(model,stations)
-  registerDeepMouths(model,stations)
+  if(!prepared){
+    const stations=createMetro().stations
+    registerMouths(model,stations)
+    registerDeepMouths(model,stations)
+    prepared=true
+  }
   const inside=(x:number,z:number)=>x>=x0&&x<x1&&z>=z0&&z<z1
   const emit=(h:Hit)=>{
     if(!inside(h.x,h.z))return
@@ -74,7 +78,7 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const preset=arg==='academic'||arg==='proletarskaya'?arg:undefined
   const box=flag==='--preset'&&preset?areas[preset]:flag==='--all'&&!arg?bounds:
     flag==='--box'&&arg&&arg.split(',').every(t=>t.trim())?arg.split(',').map(Number):undefined
-  if(!box||extra)throw Error('npm run survey -- --preset academic | --preset proletarskaya | --box x0,z0,x1,z1 | --all')
+  if(!box||extra!==undefined)throw Error('npm run survey -- --preset academic | --preset proletarskaya | --box x0,z0,x1,z1 | --all')
   const result=await survey(box)
   const file='.cache/map-survey-'+(preset??flag.slice(2))+'.json'
   mkdirSync('.cache',{recursive:true})
