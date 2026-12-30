@@ -1,27 +1,28 @@
 import {ground} from '../world/relief.ts'
 import {cellOf} from '../world/rio.ts'
 import {Elevation} from './architecture.ts'
-import {Batch,GRAIN,LIT,SLABS,tint,type P3,type Paint} from './batch.ts'
+import {Batch,GRAIN,LIT,tint,type P3,type Paint} from './batch.ts'
 import type {Address} from './plates.ts'
 import type {Decor} from './streets.ts'
 
 /** Памятник водителям у ворот бывшего автокомбината № 23, открыт
  * 5 ноября 1988 года. X направлен вперёд по ходу машины, поэтому
- * левый борт с гвардейским знаком смотрит к улице. */
+ * левый борт смотрит к улице. Вид взят со снимка 25 марта 2013 года. */
 export const zis={x:-1238.5,z:6586.5,turn:.601}
-const green=0x3b4c34,shade=0x283526,rubber=0x1f1f1d,stone=0xa3a5a6,band=0x43474b,deck=2.62
+const green=0x3a3a2b,shade=0x25261d,rubber=0x1f1f1d,stone=0xa3a5a6,band=0x43474b,deck=2.62
 // База ЗиС-5 3,81 м. Передние колёса стоят у самого края постамента.
 const front=1.95,back=front-3.81,radius=.45
 
 /** Точка профиля постамента: перед скошен, зад с изломом внутрь. */
 const nose=(t:number)=>front-.3+.97*t
-const tail=(t:number)=>back-1.02+(t<.46?.3*t/.46:.3-.37*(t-.46)/.54)
+const tail=(t:number)=>back-.73+(t<.46?.3*t/.46:.3-.37*(t-.46)/.54)
 const half=(t:number)=>.98+.09*t
 function pedestal(a:Elevation,near:boolean){
   const p=(x:number,y:number,d:number)=>a.pt(x,y,d)
-  // Низ уходит под плитку, чтобы на склоне не было щели.
+  // Низ уходит в землю, чтобы на склоне не было щели.
   a.box((nose(0)+tail(0))/2,-.5,0,nose(0)-tail(0),.52,half(0)*2,tint(stone,.6))
-  const rows=7,step=deck/rows,dark=.062
+  // Шесть рядов гранита. Верхний узкий, нижний высокий, между ними пять тёмных поясов.
+  const rows=[0,.73,1.14,1.55,1.96,2.37,deck],dark=.066
   const belt=(y0:number,y1:number,c:Paint,seams:number)=>{
     const s=y0/deck,t=y1/deck,n0=nose(s),n1=nose(t),b0=tail(s),b1=tail(t),w0=half(s),w1=half(t)
     const u=(n0-b0)/1.1,h=(y1-y0)/1.1
@@ -45,10 +46,10 @@ function pedestal(a:Elevation,near:boolean){
       a.b.quad(p(b0-.004,y0,w-k),p(b0-.004,y0,w+k),p(b1-.004,y1,w+k),p(b1-.004,y1,w-k),line)
     }
   }
-  for(let i=0;i<rows;i++){
-    const y=i*step,top=(i+1)*step-(i<rows-1?dark:0)
-    belt(y,top,tint(stone,.97+.03*((i*3)%3)),i+1)
-    if(i<rows-1)belt(top,y+step,band,0)
+  for(let i=1;i<rows.length;i++){
+    const top=rows[i]-(i<rows.length-1?dark:0)
+    belt(rows[i-1],top,tint(stone,.97+.03*(i%2)),i)
+    if(top<rows[i])belt(top,rows[i],band,0)
   }
   a.b.quad(p(tail(1),deck,half(1)),p(nose(1),deck,half(1)),p(nose(1),deck,-half(1)),p(tail(1),deck,-half(1)),tint(stone,1.05),GRAIN,3,1.2)
 }
@@ -80,15 +81,15 @@ function wheel(a:Elevation,x:number,d:number,w:number,near:boolean){
   }
 }
 
-/** Фонарь с белым шаром. Два таких стоят по сторонам постамента. */
-function globe(a:Elevation){
-  a.column(0,-.3,0,.055,3.2,0x4a4e50,8);a.box(0,2.86,0,.2,.08,.2,0x3a3d3f)
-  const r=.19,y=3.1,n=12,m=6
-  const p=(i:number,j:number):P3=>{
-    const t=i*Math.PI*2/n,q=-Math.PI/2+j*Math.PI/m
-    return a.pt(Math.cos(t)*Math.cos(q)*r,y+Math.sin(q)*r,Math.sin(t)*Math.cos(q)*r)
+/** Садовый фонарь с тёмной стойкой и гранёным плафоном под крышкой. */
+function lantern(a:Elevation){
+  a.column(0,-.3,0,.085,1.2,0x25272a,8);a.column(0,.9,0,.045,1.9,0x25272a,8)
+  const p=(i:number,r:number,y:number):P3=>a.pt(Math.cos(i*Math.PI/3)*r,y,Math.sin(i*Math.PI/3)*r)
+  for(let i=0;i<6;i++){
+    a.b.quad(p(i+1,.13,2.8),p(i,.13,2.8),p(i,.21,3),p(i+1,.21,3),0xb9b7ae,LIT)
+    a.b.quad(p(i+1,.24,3),p(i,.24,3),p(i,.02,3.13),p(i+1,.02,3.13),0x85888a)
+    a.b.quad(p(i,.24,3),p(i+1,.24,3),p(i+1,.13,2.99),p(i,.13,2.99),0x55585a)
   }
-  for(let i=0;i<n;i++)for(let j=0;j<m;j++)a.b.quad(p(i+1,j),p(i,j),p(i,j+1),p(i+1,j+1),0xb9b7ae,LIT)
 }
 
 function truck(a:Elevation,near:boolean){
@@ -141,10 +142,12 @@ function truck(a:Elevation,near:boolean){
   }
   a.box(2.82,y+.02,0,.09,.13,1.7,shade)
   for(const s of [-1,1]){a.box(2.62,y+.05,s*.38,.42,.09,.07,shade);if(near)a.beam(2.84,y+.02,s*.38,3,y+.12,s*.38,.05,0x20261d)}
-  // Фара одна, слева, как на машинах военного времени.
+  // Обе фары видны на снимках 1988 и 2013 годов.
   const lamp=a.at(0,0,Math.PI/2),along=x0+.3
-  a.box(along-.09,y+.46,-.52,.18,.22,.22,0x2b302a);a.beam(along-.08,y+.2,-.52,along-.08,y+.48,-.52,.05,shade)
-  lamp.disk(.52,y+.57,along+.005,.1,0xaeb4ae,.1,14)
+  for(const s of [-1,1]){
+    a.box(along-.09,y+.46,s*.52,.18,.22,.22,0x2b2c25);a.beam(along-.08,y+.2,s*.52,along-.08,y+.48,s*.52,.05,shade)
+    lamp.disk(s*.52,y+.57,along+.005,.1,0xaeb4ae,.1,14)
+  }
   cab(a,y,near)
   body(a,y,near)
 }
@@ -164,13 +167,10 @@ function cab(a:Elevation,y:number,near:boolean){
       e.box(x+s*.12,low+.04,w+.006,W-.2,.02,.02,shade);e.box(x+s*(-W/2+.27),low,w+.006,.02,top-low,.02,shade)
       e.box(x+s*(-W/2+.36),sill-.16,w+.03,.1,.025,.03,0x20261d)
     }
-    if(s<0){
-      // Гвардейский знак на левой двери.
-      const u=x+s*.02
-      e.disk(u,low+.34,w+.012,.13,0x3b2324,.13,16);e.disk(u,low+.34,w+.016,.105,0x2b2f2b,.105,16)
-      e.b.quad(e.pt(u-.13,low+.44,w+.02),e.pt(u+.1,low+.42,w+.02),e.pt(u+.13,low+.54,w+.02),e.pt(u-.08,low+.56,w+.02),0xb3332c)
-      e.star(u,low+.33,w+.02,.07,0xc23a30)
-    }
+    // Круглый светлый знак с тёмной звездой, на обеих дверях.
+    const u=x+s*.02
+    e.disk(u,low+.38,w+.012,.125,0xb98468,.125,18);e.disk(u,low+.38,w+.016,.095,0xd6cfc0,.095,18)
+    e.star(u,low+.38,w+.02,.055,0x4a2622)
   }
   // Лобовое стекло наклонное, из двух половин.
   a.b.quad(a.pt(r,low,w),a.pt(r,low,-w),a.pt(r,sill-.06,-w),a.pt(r,sill-.06,w),green)
@@ -205,38 +205,33 @@ export function zisMonument(b:Batch,key:number,decor?:Decor,plates?:Address[]){
   if(cellOf(zis)!==key)return
   const a=new Elevation(b,zis.x,zis.z,zis.turn),near=!!decor
   b.level=null
-  b.quad(a.pt(-5.4,-.02,3.8),a.pt(5.4,-.02,3.8),a.pt(5.4,-.02,-3.8),a.pt(-5.4,-.02,-3.8),0xaaa8a2,SLABS,3.2,2.2)
   const base=b.level=ground(zis.x,zis.z)
   pedestal(a,near)
   truck(a,near)
   const street=a.at(0,0,Math.PI)
   if(near){
-    // Доска из красного гранита и цветник под ней со стороны улицы.
-    const t=.62,d=half(t)+.02,x=.25
-    street.box(x,1.32,d-.01,1.32,.66,.06,0x5f322b)
-    street.panel(x,1.35,d+.022,1.26,.6,0x6d3a31,GRAIN,1,.5);street.panel(x,1.35,d+.026,1.26,.13,0xb5b1ab)
+    // Доска из красного гранита со стороны улицы, буквы почти в тон камню.
+    const t=.62,d=half(t)+.02,x=.07,gold='#b08c55',metal=0xb08c55
+    street.box(x,1.39,d-.01,1.1,.54,.06,0x5f3426)
+    street.panel(x,1.41,d+.022,1.06,.5,0x6f4030,GRAIN,1,.5)
+    for(const s of [-1,1])street.panel(x+s*.425,1.43,d+.026,.2,.07,0x9a7647)
     if(plates){
       const own:Address[]=[]
-      street.sign(own,x,1.78,d+.03,1.2,.12,'ВОДИТЕЛЯМ-ВОИНАМ','','#ece6da','bold 30px Arial')
-      street.sign(own,x,1.5,d+.03,1.2,.11,'ВОДИТЕЛЯМ-','','#ece6da','bold 30px Arial')
-      street.sign(own,x,1.36,d+.03,1.2,.11,'ТРУЖЕНИКАМ','','#5d2c26','bold 30px Arial')
+      street.sign(own,x,1.83,d+.03,1,.1,'ВОДИТЕЛЯМ-ВОИНАМ','',gold,'bold 30px Arial')
+      street.sign(own,x,1.54,d+.03,.6,.09,'ВОДИТЕЛЯМ-','',gold,'bold 30px Arial')
+      street.sign(own,x,1.45,d+.03,.6,.09,'ТРУЖЕНИКАМ','',gold,'bold 30px Arial')
       for(const p of own)plates.push({...p,y:p.y+base})
     }
-    street.star(x-.1,1.68,d+.03,.055,0xe8e2d6)
-    street.arc(x+.09,1.68,d+.03,.03,.013,0xe8e2d6,.03,-1.9,Math.PI*1.3,10);street.beam(x+.05,1.64,d+.034,x+.13,1.72,d+.034,.012,0xe8e2d6)
-    street.box(.95,-.2,1.42,2.3,.52,.8,0x8b8d8c);street.box(.95,.3,1.42,2.14,.06,.64,0x3b3227)
-    for(let i=0;i<16;i++){
-      const u=-.02+i*.13,v=1.2+(i*.37%1)*.44
-      street.box(u,.34,v,.12,.14,.12,0x46602f)
-      for(const k of [0,Math.PI/2]){
-        const c=street.at(u,v,k);c.disk(0,.5,.02,.05,[0xb83a30,0xe4ded4,0xc86f8d][i%3],.05,6)
-      }
-    }
+    street.star(x-.07,1.69,d+.03,.045,metal)
+    street.arc(x+.07,1.69,d+.03,.026,.011,metal,.026,-1.9,Math.PI*1.3,10);street.beam(x+.04,1.655,d+.034,x+.1,1.72,d+.034,.01,metal)
+    // Низкий цветник под доской. Что в нём росло, на снимке под снегом не видно.
+    street.box(x,-.3,1.4,1.6,.6,.62,0x8b8d8c);street.box(x,.28,1.4,1.46,.04,.48,0x3b3227)
   }
-  const posts=[[2.4,2.9],[-3.6,2.9]] as const
-  for(const [x,d] of posts)globe(street.at(x,d))
+  const post=[1.35,2.5] as const
+  lantern(street.at(...post))
   b.level=null
   if(!decor)return
-  decor.obstacles.push({x:zis.x,z:zis.z,w:6.2,d:2.4,heading:-zis.turn})
-  for(const [x,d] of posts){const [u,,v]=street.pt(x,0,d);decor.obstacles.push({x:u,z:v,w:.3,d:.3,heading:0})}
+  decor.obstacles.push({x:zis.x,z:zis.z,w:5.7,d:2.4,heading:-zis.turn})
+  const [u,,v]=street.pt(post[0],0,post[1])
+  decor.obstacles.push({x:u,z:v,w:.3,d:.3,heading:0})
 }
