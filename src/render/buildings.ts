@@ -1,5 +1,6 @@
 import {eachWall} from './architecture.ts'
 import {profQuarterBuilding} from './prof-quarter.ts'
+import {kanatchikovoStoreHouse} from './kanatchikovo-store.ts'
 import {profSquare} from './prof-square.ts'
 import {metroPavilion} from './metro-pavilions.ts'
 import {gagarinBuilding} from './gagarin-houses.ts'
@@ -245,6 +246,7 @@ function skybridge(b:Batch,f:Feature){
 export function farBuilding(b:Batch,f:Feature,world?:CityData) {
   if(custom(f)||kapitoly(b,f))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
+  if(kanatchikovoStoreHouse(b,f))return
   if(isFillingStation(f))return gasStation(b,f)
   if(kotlovkaEastBuilding(b,f))return
   if(cheryomushkiBuilding(b,f)||rioMall(b,f)||kanatchikovoStation(b,f)||kanatchikovoBox(b,f)||kanatchikovoOffice(b,f))return
@@ -272,6 +274,7 @@ function skyline(b:Batch,f:Feature){
 export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?:CityData) {
   if(custom(f)||kapitoly(b,f,plates))return
   if((f.house?.flags??0)&SKYBRIDGE)return skybridge(b,f)
+  if(kanatchikovoStoreHouse(b,f,true))return
   if(isFillingStation(f))return gasStation(b,f,plates)
   if(kotlovkaEastBuilding(b,f,plates))return
   if(cheryomushkiBuilding(b,f,plates)||rioMall(b,f,plates)||kanatchikovoStation(b,f,plates)||kanatchikovoBox(b,f,plates)||kanatchikovoOffice(b,f,plates))return
