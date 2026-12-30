@@ -233,7 +233,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
     const label=flags&COLLEGE?(f.house?.street==='Профсоюзная улица'?'ИНСТИТУТ':'КОЛЛЕДЖ'):
       f.height<5||!f.house?.no&&f.height<10?'':undefined
     school(b,f,!!(flags&NURSERY),plates,label,world)
-  }else return zelinsky(b,f,plates)
+  }else return false
   return true
 }
 
@@ -266,7 +266,7 @@ export function farBuilding(b:Batch,f:Feature,world?:CityData) {
   if(southBuilding(b,f)||kanatchikovoHome(b,f))return
   const first=b.index.length
   foundation(b,f)
-  if(!purpose(b,f,world))skyline(b,f)
+  if(!zelinsky(b,f)&&!purpose(b,f,world))skyline(b,f)
   if(f.arcade)courtyardPassages(b,first,f)
   b.level=null
 }
@@ -294,7 +294,7 @@ export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?
   if(southBuilding(b,f,plates)||kanatchikovoHome(b,f,plates))return
   const offset=plates.length,first=b.index.length
   const y=foundation(b,f)
-  if(!purpose(b,f,world,plates)){
+  if(!zelinsky(b,f,plates)&&!purpose(b,f,world,plates)){
     const shops=frontage(f)
     details(b,f,roads,plates,!!shops)
     if(shops)storefronts(b,shops,plates)
