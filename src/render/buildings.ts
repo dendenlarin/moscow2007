@@ -9,6 +9,7 @@ import {hospital} from './kanatchikova.ts'
 import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
 import {courtyardPassages} from './courtyard-passages.ts'
 import {frontage,storefronts} from './storefronts.ts'
+import {dubrovkaThree} from './dubrovka-three.ts'
 import {babushkinaHouse} from './babushkina.ts'
 import {kedrovaHouse} from './kedrova-six.ts'
 import {northBuilding} from './petro-north.ts'
@@ -178,6 +179,7 @@ const academicSites=new Map<number,[string,string,typeof novator]>([
 // Назначение из плана имеет приоритет и над типовым фасадом, и над
 // витринами. Одинаковая развилка для ближнего и дальнего планов.
 function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
+  if(dubrovkaThree(b,f,plates))return true
   if(babushkinaHouse(b,f,plates))return true
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
