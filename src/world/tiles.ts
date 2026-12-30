@@ -18,6 +18,7 @@ import {raiseDiet} from './cheryomushkinskaya-11.ts'
 import {singleTrack} from './tramways.ts'
 import {siteBases} from './site-bases.ts'
 import {isFillingStation,stationBases} from './academic-fuel.ts'
+import {raiseOcean} from './okeanologii.ts'
 import {profSquareBases} from './prof-square.ts'
 import {academicBases} from './academic.ts'
 import {railBanks,lowerTracks,upperTracks} from './petro-rail.ts'
@@ -258,6 +259,7 @@ export class CityData {
       layers.push(petroPaths(PATH))
     }
     if(file==='-1_3')for(const layer of layers)layer.forEach(raiseDiet)
+    if(file==='-2_3')for(const layer of layers)layer.forEach(raiseOcean)
     // Старый сплошной прямоугольник арки перекрывал центральный пролёт.
     // Два каменных устоя и выступы колонн зарегистрированы ниже.
     if(file==='-4_0')for(const layer of layers)for(const obj of layer){

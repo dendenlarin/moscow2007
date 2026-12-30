@@ -35,6 +35,7 @@ import {novator} from './novator.ts'
 import {rioMall} from './rio.ts'
 import {workshop} from './academic-workshop.ts'
 import {vavilovaHip} from './vavilova-hips.ts'
+import {oceanInstitute} from './okeanologii.ts'
 import {isFillingStation} from '../world/academic-fuel.ts'
 import {gasStation} from './academic-fuel.ts'
 import {academicBuilding} from './academic.ts'
@@ -190,6 +191,7 @@ const academicSites=new Map<number,[string,string,typeof novator]>([
 // Назначение из плана имеет приоритет и над типовым фасадом, и над
 // витринами. Одинаковая развилка для ближнего и дальнего планов.
 function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
+  if(oceanInstitute(b,f,plates))return true
   // У трёх новых контуров есть план, а сведений о дверях и вывесках нет.
   if(f.planOnly&&f.house&&(f.house.flags&OUTLINE_2010)){
     skyline(b,f)
