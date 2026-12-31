@@ -15,6 +15,7 @@ import {stationYard} from './kanatchikovo-station.ts'
 import {rioParking} from './rio.ts'
 import {redOfficeTrees} from './red-office.ts'
 import {hallCell,rioBasement} from './rio-parking.ts'
+import {detailsGrimau} from './details-grimau.ts'
 import {hospitalYard} from './kanatchikova.ts'
 import {officeYard} from './kanatchikovo-office.ts'
 import {zisMonument} from './zis.ts'
@@ -200,6 +201,7 @@ export class City {
       if(p.kind==='signal'||!atStation(p.x,p.z)&&!occupied(p.x,p.z,1.65,p.kind)&&!forecourt(p.x,p.z)&&!inSquare(p.x,p.z)&&!nearExit(p.x,p.z)&&!entrance(p.x,p.z))patch.props[used++]=p
     }
     patch.props.length=used
+    detailsGrimau(b,key,patch,patch.plates)
     used=0
     for(let i=0;i<patch.cars.length;i++){
       const p=patch.cars[i]
@@ -335,7 +337,7 @@ export class City {
         if(obj.kind==='lamp')this.lights.push(obj)
         if(obj.kind==='signal')this.signals.push(obj)
         props.push(obj)
-        this.inst.add(obj)
+        if(!obj.bare)this.inst.add(obj)
       }
       for(const tree of patch.plants)if(dist2(tree,p)<158**2){
         trunks.push(tree)
