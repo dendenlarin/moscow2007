@@ -174,15 +174,17 @@ function feeder(b:Batch){
 }
 
 export function detailsRio(b:Batch,key:number,d:Decor,g:Roads,world:CityData){
-  if(key!==cell||!world.onTrack(-1454.8,6751.8)||
+  // Звено улицы может принадлежать соседней ячейке, а фонари его стоят здесь.
+  if(key!==cell&&key!==gridKey(-12,53)&&key!==gridKey(-11,52)||!world.onTrack(-1454.8,6751.8)||
     !g.grid.get(cell)?.some(i=>g.name(i)==='Большая Черёмушкинская улица'))return
-  const level=b.level
   // Прежние фонари этой стороны стояли там, где на снимке едут машины.
   d.props=d.props.filter(p=>{
     if(p.kind!=='lamp')return true
     const {s,o}=alongTrack(p)
     return !(s>9&&s<130&&o>4.5&&o<9)
   })
+  if(key!==cell)return
+  const level=b.level
   surface(b)
   masts.forEach((p,i)=>mast(b,d,p,i===0))
   lamps.forEach((p,i)=>{

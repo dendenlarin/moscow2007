@@ -53,6 +53,14 @@ test('Прежние фонари у путей заменены, фонари �
   assert.equal(b.level,3)
   assert.equal(far(),rest)
   assert.equal(near().length,3)
+  // Ближний к остановке фонарь приходит из соседней ячейки.
+  const next=empty(),south=gridKey(-12,53),spare=new Batch()
+  for(const i of roads.grid.get(south)??[])roadSegment(scene,next,roads,world,i)
+  const stray=()=>next.props.filter(p=>p.kind==='lamp'&&Math.hypot(p.x+1460.8,p.z-6775.2)<1).length
+  assert.equal(stray(),1)
+  detailsRio(spare,south,next,roads,world)
+  assert.equal(stray(),0)
+  assert.equal(spare.size,0)
   for(const p of near()){
     assert.ok(p.bulb!.y>10)
     // Светильник вынесен к проезжей части.
