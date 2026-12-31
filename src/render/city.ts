@@ -19,6 +19,7 @@ import {hospitalYard} from './kanatchikova.ts'
 import {officeYard} from './kanatchikovo-office.ts'
 import {zisMonument} from './zis.ts'
 import {stationMasts} from './kanatchikovo-masts.ts'
+import {detailsNakhimStop} from './details-nakhim-stop.ts'
 import {atStation} from '../world/academic-fuel.ts'
 import {inSquare,nearExit} from '../world/academic.ts'
 import {baseTile} from './land.ts'
@@ -212,6 +213,7 @@ export class City {
     dietYard(key,patch)
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
+    detailsNakhimStop(b,key,patch,patch.plates,this.roads)
     stationMasts(b,key,{decor:patch})
     zisMonument(b,key,patch,patch.plates)
     redOfficeTrees(key,patch)
@@ -335,7 +337,7 @@ export class City {
         if(obj.kind==='lamp')this.lights.push(obj)
         if(obj.kind==='signal')this.signals.push(obj)
         props.push(obj)
-        this.inst.add(obj)
+        if(!obj.bare)this.inst.add(obj)
       }
       for(const tree of patch.plants)if(dist2(tree,p)<158**2){
         trunks.push(tree)
