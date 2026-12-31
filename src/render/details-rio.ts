@@ -1,4 +1,4 @@
-import {TAU,gridKey,type Vec} from '../math.ts'
+import {TAU,gridKey,mix,type Vec} from '../math.ts'
 import {ground} from '../world/relief.ts'
 import type {Roads} from '../world/roads.ts'
 import type {CityData} from '../world/tiles.ts'
@@ -127,7 +127,8 @@ function band(b:Batch,s0:number,s1:number,o0:number,o1:number,y:number,color:num
 }
 
 // Ближе к перекрёстку начинается соседний участок, его не трогаем.
-const start=4.5
+const start=4.5,edge=12.5,fade=100
+const blend=(p:number,q:number,k:number)=>[16,8,0].reduce((c,n)=>c|Math.round(mix(p>>n&255,q>>n&255,k))<<n,0)
 function surface(b:Batch){
   b.level=null
   // Асфальт тротуара и бетонный бордюр западнее путей.
@@ -135,14 +136,21 @@ function surface(b:Batch){
   const kerb=(s:number):P3=>{const p=place(s,-3.69);return [p.x,.092,p.z]}
   for(let s=start;s<74;s+=4.5)b.beam(kerb(s),kerb(Math.min(74,s+4.5)),.17,0x9b988f,KERB)
   // Полотно из серых бетонных плит, рельсы лежат выше.
-  band(b,start,124,-2.98,3.02,.077,0xc6d3dc,SLABS,4)
+  // Где плиты кончаются, по снимкам не видно, поэтому к концам участка серый
+  // цвет плавно переходит в прежний цвет путей.
+  for(let s=start;s<124;){
+    const end=s<edge?s+1:s<fade?fade:Math.min(124,s+1.5)
+    const m=(s+end)/2,k=Math.min(1,(m-start)/(edge-start),(124-m)/(124-fade))
+    band(b,s,end,-2.98,3.02,.077,blend(0xb6aaa0,0xc6d3dc,k),SLABS,4)
+    s=end
+  }
   // У столба вместо плит голая земля с травой у бордюра.
   band(b,start,18.2,-3.6,-2.98,.079,0x84715c,GRAIN)
-  for(const [s,l,w] of [[6.1,1.2,.2],[11.3,1.6,.26],[13.7,2.3,.3],[16.7,.9,.2]])band(b,s,s+l,-3.6,-3.6+w,.084,0x8fa168,MEADOW,2)
+  for(const [s,l,w] of [[6.1,1.2,.2],[11.3,1.6,.26],[13.7,2.3,.3],[16.7,.9,.2]])band(b,s,s+l,-3.6,-3.6+w,.084,0xe9e3ca,MEADOW,2)
   // Второй ряд плит — площадка у вагона, дальше на его месте трава.
   band(b,18.2,49.6,-3.57,-3.04,.079,0xd3dde3,SLABS,2.6)
   band(b,18.2,49.6,-3.04,-2.98,.081,0x59544c,GRAIN)
-  band(b,49.6,124,-3.6,-2.88,.079,0x8fa168,MEADOW)
+  band(b,49.6,124,-3.6,-2.88,.079,0xe9e3ca,MEADOW)
   // Песок, наметённый между крайним рельсом и проезжей частью.
   band(b,start,124,3.02,3.9,.079,0xb09f82,GRAIN,3)
 }
