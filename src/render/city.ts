@@ -43,6 +43,7 @@ import { Horizon } from './horizon.ts'
 import {inCourtyardClearing} from './ninth-block.ts'
 import {garden} from './yards.ts'
 import {approach} from './storefronts.ts'
+import {detailsRioCorner} from './details-rio-corner.ts'
 import { building } from './buildings.ts'
 import { terrain, tree } from './land.ts'
 import {type Materials} from './materials.ts'
@@ -214,6 +215,7 @@ export class City {
     academicSquare(b,key,{decor:patch,plates:patch.plates})
     stationMasts(b,key,{decor:patch})
     zisMonument(b,key,patch,patch.plates)
+    detailsRioCorner(b,key,patch,this.roads)
     redOfficeTrees(key,patch)
     hospitalYard(b,key,{decor:patch,roads:this.roads})
     officeYard(b,key,{decor:patch,roads:this.roads})
