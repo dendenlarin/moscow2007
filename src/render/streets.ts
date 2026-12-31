@@ -21,7 +21,9 @@ import { ringEdge } from '../world/places.ts'
 import { CityData } from '../world/tiles.ts'
 import { ADVERT, ASPHALT, Batch, DRAIN, GRAIN, KERB, MARKING, ROAD, SLABS, white, type P3 } from './batch.ts'
 
-export type Prop = Vec & {kind: PropKind; heading: number; y: number; stopName?:string;wires?:P3[]}
+export type Prop = Vec & {kind: PropKind; heading: number; y: number; stopName?:string;wires?:P3[]
+  /** Свой фонарь уже собран в ячейке, от предмета нужен только свет. */
+  bulb?:{y:number;reach:number}}
 export type Parked = Vec & {key: string; kind: CarKind; color: number; heading: number; y: number; dents?:number; damage?:number}
 export type WalkerLine = {a: Vec; b: Vec; style: number; phase: number; y?:number; kind?:'walk'|'pair'|'game'|'wait'}
 export type Plant = Vec & {r:number;seed:number;type?:number;bed?:number;pavingAngle?:number}

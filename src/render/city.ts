@@ -6,6 +6,7 @@ import {localWalks} from './residents.ts'
 import {sidewalk} from './sidewalk.ts'
 import {roadside} from './roadside.ts'
 import {kapitolyStreet} from './kapitoly.ts'
+import {detailsRio} from './details-rio.ts'
 import {dietYard} from './cheryomushkinskaya-11.ts'
 import {terminus} from './petro-square.ts'
 import {tramAlmaz} from './tram-streets-almaz.ts'
@@ -213,6 +214,7 @@ export class City {
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
     stationMasts(b,key,{decor:patch})
+    detailsRio(b,key,patch,this.roads,this.world)
     zisMonument(b,key,patch,patch.plates)
     redOfficeTrees(key,patch)
     hospitalYard(b,key,{decor:patch,roads:this.roads})
@@ -335,7 +337,7 @@ export class City {
         if(obj.kind==='lamp')this.lights.push(obj)
         if(obj.kind==='signal')this.signals.push(obj)
         props.push(obj)
-        this.inst.add(obj)
+        if(!obj.bulb)this.inst.add(obj)
       }
       for(const tree of patch.plants)if(dist2(tree,p)<158**2){
         trunks.push(tree)
