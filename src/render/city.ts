@@ -46,6 +46,7 @@ import {approach} from './storefronts.ts'
 import { building } from './buildings.ts'
 import { terrain, tree } from './land.ts'
 import {type Materials} from './materials.ts'
+import {detailsBchSouth} from './details-bch-south.ts'
 import {Monuments} from './monuments.ts'
 import {suspension} from './nakhimovsky.ts'
 import { clearOfRoads, roadSegment, type Decor, type Plant, type Prop, type Block, type Parked, type WalkerLine } from './streets.ts'
@@ -226,6 +227,7 @@ export class City {
     tramAlmaz(b,key,patch,this.roads,this.world)
     // Прореживаем тесные группы деревьев при пересечении скверов и полос вдоль улиц.
     const spacing=new Set<number>(),detail=patch.plants.length<125
+    detailsBchSouth(b,key,patch,patch.plates)
     let count=0
     for(const p of patch.plants) {
       if(byStairs(p.x,p.z))continue
@@ -335,7 +337,7 @@ export class City {
         if(obj.kind==='lamp')this.lights.push(obj)
         if(obj.kind==='signal')this.signals.push(obj)
         props.push(obj)
-        this.inst.add(obj)
+        if(!obj.bare)this.inst.add(obj)
       }
       for(const tree of patch.plants)if(dist2(tree,p)<158**2){
         trunks.push(tree)
