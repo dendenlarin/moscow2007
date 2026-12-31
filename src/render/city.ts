@@ -12,6 +12,7 @@ import {tramAlmaz} from './tram-streets-almaz.ts'
 import {academicSquare} from './academic-square.ts'
 import {railHomeYard} from './kanatchikovo-homes.ts'
 import {stationYard} from './kanatchikovo-station.ts'
+import {detailsShvernika} from './details-shvernika.ts'
 import {rioParking} from './rio.ts'
 import {redOfficeTrees} from './red-office.ts'
 import {hallCell,rioBasement} from './rio-parking.ts'
@@ -20,7 +21,6 @@ import {officeYard} from './kanatchikovo-office.ts'
 import {zisMonument} from './zis.ts'
 import {stationMasts} from './kanatchikovo-masts.ts'
 import {atStation} from '../world/academic-fuel.ts'
-import {detailsShvernika} from './details-shvernika.ts'
 import {inSquare,nearExit} from '../world/academic.ts'
 import {baseTile} from './land.ts'
 import { dist2, gridKey, ungrid, type Vec } from '../math.ts'
@@ -218,11 +218,11 @@ export class City {
     redOfficeTrees(key,patch)
     hospitalYard(b,key,{decor:patch,roads:this.roads})
     officeYard(b,key,{decor:patch,roads:this.roads})
-    detailsShvernika(b,key,patch,patch.plates)
     rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     stationYard(b,key,{decor:patch,roads:this.roads})
     railHomeYard(b,key,{decor:patch,roads:this.roads})
+    detailsShvernika(b,key,patch,patch.plates)
     this.park.decorate(patch,key)
     shvernikaRow(b,key,patch,patch.plates)
     tramAlmaz(b,key,patch,this.roads,this.world)
