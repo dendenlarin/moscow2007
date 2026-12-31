@@ -5,6 +5,7 @@ import type {Roads} from '../world/roads.ts'
 import type {CityData,Feature} from '../world/tiles.ts'
 import {Batch,GRAIN,ASPHALT,SLABS,type P3} from './batch.ts'
 import {clearOfRoads,type Decor} from './streets.ts'
+import {photographedMasts} from './details-shvernika.ts'
 import {luzhnikiRail} from '../world/river-crossings.ts'
 import {upperTracks,lowerTracks} from '../world/petro-rail.ts'
 import {savelovoBridge,octoberTracks} from './petro-rail.ts'
@@ -108,6 +109,7 @@ export function track(b:Batch,f:Feature,tram:boolean,g:Roads,world:CityData,deco
         }
         if((c-a)<9)continue
         const [ax,,az]=at(a,0,0)
+        if(photographedMasts(ax,az))continue
         if((ax-lastPoleX)**2+(az-lastPoleZ)**2<15**2)continue
         const detached=separate||ramp&&b.profile!(ax,az)>.7
         // У стрелки ближняя сторона бывает занята вторым путём.
