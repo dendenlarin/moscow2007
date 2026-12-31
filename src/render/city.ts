@@ -11,6 +11,7 @@ import {terminus} from './petro-square.ts'
 import {tramAlmaz} from './tram-streets-almaz.ts'
 import {academicSquare} from './academic-square.ts'
 import {railHomeYard} from './kanatchikovo-homes.ts'
+import {detailsRioMall} from './details-rio-mall.ts'
 import {stationYard} from './kanatchikovo-station.ts'
 import {rioParking} from './rio.ts'
 import {redOfficeTrees} from './red-office.ts'
@@ -221,6 +222,7 @@ export class City {
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     stationYard(b,key,{decor:patch,roads:this.roads})
     railHomeYard(b,key,{decor:patch,roads:this.roads})
+    detailsRioMall(b,key,patch)
     this.park.decorate(patch,key)
     shvernikaRow(b,key,patch,patch.plates)
     tramAlmaz(b,key,patch,this.roads,this.world)
@@ -335,7 +337,7 @@ export class City {
         if(obj.kind==='lamp')this.lights.push(obj)
         if(obj.kind==='signal')this.signals.push(obj)
         props.push(obj)
-        this.inst.add(obj)
+        if(!obj.bare)this.inst.add(obj)
       }
       for(const tree of patch.plants)if(dist2(tree,p)<158**2){
         trunks.push(tree)
