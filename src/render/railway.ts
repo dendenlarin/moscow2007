@@ -1,7 +1,6 @@
 import {alongBridge,tramHeight,tramRamp,tramRise} from '../world/railway.ts'
 import {singleTrack,tramBridges} from '../world/tramways.ts'
 import {trackOffset,tramSections} from '../world/turnouts.ts'
-import {ownMasts} from './details-rio.ts'
 import type {Roads} from '../world/roads.ts'
 import type {CityData,Feature} from '../world/tiles.ts'
 import {Batch,GRAIN,ASPHALT,SLABS,type P3} from './batch.ts'
@@ -11,6 +10,7 @@ import {upperTracks,lowerTracks} from '../world/petro-rail.ts'
 import {savelovoBridge,octoberTracks} from './petro-rail.ts'
 import {railViaduct} from './luzhniki-rail.ts'
 import {railLine} from './rail-line.ts'
+import {ownMasts} from './details-rio.ts'
 import {support} from './rail-support.ts'
 
 /** Обе головки рельса разрезаются по тем же граням, что и балласт.
