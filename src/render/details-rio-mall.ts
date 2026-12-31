@@ -146,6 +146,8 @@ export function detailsRioMall(b:Batch,key:number,d:Decor){
   if(![-11,-10].some(i=>[48,49,50].some(j=>gridKey(i,j)===key)))return
   // Звено проезда может принадлежать соседней ячейке, фильтр работает в каждой.
   d.props=d.props.filter(p=>p.kind!=='lamp'||!replaced(p))
+  // Машины у бордюра не должны стоять на новых столбах.
+  d.cars=d.cars.filter(c=>lamps.every(p=>Math.hypot(c.x-p.x,c.z-p.z)>2.9))
   const level=b.level
   const each=<T extends Vec>(list:readonly T[],w:number,make:(p:T)=>void)=>{
     for(const p of list){

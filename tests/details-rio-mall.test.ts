@@ -44,6 +44,7 @@ test('Фонари у откоса заменены измеренными, др
     assert.equal(b.level,3)
     blocks+=d.obstacles.length-parked
     all.push(...d.props)
+    for(const c of d.cars)assert.ok(lamps.every(p=>Math.hypot(c.x-p.x,c.z-p.z)>2.9))
   }
   assert.equal(blocks,stops.length+signals.length+stakes.length+boxes.length+drives.length+poles.length+lamps.length)
   const old=were.filter(p=>p.kind==='lamp'&&replaced(p))
