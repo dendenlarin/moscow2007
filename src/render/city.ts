@@ -210,12 +210,12 @@ export class City {
     }
     patch.cars.length=used
     kapitolyStreet(key,{decor:patch})
+    detailsRioCorner(b,key,patch,this.roads)
     dietYard(key,patch)
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
     stationMasts(b,key,{decor:patch})
     zisMonument(b,key,patch,patch.plates)
-    detailsRioCorner(b,key,patch,this.roads)
     redOfficeTrees(key,patch)
     hospitalYard(b,key,{decor:patch,roads:this.roads})
     officeYard(b,key,{decor:patch,roads:this.roads})
