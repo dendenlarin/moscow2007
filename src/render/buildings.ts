@@ -192,6 +192,7 @@ const academicSites=new Map<number,[string,string,typeof novator]>([
 // витринами. Одинаковая развилка для ближнего и дальнего планов.
 function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   // У трёх новых контуров есть план, а сведений о дверях и вывесках нет.
+  if(kosygina8(b,f,plates))return true
   if(f.planOnly&&f.house&&(f.house.flags&OUTLINE_2010)){
     skyline(b,f)
     return true
@@ -202,7 +203,6 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
   if(leninskyQuarter(b,f,plates))return true
-  if(kosygina8(b,f,plates))return true
   if(moskvaStore(b,f,plates))return true
   if(redOffice(b,f,plates))return true
   // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
