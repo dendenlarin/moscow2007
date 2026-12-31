@@ -17,6 +17,7 @@ import {redOfficeTrees} from './red-office.ts'
 import {hallCell,rioBasement} from './rio-parking.ts'
 import {hospitalYard} from './kanatchikova.ts'
 import {officeYard} from './kanatchikovo-office.ts'
+import {detailsNovocher} from './details-novocher.ts'
 import {zisMonument} from './zis.ts'
 import {stationMasts} from './kanatchikovo-masts.ts'
 import {atStation} from '../world/academic-fuel.ts'
@@ -217,6 +218,7 @@ export class City {
     redOfficeTrees(key,patch)
     hospitalYard(b,key,{decor:patch,roads:this.roads})
     officeYard(b,key,{decor:patch,roads:this.roads})
+    detailsNovocher(b,key,patch,this.roads)
     rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     stationYard(b,key,{decor:patch,roads:this.roads})
@@ -335,7 +337,7 @@ export class City {
         if(obj.kind==='lamp')this.lights.push(obj)
         if(obj.kind==='signal')this.signals.push(obj)
         props.push(obj)
-        this.inst.add(obj)
+        if(!obj.bare)this.inst.add(obj)
       }
       for(const tree of patch.plants)if(dist2(tree,p)<158**2){
         trunks.push(tree)

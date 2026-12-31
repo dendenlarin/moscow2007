@@ -355,8 +355,9 @@ export class Actors {
     if(stage.night>.005)for(const lamp of city.lights){
       if(dist2(lamp,m)>visible**2)continue
       const u=Math.sin(lamp.heading),v=-Math.cos(lamp.heading),x=lamp.x-u*2.27,z=lamp.z-v*2.27
-      this.halo.add(x,7.16,z,0,1.07,.59,0xffefb8,stage.night*3.1)
-      this.halo.add(x,7.16,z,0,3.3,3.1,0xffb046,stage.night*.87)
+      const y=7.16+(lamp.lift??0)
+      this.halo.add(x,y,z,0,1.07,.59,0xffefb8,stage.night*3.1)
+      this.halo.add(x,y,z,0,3.3,3.1,0xffb046,stage.night*.87)
       this.spots.add(x,groundY+.04,z,0,16,16,0xffb454,stage.night*.73)
     }
     this.tyreEffects(hero,dt)
