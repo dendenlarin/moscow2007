@@ -18,9 +18,9 @@ import {hallCell,rioBasement} from './rio-parking.ts'
 import {hospitalYard} from './kanatchikova.ts'
 import {officeYard} from './kanatchikovo-office.ts'
 import {zisMonument} from './zis.ts'
-import {detailsShvernika} from './details-shvernika.ts'
 import {stationMasts} from './kanatchikovo-masts.ts'
 import {atStation} from '../world/academic-fuel.ts'
+import {detailsShvernika} from './details-shvernika.ts'
 import {inSquare,nearExit} from '../world/academic.ts'
 import {baseTile} from './land.ts'
 import { dist2, gridKey, ungrid, type Vec } from '../math.ts'
@@ -215,10 +215,10 @@ export class City {
     academicSquare(b,key,{decor:patch,plates:patch.plates})
     stationMasts(b,key,{decor:patch})
     zisMonument(b,key,patch,patch.plates)
-    detailsShvernika(b,key,patch,patch.plates)
     redOfficeTrees(key,patch)
     hospitalYard(b,key,{decor:patch,roads:this.roads})
     officeYard(b,key,{decor:patch,roads:this.roads})
+    detailsShvernika(b,key,patch,patch.plates)
     rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     stationYard(b,key,{decor:patch,roads:this.roads})

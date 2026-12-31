@@ -5,13 +5,13 @@ import type {Roads} from '../world/roads.ts'
 import type {CityData,Feature} from '../world/tiles.ts'
 import {Batch,GRAIN,ASPHALT,SLABS,type P3} from './batch.ts'
 import {clearOfRoads,type Decor} from './streets.ts'
-import {photographedMasts} from './details-shvernika.ts'
 import {luzhnikiRail} from '../world/river-crossings.ts'
 import {upperTracks,lowerTracks} from '../world/petro-rail.ts'
 import {savelovoBridge,octoberTracks} from './petro-rail.ts'
 import {railViaduct} from './luzhniki-rail.ts'
 import {railLine} from './rail-line.ts'
 import {support} from './rail-support.ts'
+import {photographedMasts} from './details-shvernika.ts'
 
 /** Обе головки рельса разрезаются по тем же граням, что и балласт.
  * При длинных звеньях путь не повисает над дном выемки. */
