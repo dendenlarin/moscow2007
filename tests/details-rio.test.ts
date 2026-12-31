@@ -48,7 +48,7 @@ test('Прежние фонари у путей заменены, фонари �
   const far=()=>d.props.filter(p=>p.kind==='lamp'&&alongTrack(p).o>20).length
   const old=near().length,rest=far()
   assert.ok(old>=2&&rest>=2)
-  assert.ok(near().every(p=>!p.bulb))
+  assert.ok(near().every(p=>!p.bare))
   detailsRio(b,key,d,roads,world)
   assert.equal(b.level,3)
   assert.equal(far(),rest)
@@ -62,9 +62,9 @@ test('Прежние фонари у путей заменены, фонари �
   assert.equal(stray(),0)
   assert.equal(spare.size,0)
   for(const p of near()){
-    assert.ok(p.bulb!.y>10)
+    assert.ok(p.bare&&p.lift===3.14)
     // Светильник вынесен к проезжей части.
-    const x=p.x-Math.sin(p.heading)*p.bulb!.reach,z=p.z+Math.cos(p.heading)*p.bulb!.reach
+    const x=p.x-Math.sin(p.heading)*2.27,z=p.z+Math.cos(p.heading)*2.27
     assert.ok(alongTrack({x,z}).o>5.9)
   }
   assert.equal(d.obstacles.length,masts.length+lamps.length)

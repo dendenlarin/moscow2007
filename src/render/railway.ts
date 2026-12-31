@@ -109,7 +109,7 @@ export function track(b:Batch,f:Feature,tram:boolean,g:Roads,world:CityData,deco
         }
         if((c-a)<9)continue
         const [ax,,az]=at(a,0,0)
-        if((ax-lastPoleX)**2+(az-lastPoleZ)**2<15**2||ownMasts(ax,az))continue
+        if((ax-lastPoleX)**2+(az-lastPoleZ)**2<15**2)continue
         const detached=separate||ramp&&b.profile!(ax,az)>.7
         // У стрелки ближняя сторона бывает занята вторым путём.
         // Сначала проверяем обе стороны, затем удлиняем консоль.
@@ -117,6 +117,7 @@ export function track(b:Batch,f:Feature,tram:boolean,g:Roads,world:CityData,deco
         for(const offset of offsets){
           const s=j%2===0?offset:-offset,side=Math.sign(s)
           const [px,,pz]=at(a,s,0)
+          if(ownMasts(ax,az))break
           if(!detached&&(!clearOfRoads(g,px,pz,.52)||world.blocked(px,pz,.52)||
               world.onPath(px,pz,.31,true)||world.onTrack(px,pz,.33)))continue
           lastPoleX=ax

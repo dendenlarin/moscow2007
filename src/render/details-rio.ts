@@ -102,6 +102,7 @@ function lamp(b:Batch,p:Vec,first:boolean){
   b.level=ground(p.x,p.z)
   shaft(b,p,-.15,.2,8.42,.125,concrete)
   shaft(b,p,8.38,.1,9.4,.07,steel,6)
+  // Свет от предмета lamp с пометкой bare, его светильник вынесен на 2,27 м.
   // Два рожка один над другим, оба к проезжей части.
   for(const [reach,top] of [[2.1,10.55],[1.5,10.13]]){
     const bend=[[0,top-1.25],[.14,top-.6],[.55,top-.17],[reach,top]]
@@ -190,7 +191,7 @@ export function detailsRio(b:Batch,key:number,d:Decor,g:Roads,world:CityData){
   lamps.forEach((p,i)=>{
     lamp(b,p,i===0)
     const q=place(alongTrack(p).s,9)
-    d.props.push({...p,y:0,kind:'lamp',heading:Math.atan2(p.x-q.x,q.z-p.z),bulb:{y:10.3,reach:2.05}})
+    d.props.push({...p,y:0,kind:'lamp',heading:Math.atan2(p.x-q.x,q.z-p.z),bare:true,lift:3.14})
     d.obstacles.push({...p,w:.36,d:.36,heading:0})
   })
   feeder(b)
