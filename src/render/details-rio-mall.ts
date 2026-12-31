@@ -43,7 +43,8 @@ export const poles=[
  * закрыто кустами, место взято из направления и общей высоты. */
 export const lamps:Vec[]=[{x:-1183.3,z:6426.1},{x:-1205.9,z:6393.7},{x:-1224,z:6366.9},{x:-1245,z:6335.7}]
 const across={x:.829,z:-.559}
-const head=9.75
+/** Высота светильника над землёй. */
+const glow=9.6
 
 const white=0xdcded8,black=0x2b2d2e,concrete=0xa9a69c,steel=0x7e888b,cabinet=0xbcc7ca
 
@@ -168,7 +169,12 @@ export function detailsRioMall(b:Batch,key:number,d:Decor){
   each(poles,.32,p=>pole(b,p))
   each(lamps,.36,p=>{
     lamp(b,p)
-    d.props.push({...p,y:0,kind:'lamp',heading:Math.atan2(-across.x,across.z),bare:true,lift:ground(p.x,p.z)+head-7.16})
+    // Вплотную к столбам на снимке деревьев нет, низкие кусты остаются.
+    d.plants=d.plants.filter(q=>q.r<1.2||Math.hypot(q.x-p.x,q.z-p.z)>4)
+    // Свет игра рисует в 2,27 м от точки предмета, рожок здесь короче.
+    const back=2.27-1.38
+    d.props.push({x:p.x-across.x*back,z:p.z-across.z*back,y:0,kind:'lamp',
+      heading:Math.atan2(-across.x,across.z),bare:true,lift:glow-7.16})
   })
   b.level=level
 }
