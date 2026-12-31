@@ -65,6 +65,8 @@ test('Фонари заменены только между опорами со 
   assert.equal(was-lamps(d.props),4)
   assert.equal(d.props.filter(p=>p.kind==='signal').length,signals)
   assert.equal(d.props.filter(p=>p.bare&&p.kind==='lamp').length,2)
+  // Навес, киоск и урна игры рядом не появились, вторых экземпляров нет.
+  assert.ok(!d.props.some(p=>['stop','kiosk','bin','busSign'].includes(p.kind)&&Math.hypot(p.x-kiosk.x,p.z-kiosk.z)<60))
   // Кронштейны доходят до контактной пары над крайней полосой.
   let arm=0
   for(let i=0;i<b.pos.length;i+=3){
