@@ -17,6 +17,7 @@ import {hospital} from './kanatchikova.ts'
 import {vectorHouse} from './babushkina-10.ts'
 import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
 import {southBuilding} from './cheryomushki-south.ts'
+import {brickOffice} from './novocheryomushkinskaya-brick.ts'
 import {kanatchikovoHome} from './kanatchikovo-homes.ts'
 import {kotlovkaEastBuilding} from './kotlovka-east.ts'
 import {ulyanova10} from './ulyanova-10.ts'
@@ -217,6 +218,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(moskvaStore(b,f,plates))return true
   if(vectorHouse(b,f,plates))return true
   if(redOffice(b,f,plates))return true
+  if(brickOffice(b,f,plates))return true
   // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
   const brick=f.house?.material===1
   if(f.planOnly&&f.style!==7&&!f.volumes&&!f.holes&&
