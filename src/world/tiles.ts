@@ -32,6 +32,7 @@ import {academicBases} from './academic.ts'
 import {railBanks,lowerTracks,upperTracks} from './petro-rail.ts'
 import {alignPetroNorth} from './petro-north.ts'
 import {petroPaths} from './petro-paths.ts'
+import {raiseZelinsky} from './leninsky-47.ts'
 import {railBases,excavation,pavelSite,kurskSteps} from './railways.ts'
 import {bridgeWay,luzhnikiRail} from './river-crossings.ts'
 import {fortressBases,wallSeed} from './fortress.ts'
@@ -242,6 +243,7 @@ export class CityData {
     const layers=raw.map(rows=>rows.map(row=>
       this.mapOnly&&row[0]!==HOUSE&&row[0]!==PATH ? undefined : decodeFeature(row,i*CHUNK,j*CHUNK)))
     if(housing)patchHouses(housing,layers,i*CHUNK,j*CHUNK)
+    if(file==='-2_2')for(const layer of layers)layer.forEach(raiseZelinsky)
     if(file==='-1_2')layers.push([kanatchikovoStore(HOUSE)])
     if(file==='-2_2'||file==='-1_2'||file==='-2_3')academicNorth(file,layers)
     if(file==='-2_3'||file==='-1_3')academicEast(layers,i*CHUNK)

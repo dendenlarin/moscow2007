@@ -43,6 +43,7 @@ import {academicOffice} from './academic-offices.ts'
 import {heroesMuseum} from './heroes-museum.ts'
 import {redOffice} from './red-office.ts'
 import {sevastopolets} from './sevastopolets.ts'
+import {zelinsky} from './leninsky-47.ts'
 import {morozko} from './morozko.ts'
 import {slab} from './shvernika-15.ts'
 import {novator} from './novator.ts'
@@ -264,6 +265,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(novoBuilding(b,f,plates))return true
   if(ferro(b,f,plates))return true
   if(flags&GARAGE)garageRows(b,f,plates,world)
+  else if(zelinsky(b,f,plates))return true
   else if(flags&EDUCATION){
     const label=flags&COLLEGE?(f.house?.street==='Профсоюзная улица'?'ИНСТИТУТ':'КОЛЛЕДЖ'):
       f.height<5||!f.house?.no&&f.height<10?'':undefined
