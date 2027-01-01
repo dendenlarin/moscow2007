@@ -20,6 +20,7 @@ import {detailsShvernika} from './details-shvernika.ts'
 import {rioParking} from './rio.ts'
 import {redOfficeTrees} from './red-office.ts'
 import {hallCell,rioBasement} from './rio-parking.ts'
+import {detailsGrimau} from './details-grimau.ts'
 import {hospitalYard} from './kanatchikova.ts'
 import {officeYard} from './kanatchikovo-office.ts'
 import {zisMonument} from './zis.ts'
@@ -209,6 +210,7 @@ export class City {
       if(p.kind==='signal'||!atStation(p.x,p.z)&&!occupied(p.x,p.z,1.65,p.kind)&&!forecourt(p.x,p.z)&&!inSquare(p.x,p.z)&&!nearExit(p.x,p.z)&&!entrance(p.x,p.z))patch.props[used++]=p
     }
     patch.props.length=used
+    detailsGrimau(b,key,patch,patch.plates)
     used=0
     for(let i=0;i<patch.cars.length;i++){
       const p=patch.cars[i]
