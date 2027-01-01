@@ -3,6 +3,7 @@ import { radialSights } from '../models/sights.ts'
 import { dist2, clamp, mix, type Vec } from '../math.ts'
 import {parapet} from '../world/quays.ts'
 import {gardenDeck,ground} from '../world/relief.ts'
+import {gubkinPorch} from '../world/gubkin-65.ts'
 import {garageBlocked,garageLevel,garageWalls,inGarageHall} from '../world/rio-deck.ts'
 import {crossingPose,grade} from '../world/grade.ts'
 import {tramDeck} from '../world/railway.ts'
@@ -431,6 +432,8 @@ export class Player {
         }
       }
     }
+    // Крыльцо университета на Ленинском, 65 выше асфальта на полтора метра.
+    if(this.walking&&!surface)surface=gubkinPorch(m.x,m.z)
     m.y=surface+.09
     if(near && !this.offRoad) {
       this.road=near
