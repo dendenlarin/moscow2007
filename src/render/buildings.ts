@@ -24,6 +24,7 @@ import {kanatchikovoHome} from './kanatchikovo-homes.ts'
 import {kotlovkaEastBuilding} from './kotlovka-east.ts'
 import {ulyanova10} from './ulyanova-10.ts'
 import {courtyardPassages} from './courtyard-passages.ts'
+import {vavilova48} from './vavilova-48.ts'
 import {frontage,storefronts} from './storefronts.ts'
 import {institute} from './vavilova-32.ts'
 import {dubrovkaThree} from './dubrovka-three.ts'
@@ -244,6 +245,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
     b.plane(p,h,0x908e88,FELT)
     return true
   }
+  if(vavilova48(b,f,plates))return true
   const flags=f.house?.flags??0
   if(cemi(b,f,plates))return true
   if(flags&CURRENT&&f.house){
