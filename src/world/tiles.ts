@@ -5,12 +5,17 @@ import {kotlovkaEast} from './kotlovka-east.ts'
 import {profQuarterWalks} from './prof-quarter.ts'
 import {novoQuarter} from './cheryomushki-south-03.ts'
 import {raiseRedOffice} from './red-office.ts'
+import {raiseServiceCentre} from './novocheryomushkinskaya-23k5.ts'
 import {cheryomushkiSouth} from './cheryomushki-south.ts'
 import {dubrovkaPlan} from './dubrovka-plan.ts'
+import {shvernikaGable} from './shvernika-11.ts'
 import {academicEast} from './academic-east.ts'
+import {loopDoors} from './cheryomushki-loop.ts'
 import {southeastHouses} from './academic-southeast.ts'
 import {shvernikaWalk} from './shvernika-15.ts'
+import {templeOutline} from './hram-troitsy.ts'
 import {academicNorth} from './academic-north.ts'
+import {raiseSteklov} from './gubkina-8.ts'
 import {simonovskyHouses} from './simonovsky-val.ts'
 import {gagarinWalks} from './gagarin-block.ts'
 import {moskvaStoreProfile} from './moskva-store.ts'
@@ -19,6 +24,7 @@ import {raiseGarage} from './vavilova-21.ts'
 import {singleTrack} from './tramways.ts'
 import {siteBases} from './site-bases.ts'
 import {isFillingStation,stationBases} from './academic-fuel.ts'
+import {raiseOcean} from './okeanologii.ts'
 import {profSquareBases} from './prof-square.ts'
 import {academicBases} from './academic.ts'
 import {railBanks,lowerTracks,upperTracks} from './petro-rail.ts'
@@ -237,10 +243,13 @@ export class CityData {
     if(file==='-1_2')layers.push([kanatchikovoStore(HOUSE)])
     if(file==='-2_2'||file==='-1_2'||file==='-2_3')academicNorth(file,layers)
     if(file==='-2_3'||file==='-1_3')academicEast(layers,i*CHUNK)
+    if(file==='-2_3')loopDoors(layers)
     if(file==='-2_3')southeastHouses(layers)
     if(file==='-2_3')shvernikaWalk(layers)
+    if(file==='-1_3')templeOutline(layers)
     if(file==='-1_3')kotlovkaEast(layers)
     if(file==='1_2')kozhukhovskyPlan(layers[0])
+    if(file==='-1_3')shvernikaGable(layers)
     if(file==='1_1'){
       simonovskyHouses(layers[0])
       dubrovkaPlan(layers)
@@ -259,6 +268,7 @@ export class CityData {
       layers.push(petroPaths(PATH))
     }
     if(file==='-1_3')for(const layer of layers)layer.forEach(raiseDiet)
+    if(file==='-2_3')for(const layer of layers)layer.forEach(raiseOcean)
     // Старый сплошной прямоугольник арки перекрывал центральный пролёт.
     // Два каменных устоя и выступы колонн зарегистрированы ниже.
     if(file==='-4_0')for(const layer of layers)for(const obj of layer){
@@ -286,8 +296,10 @@ export class CityData {
         const roof=metroRoofs.get(o.seed)
         if(roof&&Math.abs(o.x-roof[0])<.2&&Math.abs(o.z-roof[1])<.2)continue
       }
+      if(o.kind===HOUSE)raiseSteklov(o)
       if(o.kind===HOUSE&&leninskySite(o))o.height=6.9
       if(o.kind===HOUSE)raiseRedOffice(o)
+      if(o.kind===HOUSE)raiseServiceCentre(o)
       register(o)
     }
     // Свод и малые формы рисуются вместе с моделью. Основания нужны
