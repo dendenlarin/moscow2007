@@ -7,8 +7,10 @@ import {sidewalk} from './sidewalk.ts'
 import {roadside} from './roadside.ts'
 import {kapitolyStreet} from './kapitoly.ts'
 import {dietYard} from './cheryomushkinskaya-11.ts'
+import {novyeSquare} from './profsoyuznaya-58.ts'
 import {terminus} from './petro-square.ts'
 import {tramAlmaz} from './tram-streets-almaz.ts'
+import {loopYard} from './cheryomushki-loop.ts'
 import {academicSquare} from './academic-square.ts'
 import {railHomeYard} from './kanatchikovo-homes.ts'
 import {stationYard} from './kanatchikovo-station.ts'
@@ -18,6 +20,7 @@ import {hallCell,rioBasement} from './rio-parking.ts'
 import {hospitalYard} from './kanatchikova.ts'
 import {officeYard} from './kanatchikovo-office.ts'
 import {zisMonument} from './zis.ts'
+import {garageFence} from './vavilova-21.ts'
 import {stationMasts} from './kanatchikovo-masts.ts'
 import {atStation} from '../world/academic-fuel.ts'
 import {inSquare,nearExit} from '../world/academic.ts'
@@ -29,6 +32,7 @@ import { makeProp, type PropKind, PROP_SIZE } from '../models/street.ts'
 import {forecourt,drawAprons} from './forecourt.ts'
 import {plaza,onPlaza} from './plazas.ts'
 import {shvernikaRow} from './shvernika-15.ts'
+import {templeYard} from './hram-troitsy.ts'
 import { radialSights } from '../models/sights.ts'
 import { Batch, MEADOW, SLABS, tint } from './batch.ts'
 import { Plates,type Address } from './plates.ts'
@@ -211,10 +215,12 @@ export class City {
     patch.cars.length=used
     kapitolyStreet(key,{decor:patch})
     dietYard(key,patch)
+    novyeSquare(b,key,patch,patch.plates)
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
     stationMasts(b,key,{decor:patch})
     zisMonument(b,key,patch,patch.plates)
+    garageFence(b,key,patch,patch.plates)
     redOfficeTrees(key,patch)
     hospitalYard(b,key,{decor:patch,roads:this.roads})
     officeYard(b,key,{decor:patch,roads:this.roads})
@@ -225,7 +231,9 @@ export class City {
     railHomeYard(b,key,{decor:patch,roads:this.roads})
     this.park.decorate(patch,key)
     shvernikaRow(b,key,patch,patch.plates)
+    templeYard(b,key,patch)
     tramAlmaz(b,key,patch,this.roads,this.world)
+    loopYard(b,key,patch)
     // Прореживаем тесные группы деревьев при пересечении скверов и полос вдоль улиц.
     const spacing=new Set<number>(),detail=patch.plants.length<125
     let count=0
