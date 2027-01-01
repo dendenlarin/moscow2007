@@ -51,6 +51,7 @@ import {vavilovaHip} from './vavilova-hips.ts'
 import {oceanInstitute} from './okeanologii.ts'
 import {isFillingStation} from '../world/academic-fuel.ts'
 import {gasStation} from './academic-fuel.ts'
+import {gubkinHall} from './gubkin-65.ts'
 import {academicBuilding} from './academic.ts'
 import {garageRows} from './garage-rows.ts'
 import {steklovInstitute} from './gubkina-8.ts'
@@ -298,6 +299,7 @@ export function farBuilding(b:Batch,f:Feature,world?:CityData) {
   if(southBuilding(b,f)||kanatchikovoHome(b,f))return
   const first=b.index.length
   foundation(b,f)
+  f=gubkinHall(b,f)
   if(!purpose(b,f,world))skyline(b,f)
   if(f.arcade)courtyardPassages(b,first,f)
   b.level=null
@@ -326,6 +328,7 @@ export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?
   if(southBuilding(b,f,plates)||kanatchikovoHome(b,f,plates))return
   const offset=plates.length,first=b.index.length
   const y=foundation(b,f)
+  f=gubkinHall(b,f,plates)
   if(!purpose(b,f,world,plates)){
     const shops=frontage(f)
     details(b,f,roads,plates,!!shops)
