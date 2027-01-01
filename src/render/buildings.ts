@@ -1,22 +1,30 @@
 import {eachWall} from './architecture.ts'
 import {profQuarterBuilding} from './prof-quarter.ts'
+import {serviceCentre} from './novocheryomushkinskaya-23k5.ts'
 import {kanatchikovoStoreHouse} from './kanatchikovo-store.ts'
 import {profSquare} from './prof-square.ts'
+import {temple} from './hram-troitsy.ts'
 import {metroPavilion} from './metro-pavilions.ts'
 import {gagarinBuilding} from './gagarin-houses.ts'
 import {kanatchikovoBox} from './kanatchikovo-box.ts'
 import {kanatchikovoOffice} from './kanatchikovo-office.ts'
 import {kanatchikovoStation} from './kanatchikovo-station.ts'
+import {loopHouse} from './cheryomushki-loop.ts'
 import {leninskyQuarter} from './leninsky-quarter.ts'
+import {terrace} from './shvernika-11.ts'
 import {schoolLaneHall} from './school-lane.ts'
 import {hospital} from './kanatchikova.ts'
+import {vectorHouse} from './babushkina-10.ts'
 import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
 import {southBuilding} from './cheryomushki-south.ts'
+import {brickOffice} from './novocheryomushkinskaya-brick.ts'
 import {kanatchikovoHome} from './kanatchikovo-homes.ts'
 import {kotlovkaEastBuilding} from './kotlovka-east.ts'
+import {ulyanova10} from './ulyanova-10.ts'
 import {courtyardPassages} from './courtyard-passages.ts'
 import {frontage,storefronts} from './storefronts.ts'
 import {dubrovkaThree} from './dubrovka-three.ts'
+import {tower26} from './cheryomushkinskaya-26k3.ts'
 import {babushkinaHouse} from './babushkina.ts'
 import {dietBlock} from './cheryomushkinskaya-11.ts'
 import {kedrovaHouse} from './kedrova-six.ts'
@@ -40,6 +48,7 @@ import {isFillingStation} from '../world/academic-fuel.ts'
 import {gasStation} from './academic-fuel.ts'
 import {academicBuilding} from './academic.ts'
 import {garageRows} from './garage-rows.ts'
+import {steklovInstitute} from './gubkina-8.ts'
 import {school} from './schools.ts'
 import {novoBuilding} from './cheryomushki-south-03.ts'
 import {ground} from '../world/relief.ts'
@@ -197,14 +206,21 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
     skyline(b,f)
     return true
   }
+  if(tower26(b,f,plates))return true
   if(dubrovkaThree(b,f,plates))return true
+  if(serviceCentre(b,f,plates))return true
   if(babushkinaHouse(b,f,plates))return true
+  if(temple(b,f,plates))return true
   if(dietBlock(b,f,plates))return true
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
+  if(terrace(b,f,plates))return true
   if(leninskyQuarter(b,f,plates))return true
+  if(loopHouse(b,f,plates))return true
   if(moskvaStore(b,f,plates))return true
+  if(vectorHouse(b,f,plates))return true
   if(redOffice(b,f,plates))return true
+  if(brickOffice(b,f,plates))return true
   // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
   const brick=f.house?.material===1
   if(f.planOnly&&f.style!==7&&!f.volumes&&!f.holes&&
@@ -226,7 +242,9 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
       return true
     }
   }
+  if(steklovInstitute(b,f,plates))return true
   if(slab(b,f,plates))return true
+  if(ulyanova10(b,f,plates))return true
   if(schoolLaneHall(b,f,!!plates))return true
   if(novoBuilding(b,f,plates))return true
   if(flags&GARAGE)garageRows(b,f,plates,world)
