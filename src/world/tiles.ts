@@ -29,6 +29,7 @@ import {isFillingStation,stationBases} from './academic-fuel.ts'
 import {raiseOcean} from './okeanologii.ts'
 import {profSquareBases} from './prof-square.ts'
 import {academicBases} from './academic.ts'
+import {raiseKosygina} from './kosygina-8.ts'
 import {railBanks,lowerTracks,upperTracks} from './petro-rail.ts'
 import {alignPetroNorth} from './petro-north.ts'
 import {petroPaths} from './petro-paths.ts'
@@ -261,6 +262,7 @@ export class CityData {
     if(file==='-2_2'){
       moskvaStoreProfile(layers[0]?.[24])
       gagarinWalks(layers)
+      for(const layer of layers)layer.forEach(raiseKosygina)
     }
     if(file==='-2_4'){
       cheryomushkiSouth(layers)

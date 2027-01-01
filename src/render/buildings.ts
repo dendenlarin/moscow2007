@@ -45,6 +45,7 @@ import {redOffice} from './red-office.ts'
 import {sevastopolets} from './sevastopolets.ts'
 import {zelinsky} from './leninsky-47.ts'
 import {morozko} from './morozko.ts'
+import {kosygina8} from './kosygina-8.ts'
 import {slab} from './shvernika-15.ts'
 import {novator} from './novator.ts'
 import {rioMall} from './rio.ts'
@@ -212,6 +213,7 @@ const academicSites=new Map<number,[string,string,typeof novator]>([
 function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(oceanInstitute(b,f,plates))return true
   // У трёх новых контуров есть план, а сведений о дверях и вывесках нет.
+  if(kosygina8(b,f,plates))return true
   if(f.planOnly&&f.house&&(f.house.flags&OUTLINE_2010)){
     skyline(b,f)
     return true

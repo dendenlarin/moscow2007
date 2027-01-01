@@ -29,6 +29,7 @@ import {baseTile} from './land.ts'
 import { dist2, gridKey, ungrid, type Vec } from '../math.ts'
 import { CELL, Roads } from '../world/roads.ts'
 import { CityData, HOUSE, PAVING, PITCH, type Feature } from '../world/tiles.ts'
+import {kosyginaBust} from './kosygina-8.ts'
 import { makeProp, type PropKind, PROP_SIZE } from '../models/street.ts'
 import {forecourt,drawAprons} from './forecourt.ts'
 import {plaza,onPlaza} from './plazas.ts'
@@ -221,6 +222,7 @@ export class City {
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
     stationMasts(b,key,{decor:patch})
+    kosyginaBust(b,key,patch)
     zisMonument(b,key,patch,patch.plates)
     garageFence(b,key,patch,patch.plates)
     redOfficeTrees(key,patch)
