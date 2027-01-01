@@ -58,6 +58,7 @@ import {detailsRioCorner} from './details-rio-corner.ts'
 import { building } from './buildings.ts'
 import { terrain, tree } from './land.ts'
 import {type Materials} from './materials.ts'
+import {detailsBchSouth} from './details-bch-south.ts'
 import {Monuments} from './monuments.ts'
 import {suspension} from './nakhimovsky.ts'
 import { clearOfRoads, roadSegment, type Decor, type Plant, type Prop, type Block, type Parked, type WalkerLine } from './streets.ts'
@@ -250,6 +251,7 @@ export class City {
     loopYard(b,key,patch)
     // Прореживаем тесные группы деревьев при пересечении скверов и полос вдоль улиц.
     const spacing=new Set<number>(),detail=patch.plants.length<125
+    detailsBchSouth(b,key,patch,patch.plates)
     let count=0
     for(const p of patch.plants) {
       if(byStairs(p.x,p.z))continue
