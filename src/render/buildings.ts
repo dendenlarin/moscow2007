@@ -57,6 +57,7 @@ import {ground} from '../world/relief.ts'
 import {portico,gnezdnik,savvin,georgiev} from '../world/portico.ts'
 import {apartments,mappedDoors,wallTone} from './residential.ts'
 import {tverskaya} from './tverskaya.ts'
+import {cemi} from './cemi.ts'
 import {inFeature,RESIDENTIAL,STUDY,OUTLINE_2010,TOWER,CURRENT,GARAGE,EDUCATION,NURSERY,COLLEGE,RETAIL,SKYBRIDGE} from '../world/houses.ts'
 import { area, clamp, inside, randomSequence, type Ring } from '../math.ts'
 import {drivable,type Roads} from '../world/roads.ts'
@@ -237,6 +238,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
     return true
   }
   const flags=f.house?.flags??0
+  if(cemi(b,f,plates))return true
   if(flags&CURRENT&&f.house){
     if(kiosk(b,f,plates))return true
     const site=academicSites.get(f.seed)
