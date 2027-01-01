@@ -13,6 +13,7 @@ import {upperTracks,lowerTracks} from '../world/petro-rail.ts'
 import {savelovoBridge,octoberTracks} from './petro-rail.ts'
 import {railViaduct} from './luzhniki-rail.ts'
 import {railLine} from './rail-line.ts'
+import {ownMasts} from './details-rio.ts'
 import {support} from './rail-support.ts'
 
 /** Обе головки рельса разрезаются по тем же граням, что и балласт.
@@ -121,6 +122,7 @@ export function track(b:Batch,f:Feature,tram:boolean,g:Roads,world:CityData,deco
         for(const offset of offsets){
           const s=j%2===0?offset:-offset,side=Math.sign(s)
           const [px,,pz]=at(a,s,0)
+          if(ownMasts(ax,az))break
           if(!detached&&(!clearOfRoads(g,px,pz,.52)||world.blocked(px,pz,.52)||
               world.onPath(px,pz,.31,true)||world.onTrack(px,pz,.33)))continue
           lastPoleX=ax

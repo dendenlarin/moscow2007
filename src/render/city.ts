@@ -7,6 +7,7 @@ import {sidewalk} from './sidewalk.ts'
 import {roadside} from './roadside.ts'
 import {gubkinYard} from './gubkin-65.ts'
 import {kapitolyStreet} from './kapitoly.ts'
+import {detailsRio} from './details-rio.ts'
 import {dietYard} from './cheryomushkinskaya-11.ts'
 import {novyeSquare} from './profsoyuznaya-58.ts'
 import {terminus} from './petro-square.ts'
@@ -232,6 +233,7 @@ export class City {
     kosyginaYard(key,patch)
     rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
+    detailsRio(b,key,patch,this.roads,this.world)
     stationYard(b,key,{decor:patch,roads:this.roads})
     railHomeYard(b,key,{decor:patch,roads:this.roads})
     detailsShvernika(b,key,patch,patch.plates)
