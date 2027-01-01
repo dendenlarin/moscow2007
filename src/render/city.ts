@@ -54,6 +54,7 @@ import { Horizon } from './horizon.ts'
 import {inCourtyardClearing} from './ninth-block.ts'
 import {garden} from './yards.ts'
 import {approach} from './storefronts.ts'
+import {detailsRioCorner} from './details-rio-corner.ts'
 import { building } from './buildings.ts'
 import { terrain, tree } from './land.ts'
 import {type Materials} from './materials.ts'
@@ -222,6 +223,7 @@ export class City {
     patch.cars.length=used
     gubkinYard(b,key,patch)
     kapitolyStreet(key,{decor:patch})
+    detailsRioCorner(b,key,patch,this.roads)
     dietYard(key,patch)
     novyeSquare(b,key,patch,patch.plates)
     plaza(b,key,patch.plates)
