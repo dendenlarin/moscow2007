@@ -13,6 +13,7 @@ import {leninskyQuarter} from './leninsky-quarter.ts'
 import {terrace} from './shvernika-11.ts'
 import {schoolLaneHall} from './school-lane.ts'
 import {hospital} from './kanatchikova.ts'
+import {vectorHouse} from './babushkina-10.ts'
 import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
 import {southBuilding} from './cheryomushki-south.ts'
 import {kanatchikovoHome} from './kanatchikovo-homes.ts'
@@ -209,6 +210,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(leninskyQuarter(b,f,plates))return true
   if(loopHouse(b,f,plates))return true
   if(moskvaStore(b,f,plates))return true
+  if(vectorHouse(b,f,plates))return true
   if(redOffice(b,f,plates))return true
   // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
   const brick=f.house?.material===1
