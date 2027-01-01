@@ -23,6 +23,7 @@ import {redOfficeTrees} from './red-office.ts'
 import {hallCell,rioBasement} from './rio-parking.ts'
 import {detailsGrimau} from './details-grimau.ts'
 import {hospitalYard} from './kanatchikova.ts'
+import {detailsUlyanova} from './details-ulyanova.ts'
 import {officeYard} from './kanatchikovo-office.ts'
 import {zisMonument} from './zis.ts'
 import {garageFence} from './vavilova-21.ts'
@@ -229,6 +230,7 @@ export class City {
     novyeSquare(b,key,patch,patch.plates)
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
+    detailsUlyanova(b,key,patch,patch.plates)
     stationMasts(b,key,{decor:patch})
     kosyginaBust(b,key,patch)
     zisMonument(b,key,patch,patch.plates)
