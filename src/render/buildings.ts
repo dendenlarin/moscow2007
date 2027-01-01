@@ -45,6 +45,7 @@ import {isFillingStation} from '../world/academic-fuel.ts'
 import {gasStation} from './academic-fuel.ts'
 import {academicBuilding} from './academic.ts'
 import {garageRows} from './garage-rows.ts'
+import {steklovInstitute} from './gubkina-8.ts'
 import {school} from './schools.ts'
 import {novoBuilding} from './cheryomushki-south-03.ts'
 import {ground} from '../world/relief.ts'
@@ -235,6 +236,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
       return true
     }
   }
+  if(steklovInstitute(b,f,plates))return true
   if(slab(b,f,plates))return true
   if(ulyanova10(b,f,plates))return true
   if(schoolLaneHall(b,f,!!plates))return true

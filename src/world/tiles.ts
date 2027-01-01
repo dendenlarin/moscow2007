@@ -15,6 +15,7 @@ import {southeastHouses} from './academic-southeast.ts'
 import {shvernikaWalk} from './shvernika-15.ts'
 import {templeOutline} from './hram-troitsy.ts'
 import {academicNorth} from './academic-north.ts'
+import {raiseSteklov} from './gubkina-8.ts'
 import {simonovskyHouses} from './simonovsky-val.ts'
 import {gagarinWalks} from './gagarin-block.ts'
 import {moskvaStoreProfile} from './moskva-store.ts'
@@ -291,6 +292,7 @@ export class CityData {
         const roof=metroRoofs.get(o.seed)
         if(roof&&Math.abs(o.x-roof[0])<.2&&Math.abs(o.z-roof[1])<.2)continue
       }
+      if(o.kind===HOUSE)raiseSteklov(o)
       if(o.kind===HOUSE&&leninskySite(o))o.height=6.9
       if(o.kind===HOUSE)raiseRedOffice(o)
       if(o.kind===HOUSE)raiseServiceCentre(o)
