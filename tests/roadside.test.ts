@@ -10,6 +10,7 @@ import {city,catalog,json,model,roads} from './fixture'
 import {terrain} from '../src/render/land'
 import {academicSquare} from '../src/render/academic-square'
 import {Batch,ADVERT,POSTER} from '../src/render/batch'
+import {tiled} from '../src/render/details-academy'
 import type {Address} from '../src/render/plates'
 import {boards,roadside,spanPosts} from '../src/render/roadside'
 import {clearOfRoads,type Decor} from '../src/render/streets'
@@ -111,7 +112,7 @@ test('Восемь точек остановок у «Академической
   }
 })
 
-test('У каждого входа одна «М», марши направлены к выходам и не пересекают здания',async()=>{
+test('У шести входов по одной «М», у двух она на стеле, марши направлены к выходам и не пересекают здания',async()=>{
   const world=city(),b=new Batch(),d=decor(),plates:Address[]=[]
   await world.load({x:-2925,z:6930},630)
   const nodes=[]
@@ -127,7 +128,7 @@ test('У каждого входа одна «М», марши направле�
   }
   const signs=d.props.filter(p=>p.kind==='metro')
   assert.equal(nodes.length,8)
-  assert.equal(signs.length,nodes.length)
+  assert.equal(signs.length,nodes.length-tiled.size)
   assert.equal(portals.length,8)
   // После снятия современных входов нельзя оставлять отверстия и
   // невидимые стены возле будущей станции Троицкой линии.
@@ -138,7 +139,7 @@ test('У каждого входа одна «М», марши направле�
   for(const f of nodes){
     const p=portals.find(p=>p.seed===f.seed)
     const sign=p?foundation(p,0,-5.55,0,0,0):f
-    assert.equal(signs.filter(s=>Math.hypot(s.x-sign.x,s.z-sign.z)<2.1).length,1,String(f.seed))
+    assert.equal(signs.filter(s=>Math.hypot(s.x-sign.x,s.z-sign.z)<2.1).length,tiled.has(f.seed)?0:1,String(f.seed))
     if(!p)continue
     const top=foundation(p,0,5.26,0,0,0)
     assert.ok(Math.hypot(top.x-f.x,top.z-f.z)<.81)

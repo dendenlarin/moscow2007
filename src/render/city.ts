@@ -5,20 +5,28 @@ import {ground} from '../world/relief.ts'
 import {localWalks} from './residents.ts'
 import {sidewalk} from './sidewalk.ts'
 import {roadside} from './roadside.ts'
+import {gubkinYard} from './gubkin-65.ts'
 import {kapitolyStreet} from './kapitoly.ts'
+import {detailsRio} from './details-rio.ts'
 import {dietYard} from './cheryomushkinskaya-11.ts'
+import {novyeSquare} from './profsoyuznaya-58.ts'
 import {terminus} from './petro-square.ts'
 import {tramAlmaz} from './tram-streets-almaz.ts'
+import {loopYard} from './cheryomushki-loop.ts'
 import {academicSquare} from './academic-square.ts'
 import {railHomeYard} from './kanatchikovo-homes.ts'
+import {detailsRioMall} from './details-rio-mall.ts'
 import {stationYard} from './kanatchikovo-station.ts'
+import {detailsShvernika} from './details-shvernika.ts'
 import {rioParking} from './rio.ts'
 import {redOfficeTrees} from './red-office.ts'
 import {hallCell,rioBasement} from './rio-parking.ts'
+import {detailsGrimau} from './details-grimau.ts'
 import {hospitalYard} from './kanatchikova.ts'
 import {detailsUlyanova} from './details-ulyanova.ts'
 import {officeYard} from './kanatchikovo-office.ts'
 import {zisMonument} from './zis.ts'
+import {garageFence} from './vavilova-21.ts'
 import {stationMasts} from './kanatchikovo-masts.ts'
 import {atStation} from '../world/academic-fuel.ts'
 import {inSquare,nearExit} from '../world/academic.ts'
@@ -26,15 +34,18 @@ import {baseTile} from './land.ts'
 import { dist2, gridKey, ungrid, type Vec } from '../math.ts'
 import { CELL, Roads } from '../world/roads.ts'
 import { CityData, HOUSE, PAVING, PITCH, type Feature } from '../world/tiles.ts'
+import {kosyginaBust} from './kosygina-8.ts'
 import { makeProp, type PropKind, PROP_SIZE } from '../models/street.ts'
 import {forecourt,drawAprons} from './forecourt.ts'
 import {plaza,onPlaza} from './plazas.ts'
 import {shvernikaRow} from './shvernika-15.ts'
+import {templeYard} from './hram-troitsy.ts'
 import { radialSights } from '../models/sights.ts'
 import { Batch, MEADOW, SLABS, tint } from './batch.ts'
 import { Plates,type Address } from './plates.ts'
 import {Crossings} from './crossings.ts'
 import {krymsky} from './krymsky.ts'
+import {kosyginaYard} from './kosygina-6.ts'
 import {RIVER_LAYER} from './river.ts'
 import {BusinessCenter} from './business.ts'
 import {Skyline,type TowerData} from './towers.ts'
@@ -44,9 +55,11 @@ import { Horizon } from './horizon.ts'
 import {inCourtyardClearing} from './ninth-block.ts'
 import {garden} from './yards.ts'
 import {approach} from './storefronts.ts'
+import {detailsRioCorner} from './details-rio-corner.ts'
 import { building } from './buildings.ts'
 import { terrain, tree } from './land.ts'
 import {type Materials} from './materials.ts'
+import {detailsBchSouth} from './details-bch-south.ts'
 import {Monuments} from './monuments.ts'
 import {suspension} from './nakhimovsky.ts'
 import { clearOfRoads, roadSegment, type Decor, type Plant, type Prop, type Block, type Parked, type WalkerLine } from './streets.ts'
@@ -201,6 +214,7 @@ export class City {
       if(p.kind==='signal'||!atStation(p.x,p.z)&&!occupied(p.x,p.z,1.65,p.kind)&&!forecourt(p.x,p.z)&&!inSquare(p.x,p.z)&&!nearExit(p.x,p.z)&&!entrance(p.x,p.z))patch.props[used++]=p
     }
     patch.props.length=used
+    detailsGrimau(b,key,patch,patch.plates)
     used=0
     for(let i=0;i<patch.cars.length;i++){
       const p=patch.cars[i]
@@ -209,25 +223,37 @@ export class City {
       patch.cars[used++]=p
     }
     patch.cars.length=used
+    gubkinYard(b,key,patch)
     kapitolyStreet(key,{decor:patch})
+    detailsRioCorner(b,key,patch,this.roads)
     dietYard(key,patch)
+    novyeSquare(b,key,patch,patch.plates)
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
     detailsUlyanova(b,key,patch,patch.plates)
     stationMasts(b,key,{decor:patch})
+    kosyginaBust(b,key,patch)
     zisMonument(b,key,patch,patch.plates)
+    garageFence(b,key,patch,patch.plates)
     redOfficeTrees(key,patch)
     hospitalYard(b,key,{decor:patch,roads:this.roads})
     officeYard(b,key,{decor:patch,roads:this.roads})
+    kosyginaYard(key,patch)
     rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
+    detailsRioMall(b,key,patch)
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
+    detailsRio(b,key,patch,this.roads,this.world)
     stationYard(b,key,{decor:patch,roads:this.roads})
     railHomeYard(b,key,{decor:patch,roads:this.roads})
+    detailsShvernika(b,key,patch,patch.plates)
     this.park.decorate(patch,key)
     shvernikaRow(b,key,patch,patch.plates)
+    templeYard(b,key,patch)
     tramAlmaz(b,key,patch,this.roads,this.world)
+    loopYard(b,key,patch)
     // Прореживаем тесные группы деревьев при пересечении скверов и полос вдоль улиц.
     const spacing=new Set<number>(),detail=patch.plants.length<125
+    detailsBchSouth(b,key,patch,patch.plates)
     let count=0
     for(const p of patch.plants) {
       if(byStairs(p.x,p.z))continue

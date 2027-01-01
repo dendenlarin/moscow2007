@@ -14,9 +14,10 @@ const key=(x:number,z:number)=>gridKey(Math.floor(x/CELL),Math.floor(z/CELL))
 const board=(x:number,z:number,turn:number,front:number,back:number)=>({x,z,turn,front,back,key:key(x,z)})
 
 export const boards=[
-  // Два щита на разделительной. Расстояния оценены по снимку ноября 2008.
-  board(-3038.45,7106.55,-.77,4,0),
-  board(-2986.45,7028.18,-.69,5,3),
+  // Светлый на разделительной и красный у площади. Обе точки посчитаны от
+  // камеры снимка ноября 2008, см. docs/places/details-academy.md.
+  board(-2971.9,6999.4,-.77,4,0),
+  board(-2908,6946,-.69,5,3),
   board(-3002.76,7099.49,-.35,2,3),   // Профсоюзная, 3
   board(-3139.83,7230.65,2.82,0,2),          // Профсоюзная, 14
   board(-3119.6,6802.3,1.98,3,0)      // Дмитрия Ульянова, 13–16
