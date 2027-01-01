@@ -7,6 +7,7 @@ import {novoQuarter} from './cheryomushki-south-03.ts'
 import {raiseRedOffice} from './red-office.ts'
 import {cheryomushkiSouth} from './cheryomushki-south.ts'
 import {dubrovkaPlan} from './dubrovka-plan.ts'
+import {shvernikaGable} from './shvernika-11.ts'
 import {academicEast} from './academic-east.ts'
 import {southeastHouses} from './academic-southeast.ts'
 import {shvernikaWalk} from './shvernika-15.ts'
@@ -240,6 +241,7 @@ export class CityData {
     if(file==='-2_3')shvernikaWalk(layers)
     if(file==='-1_3')kotlovkaEast(layers)
     if(file==='1_2')kozhukhovskyPlan(layers[0])
+    if(file==='-1_3')shvernikaGable(layers)
     if(file==='1_1'){
       simonovskyHouses(layers[0])
       dubrovkaPlan(layers)
