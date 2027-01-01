@@ -15,6 +15,7 @@ import {tramAlmaz} from './tram-streets-almaz.ts'
 import {loopYard} from './cheryomushki-loop.ts'
 import {academicSquare} from './academic-square.ts'
 import {railHomeYard} from './kanatchikovo-homes.ts'
+import {detailsRioMall} from './details-rio-mall.ts'
 import {stationYard} from './kanatchikovo-station.ts'
 import {detailsShvernika} from './details-shvernika.ts'
 import {rioParking} from './rio.ts'
@@ -234,6 +235,7 @@ export class City {
     officeYard(b,key,{decor:patch,roads:this.roads})
     kosyginaYard(key,patch)
     rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
+    detailsRioMall(b,key,patch)
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     detailsRio(b,key,patch,this.roads,this.world)
     stationYard(b,key,{decor:patch,roads:this.roads})
