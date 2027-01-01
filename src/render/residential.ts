@@ -1,6 +1,7 @@
 import {ulyanovaP3,ulyanovaP3Wall} from './ulyanova-p3.ts'
 import {dubrovskayaFront} from './dubrovskaya.ts'
 import {schoolLaneHome} from './school-lane-yards.ts'
+import {novo57} from './novocheryomushkinskaya-57.ts'
 import {vavilovaHip} from './vavilova-hips.ts'
 import {approach,frontage} from './storefronts.ts'
 import {oldBalcony,porch,services} from './housing-details.ts'
@@ -202,6 +203,7 @@ export function slopeRoof(b:Batch,f:Feature,y:number,tone:number){
 }
 
 export function apartments(b:Batch,f:Feature,plates?:Address[]) {
+  if(novo57(b,f,plates))return true
   const style=scheme(f)
   if(!style)return false
   const info=f.house!,detail=!!plates

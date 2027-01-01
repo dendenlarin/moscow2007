@@ -23,6 +23,7 @@ import {eachWall,Elevation} from './architecture.ts'
 import {ASPHALT,GRAIN,SLABS,type Batch,type P3} from './batch.ts'
 import {projected} from './surface.ts'
 import {clearOfRoads,type Decor,paints} from './streets.ts'
+import {isLoopHouse} from '../world/cheryomushki-loop.ts'
 
 // Сшиваем полосы на общем поперечнике поворота. Беговая дорожка
 // огибает стадион и не закрашивает внутреннее поле.
@@ -280,7 +281,8 @@ export function garden(b:Batch,d:Decor,g:Roads,world:CityData,f:Feature){
     if(w>2.9||wide)b.strip(ax,az,bx,bz,wide?-.031:-.052,wide?-.031:-.052,apron,wide?0xd9d3c7:0x938a7e,SLABS,apron/6,w/6)
     if(plot){frontGarden(a,i/2,plot,d,g,world);return}
     if(w<9)return
-    const planted=wide&&court&&frontGarden(a,i/2,court,d,g,world)
+    // У 26 к1 двери со двора, а палисадник остаётся у стены к трамваю.
+    const planted=(wide||isLoopHouse(f))&&court&&frontGarden(a,i/2,court,d,g,world)
     // Защитная полоса перед окнами. Нужен запас под крону и ступени.
     const count=Math.min(19,Math.ceil(w/10))
     for(let k=0;k<count;k++){
