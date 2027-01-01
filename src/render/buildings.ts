@@ -16,6 +16,7 @@ import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
 import {southBuilding} from './cheryomushki-south.ts'
 import {kanatchikovoHome} from './kanatchikovo-homes.ts'
 import {kotlovkaEastBuilding} from './kotlovka-east.ts'
+import {ulyanova10} from './ulyanova-10.ts'
 import {courtyardPassages} from './courtyard-passages.ts'
 import {frontage,storefronts} from './storefronts.ts'
 import {dubrovkaThree} from './dubrovka-three.ts'
@@ -229,6 +230,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
     }
   }
   if(slab(b,f,plates))return true
+  if(ulyanova10(b,f,plates))return true
   if(schoolLaneHall(b,f,!!plates))return true
   if(novoBuilding(b,f,plates))return true
   if(flags&GARAGE)garageRows(b,f,plates,world)
