@@ -9,6 +9,7 @@ import {kapitolyStreet} from './kapitoly.ts'
 import {dietYard} from './cheryomushkinskaya-11.ts'
 import {terminus} from './petro-square.ts'
 import {tramAlmaz} from './tram-streets-almaz.ts'
+import {loopYard} from './cheryomushki-loop.ts'
 import {academicSquare} from './academic-square.ts'
 import {railHomeYard} from './kanatchikovo-homes.ts'
 import {stationYard} from './kanatchikovo-station.ts'
@@ -224,6 +225,7 @@ export class City {
     this.park.decorate(patch,key)
     shvernikaRow(b,key,patch,patch.plates)
     tramAlmaz(b,key,patch,this.roads,this.world)
+    loopYard(b,key,patch)
     // Прореживаем тесные группы деревьев при пересечении скверов и полос вдоль улиц.
     const spacing=new Set<number>(),detail=patch.plants.length<125
     let count=0

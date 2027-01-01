@@ -7,6 +7,7 @@ import {gagarinBuilding} from './gagarin-houses.ts'
 import {kanatchikovoBox} from './kanatchikovo-box.ts'
 import {kanatchikovoOffice} from './kanatchikovo-office.ts'
 import {kanatchikovoStation} from './kanatchikovo-station.ts'
+import {loopHouse} from './cheryomushki-loop.ts'
 import {leninskyQuarter} from './leninsky-quarter.ts'
 import {terrace} from './shvernika-11.ts'
 import {schoolLaneHall} from './school-lane.ts'
@@ -203,6 +204,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
   if(terrace(b,f,plates))return true
   if(leninskyQuarter(b,f,plates))return true
+  if(loopHouse(b,f,plates))return true
   if(moskvaStore(b,f,plates))return true
   if(redOffice(b,f,plates))return true
   // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
