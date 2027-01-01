@@ -12,6 +12,7 @@ import {academicEast} from './academic-east.ts'
 import {loopDoors} from './cheryomushki-loop.ts'
 import {southeastHouses} from './academic-southeast.ts'
 import {shvernikaWalk} from './shvernika-15.ts'
+import {templeOutline} from './hram-troitsy.ts'
 import {academicNorth} from './academic-north.ts'
 import {simonovskyHouses} from './simonovsky-val.ts'
 import {gagarinWalks} from './gagarin-block.ts'
@@ -241,6 +242,7 @@ export class CityData {
     if(file==='-2_3')loopDoors(layers)
     if(file==='-2_3')southeastHouses(layers)
     if(file==='-2_3')shvernikaWalk(layers)
+    if(file==='-1_3')templeOutline(layers)
     if(file==='-1_3')kotlovkaEast(layers)
     if(file==='1_2')kozhukhovskyPlan(layers[0])
     if(file==='-1_3')shvernikaGable(layers)
