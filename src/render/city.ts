@@ -19,6 +19,7 @@ import {hallCell,rioBasement} from './rio-parking.ts'
 import {hospitalYard} from './kanatchikova.ts'
 import {officeYard} from './kanatchikovo-office.ts'
 import {zisMonument} from './zis.ts'
+import {garageFence} from './vavilova-21.ts'
 import {stationMasts} from './kanatchikovo-masts.ts'
 import {atStation} from '../world/academic-fuel.ts'
 import {inSquare,nearExit} from '../world/academic.ts'
@@ -216,6 +217,7 @@ export class City {
     academicSquare(b,key,{decor:patch,plates:patch.plates})
     stationMasts(b,key,{decor:patch})
     zisMonument(b,key,patch,patch.plates)
+    garageFence(b,key,patch,patch.plates)
     redOfficeTrees(key,patch)
     hospitalYard(b,key,{decor:patch,roads:this.roads})
     officeYard(b,key,{decor:patch,roads:this.roads})

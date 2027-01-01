@@ -28,6 +28,7 @@ import {institute} from './vavilova-32.ts'
 import {dubrovkaThree} from './dubrovka-three.ts'
 import {tower26} from './cheryomushkinskaya-26k3.ts'
 import {babushkinaHouse} from './babushkina.ts'
+import {academyGarage} from './vavilova-21.ts'
 import {dietBlock} from './cheryomushkinskaya-11.ts'
 import {kedrovaHouse} from './kedrova-six.ts'
 import {northBuilding} from './petro-north.ts'
@@ -260,7 +261,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
     const label=flags&COLLEGE?(f.house?.street==='Профсоюзная улица'?'ИНСТИТУТ':'КОЛЛЕДЖ'):
       f.height<5||!f.house?.no&&f.height<10?'':undefined
     school(b,f,!!(flags&NURSERY),plates,label,world)
-  }else return false
+  }else return academyGarage(b,f,plates)
   return true
 }
 

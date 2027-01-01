@@ -20,6 +20,7 @@ import {simonovskyHouses} from './simonovsky-val.ts'
 import {gagarinWalks} from './gagarin-block.ts'
 import {moskvaStoreProfile} from './moskva-store.ts'
 import {raiseDiet} from './cheryomushkinskaya-11.ts'
+import {raiseGarage} from './vavilova-21.ts'
 import {singleTrack} from './tramways.ts'
 import {siteBases} from './site-bases.ts'
 import {isFillingStation,stationBases} from './academic-fuel.ts'
@@ -273,6 +274,7 @@ export class CityData {
     if(file==='-4_0')for(const layer of layers)for(const obj of layer){
       if(obj?.kind===HOUSE&&obj.seed===6560&&Math.hypot(obj.x+6280,obj.z-1467)<6)obj.kind=-1
     }
+    if(file==='-2_2')for(const layer of layers)layer.forEach(raiseGarage)
     const region: Region = {key,touched:this.serial,items:[],keys:new Set()}
     const register=(o:Feature,visible=true)=>{
       region.items.push(o)
