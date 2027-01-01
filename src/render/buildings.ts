@@ -9,6 +9,7 @@ import {kanatchikovoOffice} from './kanatchikovo-office.ts'
 import {kanatchikovoStation} from './kanatchikovo-station.ts'
 import {loopHouse} from './cheryomushki-loop.ts'
 import {leninskyQuarter} from './leninsky-quarter.ts'
+import {terrace} from './shvernika-11.ts'
 import {schoolLaneHall} from './school-lane.ts'
 import {hospital} from './kanatchikova.ts'
 import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
@@ -46,7 +47,7 @@ import {ground} from '../world/relief.ts'
 import {portico,gnezdnik,savvin,georgiev} from '../world/portico.ts'
 import {apartments,mappedDoors,wallTone} from './residential.ts'
 import {tverskaya} from './tverskaya.ts'
-import {inFeature,RESIDENTIAL,STUDY,TOWER,CURRENT,GARAGE,EDUCATION,NURSERY,COLLEGE,RETAIL,SKYBRIDGE} from '../world/houses.ts'
+import {inFeature,RESIDENTIAL,STUDY,OUTLINE_2010,TOWER,CURRENT,GARAGE,EDUCATION,NURSERY,COLLEGE,RETAIL,SKYBRIDGE} from '../world/houses.ts'
 import { area, clamp, inside, randomSequence, type Ring } from '../math.ts'
 import {drivable,type Roads} from '../world/roads.ts'
 import type {Address} from './plates.ts'
@@ -191,11 +192,17 @@ const academicSites=new Map<number,[string,string,typeof novator]>([
 // Назначение из плана имеет приоритет и над типовым фасадом, и над
 // витринами. Одинаковая развилка для ближнего и дальнего планов.
 function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
+  // У трёх новых контуров есть план, а сведений о дверях и вывесках нет.
+  if(f.planOnly&&f.house&&(f.house.flags&OUTLINE_2010)){
+    skyline(b,f)
+    return true
+  }
   if(dubrovkaThree(b,f,plates))return true
   if(babushkinaHouse(b,f,plates))return true
   if(dietBlock(b,f,plates))return true
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
+  if(terrace(b,f,plates))return true
   if(leninskyQuarter(b,f,plates))return true
   if(loopHouse(b,f,plates))return true
   if(moskvaStore(b,f,plates))return true
