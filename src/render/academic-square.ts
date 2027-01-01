@@ -12,6 +12,7 @@ import {CELL} from '../world/roads.ts'
 import {stairLintel,streetSteps} from './metro-entrance.ts'
 import {Elevation} from './architecture.ts'
 import {Batch,GRAIN,SLABS,tint} from './batch.ts'
+import {southExit,tiled,tiledPaint,tiledStairs} from './details-academy.ts'
 import type {Address} from './plates.ts'
 import type {Decor} from './streets.ts'
 
@@ -29,16 +30,18 @@ function stairs(b:Batch,p:typeof exits[number],detail?:Detail){
     const [x,,z]=a.pt(u,0,v)
     return [x,z]
   })
+  const blue=tiled.has(p.seed),wall=blue?tiledPaint.wall:stone
+  const edge=blue?tiledPaint.cap:granite,lid=blue?tiledPaint.top:0xbfb5ac
   b.level=null
   b.plane(rect(5.1,10.8),.007,0xded8c9,SLABS,8)
   // Продольные борта следуют рельефу. Плоскость лестницы опирается на верхнюю ступень.
   for(const s of [-1,1]){
-    a.box(3.065*s,-4.75,0,.32,5.62,10.84,stone)
-    a.box(3.065*s,.87,0,.39,.105,10.91,granite,0xbfb5ac)
+    a.box(3.065*s,-4.75,0,.32,5.62,10.84,wall)
+    a.box(3.065*s,.87,0,.39,.105,10.91,edge,lid)
   }
   // Перемычка над открытым проходом, ниже неё продолжается переход.
-  a.box(0,-.55,-5.32,5.92,1.42,.26,stone)
-  a.box(0,.87,-5.32,5.95,.105,.32,granite)
+  a.box(0,-.55,-5.32,5.92,1.42,.26,wall)
+  a.box(0,.87,-5.32,5.95,.105,.32,edge)
   const [x,,z]=a.pt(0,0,5.26)
   b.level=ground(x,z)
   if(!detail){
@@ -52,12 +55,18 @@ function stairs(b:Batch,p:typeof exits[number],detail?:Detail){
   const run=9.5
   streetSteps(a.at(0,5.26),2.95,run,drop,true)
   a.box(0,-drop-.21,-4.98,5.92,.196,1.49,0x847b70)
+  const rail=blue?tiledPaint.rail:steel
   for(const x of [-2.77,2.77]){
-    for(let i=0;i<=6;i++)a.box(x,-drop*i/6-.1,5.26-run*i/6,.068,1.01,.068,steel)
+    for(let i=0;i<=6;i++)a.box(x,-drop*i/6-.1,5.26-run*i/6,.068,1.01,.068,rail)
     for(const h of [.91,.51]){
-      a.beam(x,h,5.26,x,h-drop,5.26-run,.068,steel)
-      a.beam(x,h-drop,5.26-run,x,h-drop,-5.18,.068,steel)
+      a.beam(x,h,5.26,x,h-drop,5.26-run,.068,rail)
+      a.beam(x,h-drop,5.26-run,x,h-drop,-5.18,.068,rail)
     }
+  }
+  if(blue){
+    tiledStairs(a,drop,detail.plates)
+    b.level=null
+    return
   }
   const [mx,,mz]=a.pt(0,0,-5.55)
   // Стойка «М» стоит за краем парапета. Опираем её основание на колпак.
@@ -116,5 +125,6 @@ export function academicSquare(b:Batch,key:number,detail?:Detail){
   ninthBlock(b,key,detail?.decor)
   if(key===centre)sun(b,detail)
   kioskPoint(b,key,detail?.plates)
+  southExit(b,key,detail)
   for(const p of exits)if(key===p.cell)stairs(b,p,detail)
 }

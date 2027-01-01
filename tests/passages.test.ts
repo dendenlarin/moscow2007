@@ -38,8 +38,10 @@ test('Сквозные арки в Москве открыты под перек
           assert.ok(!inFeature(f,x,z)&&inFeature(f,x+c*(half+.26),z-s*(half+.26)),label+' боковая стена')
           const y=ground(x,z)+1.55,reach=length*.5+1
           const high=f.seed===20874&&f.house?.street==='улица Кедрова'&&f.house.no==='14 к2'
-          const roof=new Raycaster(new Vector3(x,y,z),new Vector3(0,1,0),0,high?12:5).intersectObject(mesh)
-          assert.ok(roof.length&&roof[0].distance>(high?10:2.65),label+' свод')
+          // Уличный проезд Вавилова, 48 на снимке 2009 года высотой 9 м.
+          const street=f.seed===54659&&f.house?.no==='48'&&a===f.arcade.openings[0]
+          const roof=new Raycaster(new Vector3(x,y,z),new Vector3(0,1,0),0,high||street?12:5).intersectObject(mesh)
+          assert.ok(roof.length&&roof[0].distance>(high?10:street?7:2.65),label+' свод')
           for(const d of [-1.17,0,1.17]){
             const p=new Vector3(x+c*d-s*reach,y,z-s*d-c*reach)
             const ray=new Raycaster(p,new Vector3(s,0,c),0,reach*2)
