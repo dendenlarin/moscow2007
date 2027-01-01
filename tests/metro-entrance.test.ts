@@ -14,6 +14,7 @@ import {entrances} from '../src/metro/street.ts'
 import {Batch} from '../src/render/batch.ts'
 import {academicSquare} from '../src/render/academic-square.ts'
 import {building,farBuilding} from '../src/render/buildings.ts'
+import {tiled} from '../src/render/details-academy.ts'
 import {greyEntrances} from '../src/render/metro-street-grey.ts'
 import {southMouth} from '../src/render/metro-south.ts'
 import type {Address} from '../src/render/plates.ts'
@@ -57,7 +58,8 @@ test('98 уличных марша. Линия ступеней, просвет,
     }
     const eye=new Vector3(top.x-1.6*u.x,top.y+1.67,top.z-1.6*u.z)
     assert.equal(new Raycaster(eye,new Vector3(u.x,0,u.z),0,3.2).intersectObject(m).length,0,e.id)
-    if(!covered){
+    // У маршей с голубой плиткой «М» стоит отдельно, на стеле.
+    if(!covered&&!(ak&&tiled.has(e.seed!))){
       const run=ak?10.81:distance(top,bottom)+.09
       const at={x:top.x+u.x*run,z:top.z+u.z*run}
       const sign=d.props.find(q=>q.kind==='metro'&&distance(q,at)<.01)
@@ -66,7 +68,9 @@ test('98 уличных марша. Линия ступеней, просвет,
       const h=height(m,sign.x,y,sign.z)
       assert.ok(h!==undefined&&Math.abs(h-y)<.04,e.id+' основание')
     }
-    assert.ok(!d.plates.some(q=>q.name.includes('ВХОД')||q.name.includes(e.name.toUpperCase())),e.id)
+    // Название над маршем и на стеле прочитано на снимке 2008 года.
+    const names=ak?d.plates.filter(q=>!/СТАНЦИЯ   |\|АКАДЕМИЧЕСКАЯ\|/.test(q.name)):d.plates
+    assert.ok(!names.some(q=>q.name.includes('ВХОД')||q.name.includes(e.name.toUpperCase())),e.id)
     m.geometry.dispose()
   }
 })

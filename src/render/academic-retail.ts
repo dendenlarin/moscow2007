@@ -3,6 +3,7 @@ import {ground} from '../world/relief.ts'
 import type {Feature} from '../world/tiles.ts'
 import {eachWall,Elevation,shell} from './architecture.ts'
 import {Batch,ADVERT,BARE_BRICK,BRICK_WINDOWS,GRAIN,LIT,METAL,MASONRY,SLABS,tint} from './batch.ts'
+import {pressPavilion} from './details-academy.ts'
 import type {Address} from './plates.ts'
 
 type Goods='pharmacy'|'photo'|'flowers'|'press'|'phones'|'ice'|'food'
@@ -16,8 +17,7 @@ const outlets=new Map<number,[string,number,string,Goods]>([
   [16705,['МОРОЖЕНОЕ',0x3f828e,'#356d82','ice']],
   [16708,['СОЮЗПЕЧАТЬ',0x1b5286,'#17467a','press']],
   [24387,['ПРОДУКТЫ',0x39774d,'#256442','food']],
-  [32809,['ФОТО',0xa47143,'#a16a38','photo']],
-  [32810,['ЦВЕТЫ',0x8b354b,'#933251','flowers']]
+  [32809,['ФОТО',0xa47143,'#a16a38','photo']]
 ])
 
 const enamel=0xe6e5d7
@@ -185,6 +185,10 @@ function tent(a:Elevation,w:number,f:Feature,detail:boolean){
 }
 
 export function shop(b:Batch,f:Feature,plates?:Address[]){
+  if(f.seed===32810){
+    pressPavilion(b,f,plates)
+    return true
+  }
   const entry=outlets.get(f.seed)
   if(!entry)return false
   const h=f.height,row=f.seed===8468
