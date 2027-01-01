@@ -15,6 +15,7 @@ import {loopYard} from './cheryomushki-loop.ts'
 import {academicSquare} from './academic-square.ts'
 import {railHomeYard} from './kanatchikovo-homes.ts'
 import {stationYard} from './kanatchikovo-station.ts'
+import {detailsShvernika} from './details-shvernika.ts'
 import {rioParking} from './rio.ts'
 import {redOfficeTrees} from './red-office.ts'
 import {hallCell,rioBasement} from './rio-parking.ts'
@@ -233,6 +234,7 @@ export class City {
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     stationYard(b,key,{decor:patch,roads:this.roads})
     railHomeYard(b,key,{decor:patch,roads:this.roads})
+    detailsShvernika(b,key,patch,patch.plates)
     this.park.decorate(patch,key)
     shvernikaRow(b,key,patch,patch.plates)
     templeYard(b,key,patch)
@@ -349,7 +351,7 @@ export class City {
         if(obj.kind==='lamp')this.lights.push(obj)
         if(obj.kind==='signal')this.signals.push(obj)
         props.push(obj)
-        this.inst.add(obj)
+        if(!obj.bare)this.inst.add(obj)
       }
       for(const tree of patch.plants)if(dist2(tree,p)<158**2){
         trunks.push(tree)
