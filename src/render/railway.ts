@@ -1,10 +1,13 @@
 import {alongBridge,tramHeight,tramRamp,tramRise} from '../world/railway.ts'
 import {singleTrack,tramBridges} from '../world/tramways.ts'
 import {trackOffset,tramSections} from '../world/turnouts.ts'
+import {photographedMasts} from './details-shvernika.ts'
 import type {Roads} from '../world/roads.ts'
 import type {CityData,Feature} from '../world/tiles.ts'
 import {Batch,GRAIN,ASPHALT,SLABS,type P3} from './batch.ts'
 import {clearOfRoads,type Decor} from './streets.ts'
+import {loopTrack} from '../world/cheryomushki-loop.ts'
+import {loopBed} from './cheryomushki-loop.ts'
 import {luzhnikiRail} from '../world/river-crossings.ts'
 import {upperTracks,lowerTracks} from '../world/petro-rail.ts'
 import {savelovoBridge,octoberTracks} from './petro-rail.ts'
@@ -26,7 +29,7 @@ export function track(b:Batch,f:Feature,tram:boolean,g:Roads,world:CityData,deco
   const separate=span&&f.seed===45384
   const deck=pair?3.72:1.75,top=.089
   const shifts=pair?[-trackOffset,trackOffset]:[0]
-  const line=tramSections(f,world)
+  const line=tramSections(f,world),loop=loopTrack(f)
   b.level=null
   let lastPoleX=Infinity,lastPoleZ=Infinity
   for(let n=1;n<line.length;n++){
@@ -47,7 +50,8 @@ export function track(b:Batch,f:Feature,tram:boolean,g:Roads,world:CityData,deco
       const l=s-width/2,r=s+width/2
       b.quad(at(0,l,y),at(0,r,y),at(len,r,y),at(len,l,y),color,tile,width/4,len/4)
     }
-    if(pair||span)strip(0,.0687,deck*2,0xb6aaa0,span?ASPHALT:SLABS)
+    if(loop)loopBed(b,at,len,loop,g,detail)
+    else if(pair||span)strip(0,.0687,deck*2,0xb6aaa0,span?ASPHALT:SLABS)
     else{
       // На обособленной ветке видны щебень и шпалы. Там, где путь
       // пересекает улицу, их перекрывает дорожная одежда.
@@ -109,6 +113,7 @@ export function track(b:Batch,f:Feature,tram:boolean,g:Roads,world:CityData,deco
         }
         if((c-a)<9)continue
         const [ax,,az]=at(a,0,0)
+        if(photographedMasts(ax,az))continue
         if((ax-lastPoleX)**2+(az-lastPoleZ)**2<15**2)continue
         const detached=separate||ramp&&b.profile!(ax,az)>.7
         // У стрелки ближняя сторона бывает занята вторым путём.

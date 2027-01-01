@@ -1,50 +1,71 @@
 import {eachWall} from './architecture.ts'
 import {profQuarterBuilding} from './prof-quarter.ts'
+import {serviceCentre} from './novocheryomushkinskaya-23k5.ts'
 import {kanatchikovoStoreHouse} from './kanatchikovo-store.ts'
 import {profSquare} from './prof-square.ts'
+import {temple} from './hram-troitsy.ts'
 import {metroPavilion} from './metro-pavilions.ts'
 import {gagarinBuilding} from './gagarin-houses.ts'
+import {manor} from './usadba-cheryomushki.ts'
 import {kanatchikovoBox} from './kanatchikovo-box.ts'
 import {kanatchikovoOffice} from './kanatchikovo-office.ts'
+import {novyeHomes} from './profsoyuznaya-58.ts'
 import {kanatchikovoStation} from './kanatchikovo-station.ts'
+import {loopHouse} from './cheryomushki-loop.ts'
 import {leninskyQuarter} from './leninsky-quarter.ts'
+import {terrace} from './shvernika-11.ts'
 import {schoolLaneHall} from './school-lane.ts'
 import {hospital} from './kanatchikova.ts'
+import {vectorHouse} from './babushkina-10.ts'
 import {cheryomushkiBuilding} from './cheryomushki-houses.ts'
 import {southBuilding} from './cheryomushki-south.ts'
+import {brickOffice} from './novocheryomushkinskaya-brick.ts'
 import {kanatchikovoHome} from './kanatchikovo-homes.ts'
 import {kotlovkaEastBuilding} from './kotlovka-east.ts'
+import {ulyanova10} from './ulyanova-10.ts'
 import {courtyardPassages} from './courtyard-passages.ts'
+import {vavilova48} from './vavilova-48.ts'
 import {frontage,storefronts} from './storefronts.ts'
+import {institute} from './vavilova-32.ts'
 import {dubrovkaThree} from './dubrovka-three.ts'
+import {tower26} from './cheryomushkinskaya-26k3.ts'
 import {babushkinaHouse} from './babushkina.ts'
+import {academyGarage} from './vavilova-21.ts'
 import {dietBlock} from './cheryomushkinskaya-11.ts'
 import {kedrovaHouse} from './kedrova-six.ts'
 import {northBuilding} from './petro-north.ts'
 import {petroBuilding} from './petro.ts'
 import {kiosk} from './kiosks.ts'
+import {kosyginaHouse} from './kosygina-6.ts'
 import {kapitoly} from './kapitoly.ts'
 import {moskvaStore} from './moskva-store.ts'
 import {academicOffice} from './academic-offices.ts'
 import {heroesMuseum} from './heroes-museum.ts'
 import {redOffice} from './red-office.ts'
 import {sevastopolets} from './sevastopolets.ts'
+import {zelinsky} from './leninsky-47.ts'
 import {morozko} from './morozko.ts'
+import {kosygina8} from './kosygina-8.ts'
 import {slab} from './shvernika-15.ts'
 import {novator} from './novator.ts'
 import {rioMall} from './rio.ts'
 import {workshop} from './academic-workshop.ts'
 import {vavilovaHip} from './vavilova-hips.ts'
+import {oceanInstitute} from './okeanologii.ts'
 import {isFillingStation} from '../world/academic-fuel.ts'
 import {gasStation} from './academic-fuel.ts'
+import {gubkinHall} from './gubkin-65.ts'
 import {academicBuilding} from './academic.ts'
 import {garageRows} from './garage-rows.ts'
+import {steklovInstitute} from './gubkina-8.ts'
 import {school} from './schools.ts'
+import {ferro} from './ferro.ts'
 import {novoBuilding} from './cheryomushki-south-03.ts'
 import {ground} from '../world/relief.ts'
 import {portico,gnezdnik,savvin,georgiev} from '../world/portico.ts'
 import {apartments,mappedDoors,wallTone} from './residential.ts'
 import {tverskaya} from './tverskaya.ts'
+import {cemi} from './cemi.ts'
 import {inFeature,RESIDENTIAL,STUDY,OUTLINE_2010,TOWER,CURRENT,GARAGE,EDUCATION,NURSERY,COLLEGE,RETAIL,SKYBRIDGE} from '../world/houses.ts'
 import { area, clamp, inside, randomSequence, type Ring } from '../math.ts'
 import {drivable,type Roads} from '../world/roads.ts'
@@ -190,21 +211,33 @@ const academicSites=new Map<number,[string,string,typeof novator]>([
 // Назначение из плана имеет приоритет и над типовым фасадом, и над
 // витринами. Одинаковая развилка для ближнего и дальнего планов.
 function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
+  if(oceanInstitute(b,f,plates))return true
   // У трёх новых контуров есть план, а сведений о дверях и вывесках нет.
+  if(kosygina8(b,f,plates))return true
   if(f.planOnly&&f.house&&(f.house.flags&OUTLINE_2010)){
     skyline(b,f)
     return true
   }
+  if(tower26(b,f,plates))return true
   if(dubrovkaThree(b,f,plates))return true
+  if(serviceCentre(b,f,plates))return true
   if(babushkinaHouse(b,f,plates))return true
+  if(temple(b,f,plates))return true
   if(dietBlock(b,f,plates))return true
+  if(manor(b,f,plates))return true
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
+  if(novyeHomes(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
+  if(terrace(b,f,plates))return true
   if(leninskyQuarter(b,f,plates))return true
+  if(loopHouse(b,f,plates))return true
   if(moskvaStore(b,f,plates))return true
+  if(vectorHouse(b,f,plates))return true
   if(redOffice(b,f,plates))return true
+  if(brickOffice(b,f,plates))return true
   // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
   const brick=f.house?.material===1
+  if(kosyginaHouse(b,f,plates))return true
   if(f.planOnly&&f.style!==7&&!f.volumes&&!f.holes&&
     ((!f.house?.levels&&f.height<5)||(brick&&f.house?.levels===2))){
     const {p,height:h}=f,c=paint(f)
@@ -215,7 +248,9 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
     b.plane(p,h,0x908e88,FELT)
     return true
   }
+  if(vavilova48(b,f,plates))return true
   const flags=f.house?.flags??0
+  if(cemi(b,f,plates))return true
   if(flags&CURRENT&&f.house){
     if(kiosk(b,f,plates))return true
     const site=academicSites.get(f.seed)
@@ -224,15 +259,20 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
       return true
     }
   }
+  if(steklovInstitute(b,f,plates))return true
   if(slab(b,f,plates))return true
+  if(ulyanova10(b,f,plates))return true
   if(schoolLaneHall(b,f,!!plates))return true
+  if(institute(b,f,plates))return true
   if(novoBuilding(b,f,plates))return true
+  if(ferro(b,f,plates))return true
   if(flags&GARAGE)garageRows(b,f,plates,world)
+  else if(zelinsky(b,f,plates))return true
   else if(flags&EDUCATION){
     const label=flags&COLLEGE?(f.house?.street==='Профсоюзная улица'?'ИНСТИТУТ':'КОЛЛЕДЖ'):
       f.height<5||!f.house?.no&&f.height<10?'':undefined
     school(b,f,!!(flags&NURSERY),plates,label,world)
-  }else return false
+  }else return academyGarage(b,f,plates)
   return true
 }
 
@@ -265,6 +305,7 @@ export function farBuilding(b:Batch,f:Feature,world?:CityData) {
   if(southBuilding(b,f)||kanatchikovoHome(b,f))return
   const first=b.index.length
   foundation(b,f)
+  f=gubkinHall(b,f)
   if(!purpose(b,f,world))skyline(b,f)
   if(f.arcade)courtyardPassages(b,first,f)
   b.level=null
@@ -293,6 +334,7 @@ export function building(b: Batch,f: Feature,roads:Roads,plates:Address[],world?
   if(southBuilding(b,f,plates)||kanatchikovoHome(b,f,plates))return
   const offset=plates.length,first=b.index.length
   const y=foundation(b,f)
+  f=gubkinHall(b,f,plates)
   if(!purpose(b,f,world,plates)){
     const shops=frontage(f)
     details(b,f,roads,plates,!!shops)
