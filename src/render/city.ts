@@ -25,6 +25,7 @@ import {detailsGrimau} from './details-grimau.ts'
 import {hospitalYard} from './kanatchikova.ts'
 import {detailsUlyanova} from './details-ulyanova.ts'
 import {officeYard} from './kanatchikovo-office.ts'
+import {detailsNovocher} from './details-novocher.ts'
 import {zisMonument} from './zis.ts'
 import {garageFence} from './vavilova-21.ts'
 import {stationMasts} from './kanatchikovo-masts.ts'
@@ -229,6 +230,7 @@ export class City {
     dietYard(key,patch)
     novyeSquare(b,key,patch,patch.plates)
     plaza(b,key,patch.plates)
+    detailsNovocher(b,key,patch,this.roads)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
     detailsUlyanova(b,key,patch,patch.plates)
     stationMasts(b,key,{decor:patch})
