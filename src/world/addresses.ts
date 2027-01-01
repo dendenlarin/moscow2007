@@ -7,6 +7,7 @@ import {dubrovkaRows} from './dubrovka-plan.ts'
 import {kozhukhovskyRows} from './kozhukhovsky-plan.ts'
 import {kotlovkaEastAddress} from './kotlovka-east.ts'
 import {moskvaStoreAddress} from './moskva-store.ts'
+import {serviceCentreAddress} from './novocheryomushkinskaya-23k5.ts'
 import {dist2, type Vec} from '../math.ts'
 import {northRows,northStop} from './academic-north.ts'
 import {simonovskyAddress} from './simonovsky-val.ts'
@@ -71,6 +72,7 @@ export class AddressBook {
         kotlovkaEastAddress(address)
         simonovskyAddress(address)
         moskvaStoreAddress(address)
+        serviceCentreAddress(address)
         academicWestAddress(address)
         // Точный номер важнее всего. Если нет отдельного дома «10»,
         // первый корпус или строение показываем до дворовых корпусов.
