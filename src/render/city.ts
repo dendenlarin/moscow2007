@@ -38,6 +38,7 @@ import { Batch, MEADOW, SLABS, tint } from './batch.ts'
 import { Plates,type Address } from './plates.ts'
 import {Crossings} from './crossings.ts'
 import {krymsky} from './krymsky.ts'
+import {kosyginaYard} from './kosygina-6.ts'
 import {RIVER_LAYER} from './river.ts'
 import {BusinessCenter} from './business.ts'
 import {Skyline,type TowerData} from './towers.ts'
@@ -223,6 +224,7 @@ export class City {
     redOfficeTrees(key,patch)
     hospitalYard(b,key,{decor:patch,roads:this.roads})
     officeYard(b,key,{decor:patch,roads:this.roads})
+    kosyginaYard(key,patch)
     rioParking(b,key,{decor:patch,plates:patch.plates,roads:this.roads,world:this.world})
     drawAprons(b,key,{decor:patch,roads:this.roads,world:this.world})
     stationYard(b,key,{decor:patch,roads:this.roads})

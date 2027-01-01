@@ -35,6 +35,7 @@ import {kedrovaHouse} from './kedrova-six.ts'
 import {northBuilding} from './petro-north.ts'
 import {petroBuilding} from './petro.ts'
 import {kiosk} from './kiosks.ts'
+import {kosyginaHouse} from './kosygina-6.ts'
 import {kapitoly} from './kapitoly.ts'
 import {moskvaStore} from './moskva-store.ts'
 import {academicOffice} from './academic-offices.ts'
@@ -231,6 +232,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(brickOffice(b,f,plates))return true
   // Низкие корпуса известны только в плане. У них нет подтверждения балконов, вывесок и оборудования.
   const brick=f.house?.material===1
+  if(kosyginaHouse(b,f,plates))return true
   if(f.planOnly&&f.style!==7&&!f.volumes&&!f.holes&&
     ((!f.house?.levels&&f.height<5)||(brick&&f.house?.levels===2))){
     const {p,height:h}=f,c=paint(f)
