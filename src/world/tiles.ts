@@ -22,6 +22,7 @@ import {moskvaStoreProfile} from './moskva-store.ts'
 import {raiseDiet} from './cheryomushkinskaya-11.ts'
 import {raiseGarage} from './vavilova-21.ts'
 import {singleTrack} from './tramways.ts'
+import {raiseNovye} from './profsoyuznaya-58.ts'
 import {siteBases} from './site-bases.ts'
 import {isFillingStation,stationBases} from './academic-fuel.ts'
 import {raiseOcean} from './okeanologii.ts'
@@ -288,6 +289,7 @@ export class CityData {
     }
     for(const layer of layers)for(const o of layer){
       if(!o||o.kind<0)continue
+      if(o.kind===HOUSE)raiseNovye(o)
       // Плоские линии заменены объёмными пролётами и настилом для трамвая.
       if((o.kind===RAIL||o.kind===TRAMLINE||o.kind===PATH)&&bridgeWay(o.seed,o.x,o.z))continue
       // Архивная линия Кремля уже развёрнута в прясла с проходами.

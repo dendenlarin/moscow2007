@@ -7,6 +7,7 @@ import {sidewalk} from './sidewalk.ts'
 import {roadside} from './roadside.ts'
 import {kapitolyStreet} from './kapitoly.ts'
 import {dietYard} from './cheryomushkinskaya-11.ts'
+import {novyeSquare} from './profsoyuznaya-58.ts'
 import {terminus} from './petro-square.ts'
 import {tramAlmaz} from './tram-streets-almaz.ts'
 import {loopYard} from './cheryomushki-loop.ts'
@@ -213,6 +214,7 @@ export class City {
     patch.cars.length=used
     kapitolyStreet(key,{decor:patch})
     dietYard(key,patch)
+    novyeSquare(b,key,patch,patch.plates)
     plaza(b,key,patch.plates)
     academicSquare(b,key,{decor:patch,plates:patch.plates})
     stationMasts(b,key,{decor:patch})

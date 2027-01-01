@@ -9,6 +9,7 @@ import {gagarinBuilding} from './gagarin-houses.ts'
 import {manor} from './usadba-cheryomushki.ts'
 import {kanatchikovoBox} from './kanatchikovo-box.ts'
 import {kanatchikovoOffice} from './kanatchikovo-office.ts'
+import {novyeHomes} from './profsoyuznaya-58.ts'
 import {kanatchikovoStation} from './kanatchikovo-station.ts'
 import {loopHouse} from './cheryomushki-loop.ts'
 import {leninskyQuarter} from './leninsky-quarter.ts'
@@ -219,6 +220,7 @@ function purpose(b:Batch,f:Feature,world?:CityData,plates?:Address[]){
   if(dietBlock(b,f,plates))return true
   if(manor(b,f,plates))return true
   if(kedrovaHouse(b,f,plates)||northBuilding(b,f,plates)||hospital(b,f,plates))return true
+  if(novyeHomes(b,f,plates))return true
   if(metroPavilion(b,f,plates)||gagarinBuilding(b,f,plates)||profSquare(b,f,plates))return true
   if(terrace(b,f,plates))return true
   if(leninskyQuarter(b,f,plates))return true
