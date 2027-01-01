@@ -1,5 +1,6 @@
 import type {Feature} from '../world/tiles.ts'
 import {bridgeWindows,kedrovaArch} from './kedrova.ts'
+import {archTone,tallArch} from './vavilova-48.ts'
 import type {Opening} from '../world/houses.ts'
 import {ground} from '../world/relief.ts'
 import {Elevation} from './architecture.ts'
@@ -59,8 +60,8 @@ function trim(b:Batch,first:number,a:Opening,y:number) {
 
 export function courtyardPassages(b:Batch,first:number,house:Feature,plates?:Address[],offset=0){
   const level=b.level!,high=kedrovaArch(house)
-  const rise=high?12.62:5.28
   for(const a of house.arcade!.openings){
+    const own=tallArch(house,a),tall=high||own>0,rise=own||(high?12.62:5.28)
     const {x,z,c,s,half}=a
     const y=ground(x,z)
     trim(b,first,a,y+rise)
@@ -71,16 +72,22 @@ export function courtyardPassages(b:Batch,first:number,house:Feature,plates?:Add
       if(p.y+level<y+rise&&Math.abs(u*c-v*s)<half+.06&&Math.abs(u*s+v*c)<d+1.6)plates.splice(i,1)
     }
     b.level=y
-    const spring=high?rise-half-.24:4.18,cream=high?0xb37653:0xe0d4c3
+    const spring=tall?rise-half-.24:4.18,cream=own?archTone:high?0xb37653:0xe0d4c3
     for(const side of [-1,1]){
       const wall=face.at(half*side,0,-side*Math.PI/2)
       wall.panel(0,-1,.018,d*2,1+spring,0x83796b,GRAIN,d,3,0,0,0xc0ad93)
       wall.panel(0,-1,.032,d*2,1.67,0x625e56)
-      if(!high)wall.panel(0,spring-.19,.041,d*2,.21,cream)
+      if(!tall)wall.panel(0,spring-.19,.041,d*2,.21,cream)
       const end=face.at(0,d*side,side===1?0:Math.PI)
       if(high){
         bridgeWindows(end,half,rise,house.height+level-y,!!plates)
         if(plates)end.arc(0,spring,.031,half,.18,0x89503c,half,0,Math.PI,12)
+        continue
+      }
+      if(own){
+        // Широкая гладкая полоса вокруг проезда, от земли до свода.
+        for(const u of [-1,1])end.panel(u*(half+.34),-.5,.06,.68,spring+.5,cream)
+        end.arc(0,spring,.06,half,.68,cream,half,0,Math.PI,plates?14:8)
         continue
       }
       for(const u of [-1,1]){
@@ -91,7 +98,7 @@ export function courtyardPassages(b:Batch,first:number,house:Feature,plates?:Add
     const parts=plates?10:4
     const point=(k:number,t:number,top=false)=>{
       const theta=k*Math.PI/parts
-      return face.pt(-half*Math.cos(theta),top?rise+.09:spring+(high?half:.92)*Math.sin(theta),t)
+      return face.pt(-half*Math.cos(theta),top?rise+.09:spring+(tall?half:.92)*Math.sin(theta),t)
     }
     for(let i=0;i<parts;i++){
       const l=i,r=i+1
@@ -101,7 +108,7 @@ export function courtyardPassages(b:Batch,first:number,house:Feature,plates?:Add
         b.quad(point(u,v),point(w,v),point(w,v,true),point(u,v,true),cream)
       }
     }
-    if(plates&&!high)for(const side of [-1,1]){
+    if(plates&&!tall)for(const side of [-1,1]){
       const f=face.at(0,d*side,side===1?0:Math.PI)
       f.ledge(0,rise-.09,.02,half*2+.86,.213,.48,0xbbaa96)
       const light=face.at(0,d*side*.53)
