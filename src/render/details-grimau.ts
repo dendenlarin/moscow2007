@@ -110,7 +110,7 @@ function zone(a:Elevation,y:number,plates:Address[]){
   a.sign(plates,0,y-.08,.137,.95,.15,'200 м','',ink,'bold 34px Arial')
 }
 /** Знак «Пешеходный переход», квадрат 0,6 м. */
-function crossing(a:Elevation,y:number){
+export function crossing(a:Elevation,y:number){
   a.box(0,y-.3,.11,.6,.6,.02,back)
   a.panel(0,y-.295,.123,.59,.59,white)
   a.panel(0,y-.28,.127,.56,.56,blue)

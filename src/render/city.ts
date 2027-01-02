@@ -30,6 +30,7 @@ import {zisMonument} from './zis.ts'
 import {garageFence} from './vavilova-21.ts'
 import {stationMasts} from './kanatchikovo-masts.ts'
 import {detailsNakhimStop} from './details-nakhim-stop.ts'
+import {detailsUlyanova10} from './details-ulyanova-10.ts'
 import {atStation} from '../world/academic-fuel.ts'
 import {inSquare,nearExit} from '../world/academic.ts'
 import {baseTile} from './land.ts'
@@ -240,6 +241,7 @@ export class City {
     garageFence(b,key,patch,patch.plates)
     redOfficeTrees(key,patch)
     detailsNakhimStop(b,key,patch,patch.plates,this.roads)
+    detailsUlyanova10(b,key,patch)
     hospitalYard(b,key,{decor:patch,roads:this.roads})
     officeYard(b,key,{decor:patch,roads:this.roads})
     kosyginaYard(key,patch)
