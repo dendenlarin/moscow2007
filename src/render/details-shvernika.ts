@@ -53,7 +53,7 @@ function tube(a:Elevation,y:number,top:number,r:number,q:number,c:number,tile=GR
 }
 
 /** Знак 3.30: стоянка запрещена по чётным числам. */
-function evenDays(a:Elevation,y:number,d:number){
+export function evenDays(a:Elevation,y:number,d:number){
   a.disk(0,y,d,.35,0xe9e7e0,.35,20)
   a.disk(0,y,d+.006,.335,0xc02f2c,.335,20)
   a.disk(0,y,d+.012,.272,0x2456a6,.272,20)

@@ -48,7 +48,7 @@ const local=(p:Vec)=>{
   return [.857*x+.515*z,.857*z-.515*x]
 }
 
-function shaft(a:Elevation,y:number,top:number,r:number,q:number,c:number,n=8){
+export function shaft(a:Elevation,y:number,top:number,r:number,q:number,c:number,n=8){
   const p=(i:number,h:number,k:number)=>a.pt(Math.cos(i/n*TAU)*k,h,Math.sin(i/n*TAU)*k)
   for(let i=0;i<n;i++)a.b.quad(p(i+1,y,r),p(i,y,r),p(i,top,q),p(i+1,top,q),c,METAL,.3,(top-y)/2)
 }
@@ -76,7 +76,7 @@ function post(a:Elevation,top:number,r=.13){
 }
 
 /** Чёрная спираль по белёному низу. */
-function spiral(a:Elevation,r:number,h:number){
+export function spiral(a:Elevation,r:number,h:number){
   const n=8,pitch=.42,k=r+.008
   const p=(i:number,y:number)=>a.pt(Math.cos(i/n*TAU)*k,Math.max(.1,Math.min(h-.08,y)),Math.sin(i/n*TAU)*k)
   for(let j=-1;j<h/pitch;j++)for(let i=0;i<n;i++){
